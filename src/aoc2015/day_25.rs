@@ -34,10 +34,10 @@ fn position_to_number(row: usize, col: usize) -> usize {
         }
     }
     if col > 1 {
-        let mut val = row + 1;
-        for _ in 2..=col {
+        let from = row + 1;
+        let to = from + col - 1;
+        for val in from..to {
             num += val;
-            val += 1;
         }
     }
     num
