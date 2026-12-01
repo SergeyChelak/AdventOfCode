@@ -55,11 +55,8 @@ impl AoC2015_09 {
     fn calc_distance(&self, nums: &[usize]) -> Option<usize> {
         let mut sum = 0usize;
         for i in 0..nums.len() - 1 {
-            if let Some(dist) = self.graph.get(&(nums[i], nums[i + 1])) {
-                sum += dist;
-            } else {
-                return None;
-            }
+            let dist = self.graph.get(&(nums[i], nums[i + 1]))?;
+            sum += dist;
         }
         Some(sum)
     }
