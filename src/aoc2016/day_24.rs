@@ -73,7 +73,7 @@ impl AoC2016_24 {
             }
             grid.push(chars);
         }
-        points.sort_by(|a, b| a.0.cmp(&b.0));
+        points.sort_by_key(|a| a.0);
         let points = points
             .iter()
             .map(|(_, pos)| *pos)
