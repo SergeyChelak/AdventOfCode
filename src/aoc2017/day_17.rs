@@ -26,13 +26,11 @@ impl Solution for AoC2017_17 {
     }
 
     fn part_two(&self) -> String {
-        let mut len = 1;
         let mut pos = 0usize;
         let mut result = 0;
-        for val in 1..=50000000 {
+        for (len, val) in (1..).zip(1..=50000000) {
             let index = (pos + self.steps_count) % len + 1;
             pos = index;
-            len += 1;
             if pos == 1 {
                 result = val;
             }
