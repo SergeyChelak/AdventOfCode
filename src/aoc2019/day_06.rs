@@ -59,10 +59,7 @@ impl Solution for AoC2019_06 {
 
         let mut you_path = restore_path("YOU");
         let mut san_path = restore_path("SAN");
-        loop {
-            let (Some(you_last), Some(san_last)) = (you_path.last(), san_path.last()) else {
-                break;
-            };
+        while let (Some(you_last), Some(san_last)) = (you_path.last(), san_path.last()) {
             if you_last != san_last {
                 break;
             };

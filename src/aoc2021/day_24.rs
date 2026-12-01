@@ -45,15 +45,11 @@ fn make_equations(params: &[Parameters]) -> Equations {
 fn find_number(range: &[Int], equations: &Equations) -> Int {
     let mut numbers: [Option<Int>; 14] = [None; 14];
 
-    loop {
-        let Some((index, _)) = numbers
-            .iter()
-            .enumerate()
-            .find(|(i, x)| equations[*i].is_none() && x.is_none())
-        else {
-            break;
-        };
-
+    while let Some((index, _)) = numbers
+        .iter()
+        .enumerate()
+        .find(|(i, x)| equations[*i].is_none() && x.is_none())
+    {
         'range: for var in range {
             for (dep_index, eq) in equations.iter().enumerate() {
                 let Some(eq) = eq else {

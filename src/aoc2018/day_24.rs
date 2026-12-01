@@ -149,7 +149,7 @@ fn effective_power_order(groups: &[Group]) -> Vec<usize> {
 
 fn attack_order(groups: &[Group]) -> Vec<usize> {
     let mut arr = groups.iter().enumerate().collect::<Vec<(usize, &Group)>>();
-    arr.sort_by(|a, b| b.1.initiative.cmp(&a.1.initiative));
+    arr.sort_by_key(|a| std::cmp::Reverse(a.1.initiative));
     arr.iter().map(|x| x.0).collect()
 }
 

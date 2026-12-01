@@ -137,10 +137,7 @@ impl NetworkInterfaceController {
             self.idle_counter += 1;
             let is_idle = self.idle_counter > IDLE_THRESHOLD && computers[0].is_waiting_input();
 
-            if let Some(data) = self
-                .nat_data
-                .and_then(|data| if is_idle { Some(data) } else { None })
-            {
+            if let Some(data) = self.nat_data.filter(|_| is_idle) {
                 packages.push(Package { data, addr: 0 });
                 status = NicStatus::Resumed;
             }

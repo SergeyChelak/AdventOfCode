@@ -71,10 +71,8 @@ impl Solution for AoC2018_06 {
                                 _ => {}
                             }
                         }
-                        Cell::Inf(other_dist) => {
-                            if distance < *other_dist {
-                                *val = Cell::Owned(id, distance);
-                            }
+                        Cell::Inf(other_dist) if distance < *other_dist => {
+                            *val = Cell::Owned(id, distance);
                         }
                         _ => {}
                     }

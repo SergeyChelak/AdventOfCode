@@ -231,7 +231,7 @@ fn build_path(
 
 fn bot_position(map: &ScaffoldMap) -> Option<Point> {
     map.iter()
-        .find(|(_, v)| [b'^', b'v', b'<', b'>'].contains(&(**v as u8)))
+        .find(|(_, v)| b"^v<>".contains(&(**v as u8)))
         .map(|(k, _)| *k)
 }
 

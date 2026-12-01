@@ -32,7 +32,7 @@ impl Solution for AoC2024_08 {
     fn part_one(&self) -> String {
         let map = make_char_coordinate_map(&self.input);
         let mut locations = CoordinateSet::new();
-        for (_, entry) in map.iter() {
+        for entry in map.values() {
             if entry.len() < 2 {
                 continue;
             }
@@ -62,7 +62,7 @@ impl Solution for AoC2024_08 {
         let map = make_char_coordinate_map(&self.input);
         let mut locations = CoordinateSet::new();
 
-        for (_, entry) in map.iter() {
+        for entry in map.values() {
             if entry.len() < 2 {
                 continue;
             }

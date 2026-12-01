@@ -81,7 +81,7 @@ fn fix_order(input: &[usize], order_map: &OrderMap) -> Vec<usize> {
             priorities[index].1 += next_set.iter().filter_map(|val| index_map.get(val)).count();
         }
     }
-    priorities.sort_by(|a, b| a.1.cmp(&b.1));
+    priorities.sort_by_key(|a| a.1);
     priorities.iter().map(|x| *x.0).collect::<Vec<_>>()
 }
 
