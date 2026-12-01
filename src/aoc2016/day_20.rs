@@ -30,7 +30,7 @@ impl AoC2016_20 {
     }
 
     fn merge_ranges(ranges: &mut [(usize, usize)]) -> Vec<(usize, usize)> {
-        ranges.sort_by(|(a, _), (b, _)| a.cmp(b));
+        ranges.sort_by_key(|(a, _)| *a);
         let mut merged = Vec::new();
         let (mut from, mut to) = (ranges[0].0, ranges[0].1);
         for (a, b) in ranges.iter() {
