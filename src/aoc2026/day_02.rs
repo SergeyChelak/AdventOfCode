@@ -3,12 +3,12 @@ use crate::solution::Solution;
 use std::{collections::HashMap, io};
 
 const PATTERN: &[u8] = b"roygbvroygbvroygbvroygbvroygbvroygbvroygbvroygbv";
+const PATTERN_LEN: usize = PATTERN.len();
 
 fn calc_distance(ptr: &mut usize, target: u8) -> usize {
-    let len = PATTERN.len();
     let mut distance = 0usize;
     loop {
-        *ptr = (*ptr + 1) % len;
+        *ptr = (*ptr + 1) % PATTERN_LEN;
         distance += 1;
         if PATTERN[*ptr] == target {
             return distance;
@@ -20,10 +20,9 @@ type FrequencyMap = HashMap<u8, usize>;
 type DestinationMap = HashMap<Target, Destination>;
 
 fn make_destination_map(freq_map: &FrequencyMap) -> DestinationMap {
-    let len = PATTERN.len();
     let mut dist_map = HashMap::new();
     for instr in freq_map.keys() {
-        for p in 0..len {
+        for p in 0..PATTERN_LEN {
             let mut ptr = p;
             let d = calc_distance(&mut ptr, *instr);
 
