@@ -36,27 +36,27 @@ impl AoC2026_03 {
         Self { input }
     }
 
-    fn solve(&self, allow_rotate: bool) -> String {
-        let Some(bounds) = bounds(&self.input) else {
-            return not_found();
-        };
-
-        let max_side = bounds.high.x.max(bounds.high.y);
+    fn solve(&self, aligned_only: bool) -> String {
         let mut count = 0;
+        for p in self.input.iter() {
+            for q in self.input.iter() {
+                let Position { x, y } = p.sub(q);
 
-        for tl in self.input.iter() {
-            let correction = tl.y.min(tl.x);
-            for side in 1..=max_side - correction {
-                let depth = if allow_rotate { side } else { 1 };
-                for rotate in 0..depth {
-                    let tr = tl.add(&Position::new(side - rotate, rotate));
-                    let br = tr.add(&Position::new(-rotate, side - rotate));
-                    let bl = br.add(&Position::new(rotate - side, -rotate));
+                if x <= 0 || y < 0 {
+                    continue;
+                }
 
-                    let exist = [tr, bl, br].iter().all(|p| self.input.get(p).is_some());
-                    if exist {
-                        count += 1;
-                    }
+                if aligned_only && y != 0 {
+                    continue;
+                }
+
+                let shift = Position::new(-y, x);
+                if [p, q]
+                    .into_iter()
+                    .map(|v| v.add(&shift))
+                    .all(|v| self.input.contains(&v))
+                {
+                    count += 1;
                 }
             }
         }
@@ -67,11 +67,11 @@ impl AoC2026_03 {
 
 impl Solution for AoC2026_03 {
     fn part_one(&self) -> String {
-        self.solve(false)
+        self.solve(true)
     }
 
     fn part_two(&self) -> String {
-        self.solve(true)
+        self.solve(false)
     }
 
     fn description(&self) -> String {
