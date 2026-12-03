@@ -11,10 +11,6 @@ pub struct AoC2026_03 {
     input: HashSet<Position>,
 }
 
-fn manhattan_distance(a: &Position, b: &Position) -> usize {
-    a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
-}
-
 impl AoC2026_03 {
     pub fn new() -> io::Result<Self> {
         let data = std::fs::read_to_string("input/aoc2026_03")?;
@@ -39,35 +35,8 @@ impl AoC2026_03 {
             .collect::<HashSet<_>>();
         Self { input }
     }
-}
 
-impl Solution for AoC2026_03 {
-    fn part_one(&self) -> String {
-        let mut count = 0;
-        let bounds = bounds(&self.input).expect("Input is empty");
-        let max_side = bounds.high.x.max(bounds.high.y);
-
-        for point in self.input.iter() {
-            let correction = point.y.max(point.x);
-            for side in 1..=max_side - correction {
-                let bottom = Position::new(0, side);
-                let right = Position::new(side, 0);
-                // point is Top Left (TL)
-                let tr = point.add(&right);
-                let bl = point.add(&bottom);
-                let br = bl.add(&right);
-
-                let exist = [tr, bl, br].iter().all(|p| self.input.get(p).is_some());
-                if exist {
-                    count += 1;
-                }
-            }
-        }
-
-        count.to_string()
-    }
-
-    fn part_two(&self) -> String {
+    fn solve(&self, allow_rotate: bool) -> String {
         let Some(bounds) = bounds(&self.input) else {
             return not_found();
         };
@@ -76,24 +45,16 @@ impl Solution for AoC2026_03 {
         let mut count = 0;
 
         for tl in self.input.iter() {
-            let correction = 0; //point.y.max(point.x);
+            let correction = tl.y.min(tl.x);
             for side in 1..=max_side - correction {
-                for rotate in 0..side {
+                let depth = if allow_rotate { side } else { 1 };
+                for rotate in 0..depth {
                     let tr = tl.add(&Position::new(side - rotate, rotate));
                     let br = tr.add(&Position::new(-rotate, side - rotate));
                     let bl = br.add(&Position::new(rotate - side, -rotate));
 
                     let exist = [tr, bl, br].iter().all(|p| self.input.get(p).is_some());
-                    let same_dist = [
-                        manhattan_distance(tl, &tr),
-                        manhattan_distance(&tr, &br),
-                        manhattan_distance(&br, &bl),
-                        manhattan_distance(&bl, tl),
-                    ]
-                    .into_iter()
-                    .all(|dist| dist == side as usize);
                     if exist {
-                        assert!(same_dist);
                         count += 1;
                     }
                 }
@@ -101,6 +62,16 @@ impl Solution for AoC2026_03 {
         }
 
         count.to_string()
+    }
+}
+
+impl Solution for AoC2026_03 {
+    fn part_one(&self) -> String {
+        self.solve(false)
+    }
+
+    fn part_two(&self) -> String {
+        self.solve(true)
     }
 
     fn description(&self) -> String {
@@ -134,7 +105,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2026_03_example() {
+    fn aoc2026_03_example_fill_1() {
         #[rustfmt::skip]
         let sol = AoC2026_03::parse_lines(&[
             "#####",
@@ -145,6 +116,21 @@ mod test {
         ]);
         assert_eq!(sol.input.len(), 25, "Incorrect parsed input");
         assert_eq!(sol.part_one(), "30", "Part 1 failed");
+    }
+
+    #[test]
+    fn aoc2026_03_example_fill_2() {
+        #[rustfmt::skip]
+        let sol = AoC2026_03::parse_lines(&[
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+        ]);
+        assert_eq!(sol.input.len(), 49, "Incorrect parsed input");
         assert_eq!(sol.part_two(), "196", "Part 2 failed");
     }
 
