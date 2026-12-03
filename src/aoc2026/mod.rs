@@ -6,12 +6,16 @@ use day_01::*;
 mod day_02;
 use day_02::*;
 
+mod day_03;
+use day_03::*;
+
 // GENERATOR_MARKER: DAY_MOD_USE
 
 pub fn puzzle_factory_2026() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
         &|| Ok(Box::new(AoC2026_01::new()?)),
         &|| Ok(Box::new(AoC2026_02::new()?)),
+        &|| Ok(Box::new(AoC2026_03::new()?)),
         // GENERATOR_MARKER: FACTORY_DAY
     ];
     PuzzleFactory::new(2026, producers)

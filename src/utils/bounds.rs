@@ -2,6 +2,7 @@ use std::ops::{AddAssign, SubAssign};
 
 use super::Point2d;
 
+#[derive(Debug)]
 pub struct Bounds<T> {
     pub low: Point2d<T>,
     pub high: Point2d<T>,
@@ -13,16 +14,33 @@ impl<T: Ord + Copy + AddAssign + SubAssign> Bounds<T> {
     }
 }
 
-/// Returns top left and bottom right points
-pub fn bounds<T: Ord + Copy>(points: &[Point2d<T>]) -> Option<Bounds<T>> {
-    let min_x = points.iter().map(|p| p.x).min()?;
-    let min_y = points.iter().map(|p| p.y).min()?;
-    let max_x = points.iter().map(|p| p.x).max()?;
-    let max_y = points.iter().map(|p| p.y).max()?;
-    Some(Bounds {
-        low: Point2d { x: min_x, y: min_y },
-        high: Point2d { x: max_x, y: max_y },
-    })
+pub fn bounds<'a, T, I>(points: I) -> Option<Bounds<T>>
+where
+    T: Ord + Copy + 'a,
+    I: IntoIterator<Item = &'a Point2d<T>>,
+{
+    let mut iter = points.into_iter();
+    let first = iter.next()?;
+    let init = Bounds {
+        low: Point2d {
+            x: first.x,
+            y: first.y,
+        },
+        high: Point2d {
+            x: first.x,
+            y: first.y,
+        },
+    };
+    Some(iter.fold(init, |b, p| Bounds {
+        low: Point2d {
+            x: b.low.x.min(p.x),
+            y: b.low.y.min(p.y),
+        },
+        high: Point2d {
+            x: b.high.x.max(p.x),
+            y: b.high.y.max(p.y),
+        },
+    }))
 }
 
 pub fn normalize_with_bounds<T>(points: &[Point2d<T>], bounds: &Bounds<T>) -> Vec<Point2d<T>>
