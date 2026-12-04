@@ -43,18 +43,15 @@ impl Solution for AoC2026_04 {
 
 fn min_pattern_size(s: &str) -> usize {
     let len = s.len();
-    for size in 1..=len {
-        if is_match(s, size) {
-            return size;
-        }
-    }
-    unreachable!()
+    let src = s.chars().collect::<Vec<_>>();
+    let mut buffer = vec!['\0'; len];
+    (1..=len)
+        .find(|size| is_match(&src, &mut buffer, *size))
+        .unwrap_or(len)
 }
 
-fn is_match(s: &str, len: usize) -> bool {
-    let src = s.chars().collect::<Vec<_>>();
-    let mut pattern = src[..len].to_vec();
-
+fn is_match(src: &[char], pattern: &mut [char], len: usize) -> bool {
+    pattern.copy_from_slice(&src);
     for (s_i, s_ch) in src.iter().enumerate() {
         let p_i = s_i % len;
         let p_ch = pattern[p_i];
