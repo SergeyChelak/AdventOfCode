@@ -9,6 +9,9 @@ use day_02::*;
 mod day_03;
 use day_03::*;
 
+mod day_04;
+use day_04::*;
+
 // GENERATOR_MARKER: DAY_MOD_USE
 
 pub fn puzzle_factory_2026() -> PuzzleFactory {
@@ -16,6 +19,7 @@ pub fn puzzle_factory_2026() -> PuzzleFactory {
         &|| Ok(Box::new(AoC2026_01::new()?)),
         &|| Ok(Box::new(AoC2026_02::new()?)),
         &|| Ok(Box::new(AoC2026_03::new()?)),
+        &|| Ok(Box::new(AoC2026_04::new()?)),
         // GENERATOR_MARKER: FACTORY_DAY
     ];
     PuzzleFactory::new(2026, producers)
