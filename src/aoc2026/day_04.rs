@@ -31,8 +31,10 @@ impl Solution for AoC2026_04 {
             .to_string()
     }
 
-    // fn part_two(&self) -> String {
-    // }
+    fn part_two(&self) -> String {
+        let joined = self.input.join("");
+        min_pattern_size(&joined).to_string()
+    }
 
     fn description(&self) -> String {
         "Day 4: Perilous Pier".to_string()
@@ -94,7 +96,7 @@ mod test {
     #[test]
     fn aoc2026_04_correctness_part_2() -> io::Result<()> {
         let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "");
+        assert_eq!(sol.part_two(), "1581");
         Ok(())
     }
 
@@ -105,6 +107,16 @@ mod test {
         assert_eq!(min_pattern_size("??bg?v??"), 4);
         assert_eq!(min_pattern_size("??b?????"), 1);
         assert_eq!(min_pattern_size("?????"), 1);
+    }
+
+    #[test]
+    fn aoc2026_04_example2() {
+        assert_eq!(
+            min_pattern_size(
+                "rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r"
+            ),
+            16
+        );
     }
 
     fn make_solution() -> io::Result<AoC2026_04> {
