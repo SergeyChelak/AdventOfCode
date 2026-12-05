@@ -1,5 +1,4 @@
 use crate::solution::Solution;
-use crate::utils::cartesian::RepeativeCartesianIter;
 use crate::utils::*;
 
 use std::collections::HashSet;
@@ -22,52 +21,83 @@ impl AoC2026_05 {
             input: data.trim().to_string(),
         }
     }
+
+    fn solve(
+        &self,
+        validate_generation: &impl Fn(usize) -> bool,
+        validate_value: &impl Fn(Int) -> bool,
+    ) -> String {
+        let keys = self
+            .input
+            .split_whitespace()
+            .map(remove_first_and_last)
+            .collect::<Vec<_>>();
+
+        collect_unique_outputs(&keys, validate_generation, validate_value)
+            .iter()
+            .sum::<Int>()
+            .to_string()
+    }
 }
 
 impl Solution for AoC2026_05 {
     fn part_one(&self) -> String {
-        let all_keys = self.input.split_whitespace().collect::<Vec<_>>();
-        let mut numbers = HashSet::new();
-        for size in 1..=3 {
-            all_keys
-                .cartesian_iter(size)
-                .map(|s| process_keys(s.as_ref()))
-                .for_each(|x| {
-                    numbers.insert(x);
-                });
-        }
-
-        numbers.iter().sum::<Int>().to_string()
+        self.solve(&|gen| gen < 3, &|_| true)
     }
 
-    // fn part_two(&self) -> String {
-    // }
+    fn part_two(&self) -> String {
+        self.solve(&|_| true, &|x| x < 10_000)
+    }
 
     fn description(&self) -> String {
         "Day 5: Rhythmic Factory".to_string()
     }
 }
 
-fn process_keys(input: &[&str]) -> Int {
-    let mut value = 0;
-    for full_key in input {
-        {
-            // validate
-            let mut iter = full_key.chars();
-            assert_eq!(iter.next(), Some('['));
-            assert_eq!(iter.next_back(), Some(']'));
+fn collect_unique_outputs(
+    keys: &[&str],
+    validate_generation: &impl Fn(usize) -> bool,
+    validate_value: &impl Fn(Int) -> bool,
+) -> HashSet<Int> {
+    let mut store = HashSet::new();
+
+    let mut current = HashSet::new();
+    current.insert(0);
+
+    let mut generation = 0;
+
+    while !current.is_empty() {
+        let mut next = HashSet::new();
+        for value in current {
+            if !validate_generation(generation) {
+                continue;
+            }
+            for key in keys.iter() {
+                let x = process_key(value, key);
+                if !validate_value(x) {
+                    continue;
+                }
+                if store.insert(x) {
+                    next.insert(x);
+                }
+            }
         }
-        let key = remove_first_and_last(full_key);
-        match key {
-            "bksp" => value = bksp(key, value),
-            "oct" => value = oct(key, value),
-            _ if key.starts_with('*') => value = mul(key, value),
-            _ if key.starts_with('/') => value = div(key, value),
-            _ if key.contains("->") => value = replace(key, value),
-            _ => value = append(key, value),
-        }
+        current = next;
+        generation += 1;
     }
-    value
+
+    store
+}
+
+fn process_key(value: Int, key: &str) -> Int {
+    match key {
+        "bksp" => bksp(key, value),
+        "oct" => oct(key, value),
+        _ if key.starts_with('*') => mul(key, value),
+        _ if key.starts_with('/') => div(key, value),
+        _ if key.contains("->") => replace(key, value),
+        _ => append(key, value),
+    }
 }
 
 fn oct(key: &str, acc: Int) -> Int {
@@ -195,37 +225,6 @@ mod test {
         AoC2026_05 {
             input: "[9] [*9] [/2] [1->9] [oct] [bksp]".to_string(),
         }
-    }
-
-    #[test]
-    fn aoc2026_05_calc() {
-        assert_eq!(calc(""), 0);
-        assert_eq!(1, calc("[9] [oct] [bksp]"));
-        assert_eq!(2, calc("[9] [/2] [/2]"));
-        assert_eq!(4, calc("[9] [/2]"));
-        assert_eq!(5, calc("[9] [oct] [/2]"));
-        assert_eq!(8, calc("[9] [*9] [bksp]"));
-        assert_eq!(9, calc("[9]"));
-        assert_eq!(11, calc("[9] [oct]"));
-        assert_eq!(13, calc("[9] [oct] [oct]"));
-        assert_eq!(36, calc("[9] [/2] [*9]"));
-        assert_eq!(40, calc("[9] [*9] [/2]"));
-        assert_eq!(49, calc("[9] [9] [/2]"));
-        assert_eq!(81, calc("[9] [*9]"));
-        assert_eq!(89, calc("[9] [*9] [1->9]"));
-        assert_eq!(99, calc("[9] [9]"));
-        assert_eq!(119, calc("[9] [oct] [9]"));
-        assert_eq!(121, calc("[9] [*9] [oct]"));
-        assert_eq!(143, calc("[9] [9] [oct]"));
-        assert_eq!(729, calc("[9] [*9] [*9]"));
-        assert_eq!(819, calc("[9] [*9] [9]"));
-        assert_eq!(891, calc("[9] [9] [*9]"));
-        assert_eq!(999, calc("[9] [9] [9]"));
-    }
-
-    fn calc(s: &str) -> Int {
-        let arr = s.split_whitespace().collect::<Vec<_>>();
-        process_keys(&arr)
     }
 
     fn make_solution() -> io::Result<AoC2026_05> {
