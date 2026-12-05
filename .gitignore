@@ -2,3 +2,4 @@
 /etc
 /target
 *.lock
+*.DS_Store
