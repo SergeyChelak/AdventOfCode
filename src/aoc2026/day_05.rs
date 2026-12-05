@@ -124,9 +124,9 @@ fn mul(key: &str, acc: Int) -> Int {
     let digit = key
         .chars()
         .next_back()
-        .expect(&format!("failed to get digit from {key}"))
+        .unwrap_or_else(|| panic!("failed to get digit from {key}"))
         .to_digit(10)
-        .expect(&format!("failed to parse number from {key}"));
+        .unwrap_or_else(|| panic!("failed to parse number from {key}"));
     acc * digit as Int
 }
 
@@ -136,9 +136,9 @@ fn div(key: &str, acc: Int) -> Int {
     let digit = key
         .chars()
         .next_back()
-        .expect(&format!("failed to get digit from {key}"))
+        .unwrap_or_else(|| panic!("failed to get digit from {key}"))
         .to_digit(10)
-        .expect(&format!("failed to parse number from {key}"));
+        .unwrap_or_else(|| panic!("failed to parse number from {key}"));
     acc / digit as Int
 }
 
@@ -147,9 +147,9 @@ fn append(key: &str, acc: Int) -> Int {
     let digit = key
         .chars()
         .next()
-        .expect(&format!("failed to get digit from {key}"))
+        .unwrap_or_else(|| panic!("failed to get digit from {key}"))
         .to_digit(10)
-        .expect(&format!("failed to parse number from {key}"));
+        .unwrap_or_else(|| panic!("failed to parse number from {key}"));
     acc * 10 + digit as Int
 }
 
@@ -174,7 +174,7 @@ mod test {
     #[test]
     fn aoc2026_05_correctness_part_2() -> io::Result<()> {
         let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "");
+        assert_eq!(sol.part_two(), "40767683");
         Ok(())
     }
 

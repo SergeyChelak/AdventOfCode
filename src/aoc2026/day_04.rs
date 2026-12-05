@@ -51,7 +51,7 @@ fn min_pattern_size(s: &str) -> usize {
 }
 
 fn is_match(src: &[char], pattern: &mut [char], len: usize) -> bool {
-    pattern.copy_from_slice(&src);
+    pattern.copy_from_slice(src);
     for (s_i, s_ch) in src.iter().enumerate() {
         let p_i = s_i % len;
         let p_ch = pattern[p_i];
