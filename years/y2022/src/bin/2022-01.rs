@@ -8,19 +8,7 @@ fn main() -> ExitCode {
 type Int = usize;
 
 fn parse(data: &str) -> Result<Vec2<Int>> {
-    data.split("\n\n")
-        .map(|values| {
-            values
-                .split('\n')
-                .map(|x| x.trim())
-                .filter(|x| !x.is_empty())
-                .map(|x| {
-                    x.parse::<Int>()
-                        .map_err(|_| format!("invalid calorie value `{x}`").into())
-                })
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect()
+    Ok(parsing::blocks_with(data, parsing::lines)?)
 }
 
 fn part1(inventories: &[Vec<Int>]) -> Result<Int> {
