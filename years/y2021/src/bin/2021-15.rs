@@ -1,7 +1,5 @@
-use algo::{Direction, Grid, Point2d};
+use algo::{Direction, Grid, Point2d, search};
 use launcher::{ExitCode, Result};
-
-use std::collections::{HashMap, VecDeque};
 
 fn main() -> ExitCode {
     launcher::run("Day 15: Chiton", parse, part1, part2)
@@ -31,10 +29,12 @@ fn part1(risk_levels: &RiskLevels) -> Result<Int> {
     let rows = risk_levels.height();
     let cols = risk_levels.width();
 
-    let dp = risk(|p| risk_levels.get(*p).copied(), Point::zero());
-    dp.get(&Point::new(cols - 1, rows - 1))
-        .copied()
-        .ok_or("no path to the bottom right corner".into())
+    risk(
+        |p| risk_levels.get(*p).copied(),
+        Point::zero(),
+        Point::new(cols - 1, rows - 1),
+    )
+    .ok_or("no path to the bottom right corner".into())
 }
 
 fn part2(risk_levels: &RiskLevels) -> Result<Int> {
@@ -44,7 +44,7 @@ fn part2(risk_levels: &RiskLevels) -> Result<Int> {
     let rows = 5 * tile_rows;
     let cols = 5 * tile_cols;
 
-    let dp = risk(
+    risk(
         |p| {
             if p.y >= rows || p.x >= cols {
                 return None;
@@ -57,41 +57,18 @@ fn part2(risk_levels: &RiskLevels) -> Result<Int> {
             Some(value)
         },
         Point::zero(),
-    );
-    dp.get(&Point::new(cols - 1, rows - 1))
-        .copied()
-        .ok_or("no path to the bottom right corner".into())
+        Point::new(cols - 1, rows - 1),
+    )
+    .ok_or("no path to the bottom right corner".into())
 }
 
-fn risk(area: impl Fn(&Point) -> Option<Int>, start: Point) -> HashMap<Point, Int> {
-    let mut dp = HashMap::<Point, Int>::new();
-    dp.insert(start, 0);
-
-    let mut queue = VecDeque::new();
-    queue.push_front(start);
-    while let Some(point) = queue.pop_back() {
-        let weight = dp.get(&point).copied().unwrap();
-        for (adj_p, adj_w) in Direction::ALL
-            .iter()
-            .filter_map(|dir| point.checked_step(*dir))
-            .filter_map(|p| {
-                let w = area(&p)?;
-                Some((p, w))
-            })
-        {
-            let tmp = weight + adj_w;
-            let is_better = if let Some(adj_weight) = dp.get(&adj_p) {
-                *adj_weight > tmp
-            } else {
-                true
-            };
-            if is_better {
-                dp.insert(adj_p, tmp);
-                queue.push_front(adj_p);
-            }
-        }
-    }
-    dp
+fn risk(area: impl Fn(&Point) -> Option<Int>, start: Point, end: Point) -> Option<Int> {
+    let adjacent = |&point: &Point| {
+        let steps = Direction::ALL.iter();
+        let points = steps.filter_map(move |dir| point.checked_step(*dir));
+        points.filter_map(|p| Some((p, area(&p)?)))
+    };
+    search::dijkstra(start, adjacent, |point| *point == end)
 }
 
 #[cfg(test)]
