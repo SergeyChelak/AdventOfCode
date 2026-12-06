@@ -6,5 +6,6 @@ publish = false
 
 [dependencies]
 algo.workspace = true
+itertools.workspace = true
 launcher.workspace = true
 parsing.workspace = true
