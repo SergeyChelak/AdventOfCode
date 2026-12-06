@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, bounds};
+use algo::{Direction, Direction8, Point2d, bounds};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -56,37 +56,29 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
     let rules = [
         // If there is no Elf in the N, NE, or NW adjacent positions, the Elf proposes moving north one step.
         (
-            [
-                vec![Direction::Up],
-                vec![Direction::Up, Direction::Right],
-                vec![Direction::Up, Direction::Left],
-            ],
+            [Direction8::Up, Direction8::UpRight, Direction8::UpLeft],
             Direction::Up,
         ),
         // If there is no Elf in the S, SE, or SW adjacent positions, the Elf proposes moving south one step.
         (
             [
-                vec![Direction::Down],
-                vec![Direction::Down, Direction::Right],
-                vec![Direction::Down, Direction::Left],
+                Direction8::Down,
+                Direction8::DownRight,
+                Direction8::DownLeft,
             ],
             Direction::Down,
         ),
         // If there is no Elf in the W, NW, or SW adjacent positions, the Elf proposes moving west one step.
         (
-            [
-                vec![Direction::Left],
-                vec![Direction::Left, Direction::Up],
-                vec![Direction::Left, Direction::Down],
-            ],
+            [Direction8::Left, Direction8::UpLeft, Direction8::DownLeft],
             Direction::Left,
         ),
         // If there is no Elf in the E, NE, or SE adjacent positions, the Elf proposes moving east one step.
         (
             [
-                vec![Direction::Right],
-                vec![Direction::Right, Direction::Up],
-                vec![Direction::Right, Direction::Down],
+                Direction8::Right,
+                Direction8::UpRight,
+                Direction8::DownRight,
             ],
             Direction::Right,
         ),
@@ -98,15 +90,15 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
     let mut result = HashSet::new();
 
     for p in positions.iter() {
-        let all_empty = |directions: &[Vec<Direction>]| -> bool {
+        let all_empty = |directions: &[Direction8]| -> bool {
             directions
                 .iter()
-                .map(|directions| p.moved_with_dirs(directions))
+                .map(|direction| p.step(*direction))
                 .all(|point| !positions.contains(&point))
         };
         // check if all empty
         let mut destination: Option<Point> = None;
-        if !all_empty(&Direction::circular_directions()) {
+        if !all_empty(&Direction8::ALL) {
             for rule_id in 0..rules.len() {
                 let index = (rule_id + step) % rules.len();
                 let (adj, dir) = &rules[index];
