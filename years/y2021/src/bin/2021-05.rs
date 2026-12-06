@@ -27,7 +27,7 @@ impl Line {
 }
 
 fn parse(input: &str) -> Result<Vec<Line>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(lines: &[Line]) -> Result<usize> {
@@ -67,11 +67,10 @@ impl FromStr for Line {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (begin, end) = value
-            .split_once(" -> ")
-            .ok_or_else(|| format!("unknown line `{value}`"))?;
-        let begin = begin.parse::<Point>()?;
-        let end = end.parse::<Point>()?;
-        Ok(Self { begin, end })
+        let (begin, end) = parsing::pair(value, " -> ")?;
+        Ok(Self {
+            begin: parsing::value(begin)?,
+            end: parsing::value(end)?,
+        })
     }
 }
