@@ -7,4 +7,5 @@ publish = false
 [dependencies]
 algo.workspace = true
 launcher.workspace = true
+mod_exp = "*"
 regex = "1.11.1"

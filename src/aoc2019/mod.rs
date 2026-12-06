@@ -5,9 +5,6 @@ use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 #[allow(dead_code)]
 mod intcode_computer;
 
-mod day_22;
-use day_22::*;
-
 mod day_23;
 use day_23::*;
 
@@ -19,7 +16,6 @@ use day_25::*;
 
 pub fn puzzle_factory_2019() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2019_22::new()?)),
         &|| Ok(Box::new(AoC2019_23::new()?)),
         &|| Ok(Box::new(AoC2019_24::new()?)),
         &|| Ok(Box::new(AoC2019_25::new()?)),
