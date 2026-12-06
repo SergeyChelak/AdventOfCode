@@ -8,12 +8,8 @@ fn main() -> ExitCode {
 }
 
 fn parse(data: &str) -> Result<Vec<Node>> {
-    let packets = data
-        .split("\n")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(str::parse)
-        .collect::<Result<Vec<Node>>>()?;
+    let pairs: Vec<Vec<Node>> = parsing::blocks_with(data, parsing::lines)?;
+    let packets = pairs.concat();
     if packets.len() % 2 != 0 {
         return Err("the last pair of packets is incomplete".into());
     }
