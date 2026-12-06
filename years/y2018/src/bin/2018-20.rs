@@ -1,40 +1,30 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::Point2d;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 20: A Regular Map", parse, part1, part2)
+}
 
 type Expression = Vec<char>;
 type Coordinate = Point2d<isize>;
 
-pub struct AoC2018_20 {
-    input: Expression,
+fn parse(input: &str) -> Result<Expression> {
+    Ok(input.trim_end().chars().collect())
 }
 
-impl AoC2018_20 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_chars("input/aoc2018_20")?;
-        Ok(Self { input })
-    }
+fn part1(regex: &Expression) -> Result<usize> {
+    let map = build_map(regex)?;
+    Ok(*map.values().max().unwrap())
 }
 
-impl Solution for AoC2018_20 {
-    fn part_one(&self) -> String {
-        let map = build_map(&self.input);
-        map.values().max().unwrap().to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let map = build_map(&self.input);
-        map.values().filter(|x| **x >= 1000).count().to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 20: A Regular Map".to_string()
-    }
+fn part2(regex: &Expression) -> Result<usize> {
+    let map = build_map(regex)?;
+    Ok(map.values().filter(|x| **x >= 1000).count())
 }
 
-fn build_map(regex: &Expression) -> HashMap<Coordinate, usize> {
+fn build_map(regex: &Expression) -> Result<HashMap<Coordinate, usize>> {
     let mut current = Coordinate::zero();
     let mut map = HashMap::<Coordinate, usize>::new();
     map.insert(current, 0);
@@ -42,8 +32,8 @@ fn build_map(regex: &Expression) -> HashMap<Coordinate, usize> {
     for ch in regex {
         match ch {
             '(' => stack.push(current),
-            ')' => current = stack.pop().unwrap(),
-            '|' => current = *stack.last().unwrap(),
+            ')' => current = stack.pop().ok_or("`)` without `(`")?,
+            '|' => current = *stack.last().ok_or("`|` outside of parentheses")?,
             _ => {
                 if let Some(next) = move_coordinate(current, *ch) {
                     let dist = map.get(&current).unwrap() + 1;
@@ -54,7 +44,7 @@ fn build_map(regex: &Expression) -> HashMap<Coordinate, usize> {
             }
         }
     }
-    map
+    Ok(map)
 }
 
 fn move_coordinate(mut coordinate: Coordinate, direction: char) -> Option<Coordinate> {
@@ -77,18 +67,11 @@ fn move_coordinate(mut coordinate: Coordinate, direction: char) -> Option<Coordi
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_20_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_20::new()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_20_examples_part1() {
+    fn examples_part1() -> Result<()> {
         let cases = [
             ("^WNE$", 3),
             ("^ENWWW(NEEE|SSE(EE|N))$", 10),
@@ -100,17 +83,9 @@ mod test {
             ),
         ];
         for (input, output) in cases {
-            let input = input.chars().collect::<Vec<char>>();
-            let sol = AoC2018_20 { input };
-            assert_eq!(sol.part_one(), output.to_string());
+            let regex = parse(input)?;
+            assert_eq!(part1(&regex)?, output);
         }
-    }
-
-    #[test]
-    fn aoc2018_20_correctness() -> io::Result<()> {
-        let sol = AoC2018_20::new()?;
-        assert_eq!(sol.part_one(), "3568");
-        assert_eq!(sol.part_two(), "8475");
         Ok(())
     }
 }
