@@ -23,17 +23,14 @@ impl FromStr for Op {
             return Ok(Self::Nop);
         }
         let Some(num) = value.strip_prefix("addx ") else {
-            return Err(format!("invalid instruction `{value}`").into());
+            return Err("invalid instruction".into());
         };
-        let num = num
-            .parse::<Int>()
-            .map_err(|_| format!("addx argument must be integer: `{value}`"))?;
-        Ok(Self::Add(num))
+        Ok(Self::Add(parsing::value(num)?))
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Op>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(ops: &[Op]) -> Result<Int> {
