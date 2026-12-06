@@ -7,20 +7,11 @@ fn main() -> ExitCode {
 type Sides = [i32; 3];
 
 fn parse(input: &str) -> Result<Vec<Sides>> {
-    input
-        .lines()
-        .map(|s| {
-            let invalid = || format!("invalid sides `{s}`");
-            let values = s
-                .split_whitespace()
-                .map(|val| val.parse::<i32>().map_err(|_| invalid()))
-                .collect::<std::result::Result<Vec<i32>, _>>()?;
-            match values[..] {
-                [a, b, c, ..] => Ok([a, b, c]),
-                _ => Err(invalid().into()),
-            }
-        })
-        .collect()
+    let rows = parsing::lines_with(input, |line| -> Result<Sides> {
+        let sides = parsing::numbers(line)?;
+        Sides::try_from(sides).map_err(|_| "a triangle has three sides".into())
+    })?;
+    Ok(rows)
 }
 
 fn part1(rows: &[Sides]) -> Result<usize> {
