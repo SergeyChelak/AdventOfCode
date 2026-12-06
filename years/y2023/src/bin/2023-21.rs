@@ -1,7 +1,6 @@
+use algo::search::reachable;
 use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
-
-use std::collections::{HashSet, VecDeque};
 
 fn main() -> ExitCode {
     launcher::run("Day 21: Step Counter", parse, part1, part2)
@@ -35,25 +34,15 @@ fn parse(input: &str) -> Result<Garden> {
 }
 
 fn search(map: &Map, start: Position, max_steps: usize) -> usize {
-    let mut deque = VecDeque::from([(start, max_steps)]);
-    let mut seen = HashSet::from([start]);
-    let mut ans = HashSet::new();
-    while let Some((item, step)) = deque.pop_front() {
-        if step % 2 == 0 {
-            ans.insert(item);
-        }
-        if step == 0 {
-            continue;
-        }
-        for (adj, element) in map.neighbors(item) {
-            if matches!(element, MapElement::Rock) || seen.contains(&adj) {
-                continue;
-            }
-            seen.insert(adj);
-            deque.push_back((adj, step - 1));
-        }
-    }
-    ans.len()
+    let adjacent_plots = |from: &Position| {
+        let adjacent = map.neighbors(*from);
+        let plots = adjacent.filter(|(_, element)| matches!(element, MapElement::Plot));
+        plots.map(|(adj, _)| adj)
+    };
+    reachable([start], adjacent_plots)
+        .take_while(|(_, steps)| *steps <= max_steps)
+        .filter(|(_, steps)| steps % 2 == max_steps % 2)
+        .count()
 }
 
 fn part1(garden: &Garden) -> Result<usize> {
