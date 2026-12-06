@@ -22,21 +22,22 @@ impl FromStr for Rotation {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown rotation `{value}`");
-        let (dir, count) = value.split_at_checked(1).ok_or_else(unknown)?;
+        let (dir, count) = value
+            .split_at_checked(1)
+            .ok_or("a rotation is a direction and a count")?;
         let direction = match dir {
             "L" => RotateDirection::Left,
             "R" => RotateDirection::Right,
-            _ => return Err(unknown().into()),
+            _ => return Err(format!("unknown direction `{dir}`").into()),
         };
-        let count = count.parse::<usize>().map_err(|_| unknown())?;
+        let count = parsing::value(count)?;
 
         Ok(Self { direction, count })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Rotation>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(rotations: &[Rotation]) -> Result<usize> {
