@@ -1,156 +1,119 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::Point2d;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 3: Foggy Forest", parse, part1, part2)
+}
 
 type Int = isize;
 type Position = Point2d<Int>;
 
-pub struct AoC2026_03 {
-    input: HashSet<Position>,
+fn parse(input: &str) -> Result<HashSet<Position>> {
+    let positions = input
+        .lines()
+        .enumerate()
+        .flat_map(|(row, line)| {
+            line.chars()
+                .enumerate()
+                .filter(|(_, ch)| *ch == '#')
+                .map(move |(col, _)| Position::new(col as isize, row as isize))
+        })
+        .collect();
+    Ok(positions)
 }
 
-impl AoC2026_03 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2026_03")?;
-        Ok(Self::parse_data(&data))
-    }
+fn part1(positions: &HashSet<Position>) -> Result<usize> {
+    Ok(solve(positions, true))
+}
 
-    fn parse_data(data: &str) -> Self {
-        Self::parse_lines(&data.lines().collect::<Vec<_>>())
-    }
+fn part2(positions: &HashSet<Position>) -> Result<usize> {
+    Ok(solve(positions, false))
+}
 
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .enumerate()
-            .flat_map(|(row, arr)| {
-                arr.as_ref()
-                    .chars()
-                    .enumerate()
-                    .filter(|(_, ch)| *ch == '#')
-                    .map(move |(col, _)| Position::new(col as isize, row as isize))
-            })
-            .collect::<HashSet<_>>();
-        Self { input }
-    }
+fn solve(positions: &HashSet<Position>, aligned_only: bool) -> usize {
+    let mut count = 0;
+    for p in positions.iter() {
+        for q in positions.iter() {
+            let Position { x, y } = p.sub(q);
 
-    fn solve(&self, aligned_only: bool) -> String {
-        let mut count = 0;
-        for p in self.input.iter() {
-            for q in self.input.iter() {
-                let Position { x, y } = p.sub(q);
+            if x <= 0 || y < 0 {
+                continue;
+            }
 
-                if x <= 0 || y < 0 {
-                    continue;
-                }
+            if aligned_only && y != 0 {
+                continue;
+            }
 
-                if aligned_only && y != 0 {
-                    continue;
-                }
-
-                let shift = Position::new(-y, x);
-                if [p, q]
-                    .into_iter()
-                    .map(|v| v.add(&shift))
-                    .all(|v| self.input.contains(&v))
-                {
-                    count += 1;
-                }
+            let shift = Position::new(-y, x);
+            if [p, q]
+                .into_iter()
+                .map(|v| v.add(&shift))
+                .all(|v| positions.contains(&v))
+            {
+                count += 1;
             }
         }
-
-        count.to_string()
-    }
-}
-
-impl Solution for AoC2026_03 {
-    fn part_one(&self) -> String {
-        self.solve(true)
     }
 
-    fn part_two(&self) -> String {
-        self.solve(false)
-    }
-
-    fn description(&self) -> String {
-        "Day 3: Foggy Forest".to_string()
-    }
+    count
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2026_03_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn example_fill_1() -> Result<()> {
+        #[rustfmt::skip]
+        let positions = parse(&[
+            "#####",
+            "#####",
+            "#####",
+            "#####",
+            "#####",
+        ].join("\n"))?;
+        assert_eq!(positions.len(), 25, "Incorrect parsed input");
+        assert_eq!(part1(&positions)?, 30, "Part 1 failed");
         Ok(())
     }
 
     #[test]
-    fn aoc2026_03_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "290");
+    fn example_fill_2() -> Result<()> {
+        #[rustfmt::skip]
+        let positions = parse(&[
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+            "#######",
+        ].join("\n"))?;
+        assert_eq!(positions.len(), 49, "Incorrect parsed input");
+        assert_eq!(part2(&positions)?, 196, "Part 2 failed");
         Ok(())
     }
 
     #[test]
-    fn aoc2026_03_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1115");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2026_03_example_fill_1() {
+    fn example1() -> Result<()> {
         #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
-            "#####",
-            "#####",
-            "#####",
-            "#####",
-            "#####",
-        ]);
-        assert_eq!(sol.input.len(), 25, "Incorrect parsed input");
-        assert_eq!(sol.part_one(), "30", "Part 1 failed");
-    }
-
-    #[test]
-    fn aoc2026_03_example_fill_2() {
-        #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
-            "#######",
-            "#######",
-            "#######",
-            "#######",
-            "#######",
-            "#######",
-            "#######",
-        ]);
-        assert_eq!(sol.input.len(), 49, "Incorrect parsed input");
-        assert_eq!(sol.part_two(), "196", "Part 2 failed");
-    }
-
-    #[test]
-    fn aoc2026_03_example1() {
-        #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
+        let positions = parse(&[
             ".#...",
             "....#",
             ".....",
             "#....",
             "...#.",
-        ]);
-        assert_eq!(sol.part_two(), "1");
+        ].join("\n"))?;
+        assert_eq!(part2(&positions)?, 1);
+        Ok(())
     }
 
     #[test]
-    fn aoc2026_03_example3() {
+    fn example3() -> Result<()> {
         #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
+        let positions = parse(&[
             "....#..",
             ".......",
             "#......",
@@ -158,14 +121,15 @@ mod test {
             "......#",
             ".......",
             "..#....",
-        ]);
-        assert_eq!(sol.part_two(), "1");
+        ].join("\n"))?;
+        assert_eq!(part2(&positions)?, 1);
+        Ok(())
     }
 
     #[test]
-    fn aoc2026_03_example4() {
+    fn example4() -> Result<()> {
         #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
+        let positions = parse(&[
             "#..#..#",
             ".......",
             ".......",
@@ -173,14 +137,15 @@ mod test {
             ".......",
             ".......",
             "#..#..#",
-        ]);
-        assert_eq!(sol.part_two(), "6");
+        ].join("\n"))?;
+        assert_eq!(part2(&positions)?, 6);
+        Ok(())
     }
 
     #[test]
-    fn aoc2026_03_example5() {
+    fn example5() -> Result<()> {
         #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
+        let positions = parse(&[
             "..#....",
             "....#..",
             ".#....#",
@@ -188,37 +153,36 @@ mod test {
             "#....#.",
             "..#....",
             "....#..",
-        ]);
-        assert_eq!(sol.part_two(), "6");
+        ].join("\n"))?;
+        assert_eq!(part2(&positions)?, 6);
+        Ok(())
     }
 
     #[test]
-    fn aoc2026_03_example6() {
+    fn example6() -> Result<()> {
         #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
+        let positions = parse(&[
             "#.###",
             ".##.#",
             "##.##",
             ".#.#.",
             ".##.#",
-        ]);
-        assert_eq!(sol.part_two(), "5");
+        ].join("\n"))?;
+        assert_eq!(part2(&positions)?, 5);
+        Ok(())
     }
 
     #[test]
-    fn aoc2026_03_example2() {
+    fn example2() -> Result<()> {
         #[rustfmt::skip]
-        let sol = AoC2026_03::parse_lines(&[
+        let positions = parse(&[
             "..#..",
             ".....",
             "#...#",
             ".....",
             "..#..",
-        ]);
-        assert_eq!(sol.part_two(), "1");
-    }
-
-    fn make_solution() -> io::Result<AoC2026_03> {
-        AoC2026_03::new()
+        ].join("\n"))?;
+        assert_eq!(part2(&positions)?, 1);
+        Ok(())
     }
 }
