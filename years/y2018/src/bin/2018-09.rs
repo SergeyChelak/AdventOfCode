@@ -12,14 +12,7 @@ struct Game {
 }
 
 fn parse(input: &str) -> Result<Game> {
-    let game = input.trim_end();
-    let unknown = || format!("unknown game `{game}`");
-    let (players, marbles) = game
-        .strip_suffix(" points")
-        .and_then(|s| s.split_once(" players; last marble is worth "))
-        .ok_or_else(unknown)?;
-    let players = players.parse::<usize>().map_err(|_| unknown())?;
-    let marbles = marbles.parse::<usize>().map_err(|_| unknown())?;
+    let [players, marbles] = parsing::exact_numbers(input)?;
     if players == 0 {
         return Err("a game without players".into());
     }
