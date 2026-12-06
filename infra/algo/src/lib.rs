@@ -3,9 +3,6 @@
 pub mod string2id;
 pub use string2id::*;
 
-pub mod arrays;
-pub use arrays::*;
-
 pub mod strings;
 pub use strings::*;
 
