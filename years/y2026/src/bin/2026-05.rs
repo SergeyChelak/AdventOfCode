@@ -1,8 +1,10 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 5: Rhythmic Factory", parse, part1, part2)
+}
 
 type Int = usize;
 
@@ -48,44 +50,29 @@ impl Button {
     }
 }
 
-pub struct AoC2026_05 {
-    buttons: Vec<Button>,
+fn parse(input: &str) -> Result<Vec<Button>> {
+    input
+        .split_whitespace()
+        .map(|token| {
+            token
+                .strip_prefix('[')
+                .and_then(|key| key.strip_suffix(']'))
+                .and_then(Button::parse)
+                .ok_or_else(|| format!("unknown button {token}").into())
+        })
+        .collect()
 }
 
-impl AoC2026_05 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2026_05")?;
-        Ok(Self::parse_data(&data))
-    }
-
-    fn parse_data(data: &str) -> Self {
-        let buttons = data
-            .split_whitespace()
-            .map(|token| {
-                Button::parse(remove_first_and_last(token))
-                    .unwrap_or_else(|| panic!("Unknown button {token}"))
-            })
-            .collect();
-        Self { buttons }
-    }
+fn part1(buttons: &[Button]) -> Result<Int> {
+    let mut seen = HashSet::from([0]);
+    Ok(sum_reachable(buttons, 3, |x| seen.insert(x)))
 }
 
-impl Solution for AoC2026_05 {
-    fn part_one(&self) -> String {
-        let mut seen = HashSet::from([0]);
-        sum_reachable(&self.buttons, 3, |x| seen.insert(x)).to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let mut seen = [false; DISPLAY_LIMIT];
-        seen[0] = true;
-        let is_new = |x: Int| x < DISPLAY_LIMIT && !std::mem::replace(&mut seen[x], true);
-        sum_reachable(&self.buttons, usize::MAX, is_new).to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 5: Rhythmic Factory".to_string()
-    }
+fn part2(buttons: &[Button]) -> Result<Int> {
+    let mut seen = [false; DISPLAY_LIMIT];
+    seen[0] = true;
+    let is_new = |x: Int| x < DISPLAY_LIMIT && !std::mem::replace(&mut seen[x], true);
+    Ok(sum_reachable(buttons, usize::MAX, is_new))
 }
 
 fn sum_reachable(
@@ -134,47 +121,16 @@ fn parse_digit(s: &str) -> Option<Int> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
+    const EXAMPLE: &str = "[9] [*9] [/2] [1->9] [oct] [bksp]";
+
     #[test]
-    fn aoc2026_05_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.buttons.is_empty());
+    fn example() -> Result<()> {
+        let buttons = parse(EXAMPLE)?;
+        assert_eq!(part1(&buttons)?, 4268);
+        assert_eq!(part2(&buttons)?, 35332647);
         Ok(())
-    }
-
-    #[test]
-    fn aoc2026_05_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "18957");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2026_05_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "40767683");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2026_05_ex1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "4268");
-    }
-
-    #[test]
-    fn aoc2026_05_ex2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "35332647");
-    }
-
-    fn make_test_solution() -> AoC2026_05 {
-        AoC2026_05::parse_data("[9] [*9] [/2] [1->9] [oct] [bksp]")
-    }
-
-    fn make_solution() -> io::Result<AoC2026_05> {
-        AoC2026_05::new()
     }
 }

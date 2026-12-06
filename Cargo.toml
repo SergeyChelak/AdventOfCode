@@ -1,9 +1,12 @@
 [workspace]
-members = ["infra/*", "xtask"]
+members = ["infra/*", "xtask", "years/*"]
 resolver = "3"
 
 [workspace.package]
 edition = "2024"
+
+[workspace.dependencies]
+launcher = { path = "infra/launcher" }
 
 [package]
 name = "advent_of_code"
