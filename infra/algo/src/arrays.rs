@@ -1,7 +1,5 @@
 use std::str::FromStr;
 
-use super::Point2d;
-
 pub type Vec2<T> = Vec<Vec<T>>;
 
 pub trait Transformable2d {
@@ -58,17 +56,6 @@ impl<T: Clone> Diminishable for Vec2<T> {
             .collect();
         Some(res)
     }
-}
-
-pub fn get_first_position<T: Eq>(map: &[Vec<T>], element: T) -> Option<Point2d<usize>> {
-    for (row, arr) in map.iter().enumerate() {
-        for (col, val) in arr.iter().enumerate() {
-            if *val == element {
-                return Some(Point2d { y: row, x: col });
-            }
-        }
-    }
-    None
 }
 
 pub trait ArraySpin {
