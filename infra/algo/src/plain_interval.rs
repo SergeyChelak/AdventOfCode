@@ -1,3 +1,4 @@
+use std::fmt;
 use std::str::FromStr;
 
 #[derive(Debug, Clone, Copy)]
@@ -93,3 +94,14 @@ pub enum IntervalParseError {
     WrongFormat,
     InvalidValue,
 }
+
+impl fmt::Display for IntervalParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::WrongFormat => "an interval must be two values with a delimiter between them",
+            Self::InvalidValue => "a bound of an interval is not a number",
+        })
+    }
+}
+
+impl std::error::Error for IntervalParseError {}

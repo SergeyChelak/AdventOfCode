@@ -1,4 +1,5 @@
 use std::{
+    fmt,
     ops::{AddAssign, SubAssign},
     str::FromStr,
 };
@@ -10,6 +11,17 @@ pub enum PointParseError {
     InvalidFormat,
     TokenError,
 }
+
+impl fmt::Display for PointParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::InvalidFormat => "a point must be two values separated by a comma",
+            Self::TokenError => "a coordinate of a point is not a number",
+        })
+    }
+}
+
+impl std::error::Error for PointParseError {}
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Point2d<T> {
