@@ -1,16 +1,24 @@
-use crate::{solution::Solution, utils::Point2d};
+use algo::Point2d;
+use launcher::{ExitCode, Result};
 
-use std::{collections::HashSet, io};
+use std::collections::HashSet;
+
+fn main() -> ExitCode {
+    launcher::run(
+        "Day 13: A Maze of Twisty Little Cubicles",
+        parse,
+        part1,
+        part2,
+    )
+}
 
 type Coordinate = Point2d<u32>;
 
-impl Coordinate {
-    fn is_equal(&self, other: &Option<Coordinate>) -> bool {
-        if let Some(pos) = other {
-            self == pos
-        } else {
-            false
-        }
+fn is_equal(pos: &Coordinate, other: &Option<Coordinate>) -> bool {
+    if let Some(other) = other {
+        pos == other
+    } else {
+        false
     }
 }
 
@@ -59,14 +67,14 @@ impl Maze {
         let mut steps = 0;
         let mut locations = 1;
         while !positions.is_empty() {
-            if let Some(val) = target_steps {
-                if val == steps {
-                    return Some((steps, locations));
-                }
+            if let Some(val) = target_steps
+                && val == steps
+            {
+                return Some((steps, locations));
             }
             let mut next_positions = Vec::with_capacity(4 * positions.len());
             for pos in positions {
-                if pos.is_equal(&target_pos) {
+                if is_equal(&pos, &target_pos) {
                     return Some((steps, locations));
                 } else {
                     let (i, j) = (pos.x, pos.y);
@@ -95,50 +103,28 @@ impl Maze {
     }
 }
 
-pub struct AoC2016_13 {
-    input: u32,
+fn parse(input: &str) -> Result<u32> {
+    Ok(input.trim_end().parse::<u32>()?)
 }
 
-impl AoC2016_13 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self { input: 1350 })
-    }
+fn part1(fav_number: &u32) -> Result<u32> {
+    Maze::with_fav_number(*fav_number)
+        .min_steps(31, 39)
+        .ok_or("position isn't reachable".into())
 }
 
-impl Solution for AoC2016_13 {
-    fn part_one(&self) -> String {
-        Maze::with_fav_number(self.input)
-            .min_steps(31, 39)
-            .expect("Position isn't reachable")
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        Maze::with_fav_number(self.input)
-            .distinct_locations(50)
-            .expect("Can't reachable specified amount of locations")
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 13: A Maze of Twisty Little Cubicles".to_string()
-    }
+fn part2(fav_number: &u32) -> Result<u32> {
+    Maze::with_fav_number(*fav_number)
+        .distinct_locations(50)
+        .ok_or("can't reach the specified amount of steps".into())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_13_correctness() -> io::Result<()> {
-        let sol = AoC2016_13::new()?;
-        assert_eq!(sol.part_one(), "92");
-        assert_eq!(sol.part_two(), "124");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_13_demo() {
+    fn demo() {
         let value = Maze::with_fav_number(10)
             .min_steps(7, 4)
             .expect("should be found");
