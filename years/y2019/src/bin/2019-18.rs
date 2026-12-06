@@ -1,8 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 18: Many-Worlds Interpretation", parse, part1, part2)
+}
 
 type Int = isize;
 type Maze = HashMap<Point, char>;
@@ -12,82 +15,64 @@ const TILE_OPEN: char = '.';
 const TILE_WALL: char = '#';
 const TILE_START: char = '@';
 
-pub struct AoC2019_18 {
+struct Vault {
     maze: Maze,
     start: Point,
 }
 
-impl AoC2019_18 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2019_18")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines<T: AsRef<str>>(input: &[T]) -> Self {
-        let mut maze = HashMap::new();
-        let mut start: Option<Point> = None;
-        for (row, line) in input.iter().map(|x| x.as_ref()).enumerate() {
-            for (col, ch) in line.chars().enumerate() {
-                let point = Point::new(col as Int, row as Int);
-                let mut value = ch;
-                if ch == TILE_START {
-                    start = Some(point);
-                    value = TILE_OPEN;
-                };
-                maze.insert(point, value);
-            }
-        }
-        Self {
-            maze,
-            start: start.expect("Initial position not found"),
+fn parse(input: &str) -> Result<Vault> {
+    let mut maze = HashMap::new();
+    let mut start: Option<Point> = None;
+    for (row, line) in input.lines().enumerate() {
+        for (col, ch) in line.chars().enumerate() {
+            let point = Point::new(col as Int, row as Int);
+            let mut value = ch;
+            if ch == TILE_START {
+                start = Some(point);
+                value = TILE_OPEN;
+            };
+            maze.insert(point, value);
         }
     }
+    Ok(Vault {
+        maze,
+        start: start.ok_or("initial position not found")?,
+    })
 }
 
-impl Solution for AoC2019_18 {
-    fn part_one(&self) -> String {
-        shortest_path_len(&self.maze, &[self.start]).to_string()
+fn part1(vault: &Vault) -> Result<usize> {
+    Ok(shortest_path_len(&vault.maze, &[vault.start]))
+}
+
+fn part2(vault: &Vault) -> Result<usize> {
+    let start = vault.start;
+    let adjacent = Direction::all()
+        .iter()
+        .map(|dir| start.moved_by(dir))
+        .collect::<Vec<_>>();
+    let start_points = [
+        start.moved_by(&Direction::Up).moved_by(&Direction::Left),
+        start.moved_by(&Direction::Up).moved_by(&Direction::Right),
+        start.moved_by(&Direction::Down).moved_by(&Direction::Left),
+        start.moved_by(&Direction::Down).moved_by(&Direction::Right),
+    ];
+
+    let is_valid_area = adjacent.iter().chain(start_points.iter()).all(|p| {
+        let Some(ch) = vault.maze.get(p) else {
+            return false;
+        };
+        *ch != TILE_WALL
+    });
+    if !is_valid_area {
+        return Err("the area around the initial position is not open".into());
     }
 
-    fn part_two(&self) -> String {
-        let adjacent = Direction::all()
-            .iter()
-            .map(|dir| self.start.moved_by(dir))
-            .collect::<Vec<_>>();
-        let start_points = [
-            self.start
-                .moved_by(&Direction::Up)
-                .moved_by(&Direction::Left),
-            self.start
-                .moved_by(&Direction::Up)
-                .moved_by(&Direction::Right),
-            self.start
-                .moved_by(&Direction::Down)
-                .moved_by(&Direction::Left),
-            self.start
-                .moved_by(&Direction::Down)
-                .moved_by(&Direction::Right),
-        ];
+    let mut maze = vault.maze.clone();
+    adjacent.iter().for_each(|p| {
+        maze.insert(*p, TILE_WALL);
+    });
 
-        let is_valid_area = adjacent.iter().chain(start_points.iter()).all(|p| {
-            let Some(ch) = self.maze.get(p) else {
-                return false;
-            };
-            *ch != TILE_WALL
-        });
-        assert!(is_valid_area);
-
-        let mut maze = self.maze.clone();
-        adjacent.iter().for_each(|p| {
-            maze.insert(*p, TILE_WALL);
-        });
-
-        shortest_path_len(&maze, &start_points).to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 18: Many-Worlds Interpretation".to_string()
-    }
+    Ok(shortest_path_len(&maze, &start_points))
 }
 
 type Keys = [bool; 26];
@@ -236,30 +221,24 @@ fn is_door(ch: &char) -> bool {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2019_18_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.maze.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_18_case_1() {
+    fn case_1() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#########",
             "#b.A.@.a#",
             "#########",
         ];
-        let puzzle = AoC2019_18::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "8");
+        let vault = parse(&input.join("\n"))?;
+        assert_eq!(part1(&vault)?, 8);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_18_case_2() {
+    fn case_2() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "########################",
@@ -268,12 +247,13 @@ mod test {
             "#d.....................#",
             "########################",
         ];
-        let puzzle = AoC2019_18::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "86");
+        let vault = parse(&input.join("\n"))?;
+        assert_eq!(part1(&vault)?, 86);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_18_case_3() {
+    fn case_3() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "########################",
@@ -282,12 +262,13 @@ mod test {
             "#.....@.a.B.c.d.A.e.F.g#",
             "########################",
         ];
-        let puzzle = AoC2019_18::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "132");
+        let vault = parse(&input.join("\n"))?;
+        assert_eq!(part1(&vault)?, 132);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_18_case_4() {
+    fn case_4() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#################",
@@ -300,12 +281,13 @@ mod test {
             "#l.F..d...h..C.m#",
             "#################",
         ];
-        let puzzle = AoC2019_18::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "136");
+        let vault = parse(&input.join("\n"))?;
+        assert_eq!(part1(&vault)?, 136);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_18_case_pt2_1() {
+    fn case_pt2_1() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#######",
@@ -316,25 +298,8 @@ mod test {
             "#cB#Ab#",
             "#######",
         ];
-        let puzzle = AoC2019_18::with_lines(&input);
-        assert_eq!(puzzle.part_two(), "8");
-    }
-
-    #[test]
-    fn aoc2019_18_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "3866");
+        let vault = parse(&input.join("\n"))?;
+        assert_eq!(part2(&vault)?, 8);
         Ok(())
-    }
-
-    #[test]
-    fn aoc2019_18_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1842");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_18> {
-        AoC2019_18::new()
     }
 }
