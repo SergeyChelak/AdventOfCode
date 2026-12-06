@@ -7,7 +7,7 @@ fn main() -> ExitCode {
 type Pattern = Vec<Vec<char>>;
 
 fn parse(input: &str) -> Result<Vec<Pattern>> {
-    input.split("\n\n").map(parse_pattern).collect()
+    Ok(parsing::blocks_with(input, parse_pattern)?)
 }
 
 fn parse_pattern(block: &str) -> Result<Pattern> {
