@@ -24,26 +24,14 @@ struct Decks {
 }
 
 fn parse(input: &str) -> Result<Decks> {
-    let (inp1, inp2) = input
-        .split_once("\n\n")
-        .ok_or("no empty line between the decks")?;
-
-    let parse = |s: &str| -> Result<Queue> {
-        s.split('\n')
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .skip(1)
-            .map(|s| {
-                s.parse::<Int>()
-                    .map_err(|_| format!("invalid player card value `{s}`").into())
-            })
-            .collect()
-    };
-
-    let decks = Decks {
-        player1: parse(inp1)?,
-        player2: parse(inp2)?,
-    };
+    let decks = parsing::blocks_with(input, |deck| -> Result<Queue> {
+        let (_player, cards) = deck.split_once('\n').ok_or("a deck without cards")?;
+        Ok(parsing::lines_with(cards, parsing::value::<Int>)?.into())
+    })?;
+    let [player1, player2]: [Queue; 2] = decks
+        .try_into()
+        .map_err(|_| "two decks are expected, with an empty line between them")?;
+    let decks = Decks { player1, player2 };
 
     let mut cards = HashSet::new();
     let mut all_cards = decks.player1.iter().chain(&decks.player2);
