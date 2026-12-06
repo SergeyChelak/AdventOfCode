@@ -13,36 +13,13 @@ struct PrintQueue {
 }
 
 fn parse(s: &str) -> Result<PrintQueue> {
-    let (ordering_rules, page_numbers) = s
-        .split_once("\n\n")
-        .ok_or("no empty line between ordering rules and updates")?;
+    let [ordering_rules, updates] = parsing::sections(s)?;
 
-    let ordering_rules = ordering_rules
-        .split("\n")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            let unknown = || format!("unknown ordering rule `{s}`");
-            let (a, b) = s.split_once("|").ok_or_else(unknown)?;
-            let a = a.parse::<usize>().map_err(|_| unknown())?;
-            let b = b.parse::<usize>().map_err(|_| unknown())?;
-            Ok((a, b))
-        })
-        .collect::<Result<Vec<_>>>()?;
-
-    let updates = page_numbers
-        .split("\n")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            s.split(",")
-                .map(|s| {
-                    s.parse::<usize>()
-                        .map_err(|_| format!("unknown page number `{s}`").into())
-                })
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let ordering_rules = parsing::lines_with(ordering_rules, |rule| -> Result<(usize, usize)> {
+        let (before, after) = parsing::pair(rule, '|')?;
+        Ok((parsing::value(before)?, parsing::value(after)?))
+    })?;
+    let updates = parsing::lines_with(updates, |update| parsing::list(update, ','))?;
 
     Ok(PrintQueue {
         ordering_rules,
