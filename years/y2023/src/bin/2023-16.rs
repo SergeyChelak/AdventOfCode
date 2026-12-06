@@ -106,7 +106,7 @@ fn part2(contraption: &Contraption) -> Result<usize> {
         };
 
         let up = Beam {
-            dir: Direction::Left,
+            dir: Direction::Up,
             loc: Location::new(col, height - 1),
         };
         directions.push(up);
