@@ -230,7 +230,7 @@ impl<'a> Machine<'a> {
 fn parse(input: &str) -> Result<Vec<Op>> {
     input
         .lines()
-        .map(|s| match Op::from_str(s) {
+        .map(|s| match s.parse()? {
             Op::Sub(..) | Op::Jnz(..) => Err(format!("unsupported operation `{s}`").into()),
             op => Ok(op),
         })
@@ -292,7 +292,7 @@ mod tests {
             jgz a -1
             set a 1
             jgz a -2",
-        );
+        )?;
         assert_eq!(ops.len(), 10);
         assert_eq!(part1(&ops)?, 4);
         Ok(())
@@ -309,16 +309,16 @@ mod tests {
             rcv b
             rcv c
             rcv d",
-        );
+        )?;
         assert_eq!(part2(&ops)?, 3);
         Ok(())
     }
 
-    fn str2ops(s: &str) -> Vec<Op> {
+    fn str2ops(s: &str) -> Result<Vec<Op>> {
         s.split('\n')
             .map(|s| s.trim())
             .filter(|s| !s.is_empty())
-            .map(Op::from_str)
+            .map(str::parse)
             .collect()
     }
 }

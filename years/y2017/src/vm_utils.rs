@@ -1,3 +1,7 @@
+use launcher::Result;
+
+use std::str::FromStr;
+
 pub type Register = usize;
 pub type Value = i64;
 
@@ -20,42 +24,45 @@ pub enum Op {
     Jnz(OpValue, OpValue),
 }
 
-impl Op {
-    // not `FromStr`: an unknown instruction is a panic here, not an error
-    #[allow(clippy::should_implement_trait)]
-    pub fn from_str(s: &str) -> Self {
+impl FromStr for Op {
+    type Err = launcher::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
         let tokens = s.split(' ').collect::<Vec<&str>>();
-        match tokens[0] {
-            "snd" => Self::Snd(Self::parse_op_value(tokens[1])),
-            "set" => Self::Set(Self::parse_reg(tokens[1]), Self::parse_op_value(tokens[2])),
-            "add" => Self::Add(Self::parse_reg(tokens[1]), Self::parse_op_value(tokens[2])),
-            "sub" => Self::Sub(Self::parse_reg(tokens[1]), Self::parse_op_value(tokens[2])),
-            "mul" => Self::Mul(Self::parse_reg(tokens[1]), Self::parse_op_value(tokens[2])),
-            "mod" => Self::Mod(Self::parse_reg(tokens[1]), Self::parse_op_value(tokens[2])),
-            "rcv" => Self::Rcv(Self::parse_reg(tokens[1])),
-            "jgz" => Self::Jgz(
-                Self::parse_op_value(tokens[1]),
-                Self::parse_op_value(tokens[2]),
-            ),
-            "jnz" => Self::Jnz(
-                Self::parse_op_value(tokens[1]),
-                Self::parse_op_value(tokens[2]),
-            ),
-            _ => panic!("Unexpected command {}", tokens[0]),
-        }
+        let token = |idx: usize| {
+            let missing = || format!("missing operand in `{s}`");
+            tokens.get(idx).copied().ok_or_else(missing)
+        };
+        let reg = |idx| Self::parse_reg(token(idx)?);
+        let op_value = |idx| Self::parse_op_value(token(idx)?);
+        Ok(match tokens[0] {
+            "snd" => Self::Snd(op_value(1)?),
+            "set" => Self::Set(reg(1)?, op_value(2)?),
+            "add" => Self::Add(reg(1)?, op_value(2)?),
+            "sub" => Self::Sub(reg(1)?, op_value(2)?),
+            "mul" => Self::Mul(reg(1)?, op_value(2)?),
+            "mod" => Self::Mod(reg(1)?, op_value(2)?),
+            "rcv" => Self::Rcv(reg(1)?),
+            "jgz" => Self::Jgz(op_value(1)?, op_value(2)?),
+            "jnz" => Self::Jnz(op_value(1)?, op_value(2)?),
+            command => return Err(format!("unknown command `{command}`").into()),
+        })
     }
+}
 
-    fn parse_op_value(s: &str) -> OpValue {
+impl Op {
+    fn parse_op_value(s: &str) -> Result<OpValue> {
         if let Ok(val) = s.parse::<Value>() {
-            OpValue::Val(val)
+            Ok(OpValue::Val(val))
         } else {
-            OpValue::Reg(Self::parse_reg(s))
+            Ok(OpValue::Reg(Self::parse_reg(s)?))
         }
     }
 
-    fn parse_reg(s: &str) -> Register {
-        let ch = s.parse::<char>().expect("Register name should be char");
-        assert!(ch.is_alphabetic(), "{} isn't alphabetic character", ch);
-        (ch as u8 - b'a') as usize
+    fn parse_reg(s: &str) -> Result<Register> {
+        match s.parse::<char>() {
+            Ok(ch @ 'a'..='z') => Ok((ch as u8 - b'a') as usize),
+            _ => Err(format!("register `{s}` is not a lowercase letter").into()),
+        }
     }
 }

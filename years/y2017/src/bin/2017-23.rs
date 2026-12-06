@@ -85,7 +85,7 @@ impl<'a> Machine<'a> {
 fn parse(input: &str) -> Result<Vec<Op>> {
     input
         .lines()
-        .map(|s| match Op::from_str(s) {
+        .map(|s| match s.parse()? {
             op @ (Op::Set(..) | Op::Sub(..) | Op::Mul(..) | Op::Jnz(..)) => Ok(op),
             _ => Err(format!("unsupported operation `{s}`").into()),
         })
