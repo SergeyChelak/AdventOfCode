@@ -1,78 +1,63 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 24: Planet of Discord", parse, part1, part2)
+}
 
 const TILE_EMPTY: char = '.';
 const TILE_BUG: char = '#';
 
-pub struct AoC2019_24 {
-    input: Grid,
-}
-
-impl AoC2019_24 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2019_24")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let mut input = Grid::empty();
-        lines
-            .iter()
-            .map(|line| line.as_ref())
-            .enumerate()
-            .for_each(|(row, s)| {
-                for (col, ch) in s.chars().enumerate() {
-                    input[row][col] = ch;
-                }
-            });
-        Self { input }
-    }
-}
-
-impl Solution for AoC2019_24 {
-    fn part_one(&self) -> String {
-        let mut seen = HashSet::new();
-        let mut next = self.input;
-        let value = loop {
-            let s = next.to_string();
-            if seen.contains(&s) {
-                break s;
+fn parse(input: &str) -> Result<Grid> {
+    let mut grid = Grid::empty();
+    for (row, s) in input.lines().enumerate() {
+        for (col, ch) in s.chars().enumerate() {
+            if row >= GRID_SIZE || col >= GRID_SIZE {
+                return Err(format!("the grid is larger than {GRID_SIZE}x{GRID_SIZE}").into());
             }
-            seen.insert(s);
-            next = generate_next_grid(&next);
-        };
-
-        let rating = value
-            .chars()
-            .enumerate()
-            .filter(|(_, ch)| *ch == TILE_BUG)
-            .map(|(pos, _)| 1 << pos)
-            .sum::<usize>();
-
-        rating.to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let mut grid_area = GridArea::with_grid(self.input);
-        let duration = 200;
-        for minute in 1..=duration {
-            let mut tmp = GridArea::new();
-            for i in -minute..=minute {
-                let next = grid_area.next(i);
-                tmp.insert(i, next);
-            }
-            grid_area = tmp;
+            grid[row][col] = ch;
         }
+    }
+    Ok(grid)
+}
 
-        grid_area.total_bugs().to_string()
+fn part1(grid: &Grid) -> Result<usize> {
+    let mut seen = HashSet::new();
+    let mut next = *grid;
+    let value = loop {
+        let s = next.to_string();
+        if seen.contains(&s) {
+            break s;
+        }
+        seen.insert(s);
+        next = generate_next_grid(&next);
+    };
+
+    let rating = value
+        .chars()
+        .enumerate()
+        .filter(|(_, ch)| *ch == TILE_BUG)
+        .map(|(pos, _)| 1 << pos)
+        .sum::<usize>();
+
+    Ok(rating)
+}
+
+fn part2(grid: &Grid) -> Result<usize> {
+    let mut grid_area = GridArea::with_grid(*grid);
+    let duration = 200;
+    for minute in 1..=duration {
+        let mut tmp = GridArea::new();
+        for i in -minute..=minute {
+            let next = grid_area.next(i);
+            tmp.insert(i, next);
+        }
+        grid_area = tmp;
     }
 
-    fn description(&self) -> String {
-        "Day 24: Planet of Discord".to_string()
-    }
+    Ok(grid_area.total_bugs())
 }
 
 trait GridOps {
@@ -134,11 +119,7 @@ impl GridOps for Grid {
             Direction::Left => self[2][1],
             Direction::Right => self[2][3],
         };
-        if ch == TILE_BUG {
-            1
-        } else {
-            0
-        }
+        if ch == TILE_BUG { 1 } else { 0 }
     }
 
     fn outer_count(&self, side: Direction) -> usize {
@@ -250,34 +231,4 @@ fn generate_next_grid(input: &Grid) -> Grid {
         }
     }
     result
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2019_24_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_24_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "28778811");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_24_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "2097");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_24> {
-        AoC2019_24::new()
-    }
 }
