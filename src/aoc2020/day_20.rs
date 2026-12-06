@@ -652,12 +652,12 @@ mod test {
     fn aoc2020_20_build_pattern() {
         let pattern = build_pattern();
         assert_eq!(15, pattern.len());
-        assert!(pattern.contains(&Point2d::new(0usize, 18)));
-        assert!(pattern.contains(&Point2d::new(1usize, 0)));
-        assert!(pattern.contains(&Point2d::new(1usize, 18)));
-        assert!(pattern.contains(&Point2d::new(1usize, 19)));
-        assert!(pattern.contains(&Point2d::new(2usize, 1)));
-        assert!(pattern.contains(&Point2d::new(2usize, 16)));
+        assert!(pattern.contains(&Point2d::new(18usize, 0)));
+        assert!(pattern.contains(&Point2d::new(0usize, 1)));
+        assert!(pattern.contains(&Point2d::new(18usize, 1)));
+        assert!(pattern.contains(&Point2d::new(19usize, 1)));
+        assert!(pattern.contains(&Point2d::new(1usize, 2)));
+        assert!(pattern.contains(&Point2d::new(16usize, 2)));
     }
 
     #[test]
