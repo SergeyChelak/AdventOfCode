@@ -4,9 +4,6 @@ use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 #[allow(dead_code)]
 mod assembunny_vm;
 
-mod day_18;
-use day_18::*;
-
 mod day_19;
 use day_19::*;
 
@@ -30,7 +27,6 @@ use day_25::*;
 
 pub fn puzzle_factory_2016() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2016_18::new()?)),
         &|| Ok(Box::new(AoC2016_19::new()?)),
         &|| Ok(Box::new(AoC2016_20::new()?)),
         &|| Ok(Box::new(AoC2016_21::new()?)),
