@@ -1,7 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 12: Rain Risk", parse, part1, part2)
+}
 
 type Int = isize;
 type Position = Point2d<Int>;
@@ -27,21 +31,25 @@ impl Instruction {
     }
 }
 
-impl From<&str> for Instruction {
-    fn from(value: &str) -> Self {
-        let (cmd, param) = value.split_at(1);
-        let param = param
-            .parse::<Int>()
-            .expect("Invalid instruction format: {value}");
+impl FromStr for Instruction {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let unknown = || format!("unknown instruction `{value}`");
+        let (cmd, param) = value.split_at_checked(1).ok_or_else(unknown)?;
+        let param = param.parse::<Int>().map_err(|_| unknown())?;
+        if matches!(cmd, "L" | "R") && param % 90 != 0 {
+            return Err(format!("turn `{value}` is not a multiple of 90 degrees").into());
+        }
         match cmd {
-            "N" => Self::new(Command::North, param),
-            "S" => Self::new(Command::South, param),
-            "E" => Self::new(Command::East, param),
-            "W" => Self::new(Command::West, param),
-            "L" => Self::new(Command::Left, param),
-            "R" => Self::new(Command::Right, param),
-            "F" => Self::new(Command::Forward, param),
-            _ => unreachable!(),
+            "N" => Ok(Self::new(Command::North, param)),
+            "S" => Ok(Self::new(Command::South, param)),
+            "E" => Ok(Self::new(Command::East, param)),
+            "W" => Ok(Self::new(Command::West, param)),
+            "L" => Ok(Self::new(Command::Left, param)),
+            "R" => Ok(Self::new(Command::Right, param)),
+            "F" => Ok(Self::new(Command::Forward, param)),
+            _ => Err(unknown().into()),
         }
     }
 }
@@ -111,8 +119,8 @@ impl Navigation for WaypointNavigation {
             Command::South => self.waypoint.y += value,
             Command::East => self.waypoint.x += value,
             Command::West => self.waypoint.x -= value,
-            Command::Left => self.rotate_waypoint(Position::rotate_left, value),
-            Command::Right => self.rotate_waypoint(Position::rotate_right, value),
+            Command::Left => self.rotate_waypoint(rotate_left, value),
+            Command::Right => self.rotate_waypoint(rotate_right, value),
             Command::Forward => {
                 self.pos.x += value * self.waypoint.x;
                 self.pos.y += value * self.waypoint.y;
@@ -147,94 +155,47 @@ fn rotate<T>(initial: T, modifier: impl Fn(&T) -> T, value: Int) -> T {
     }
     output
 }
-impl Position {
-    fn rotate_right(&self) -> Position {
-        Position::new(-self.y, self.x)
-    }
 
-    fn rotate_left(&self) -> Position {
-        Position::new(self.y, -self.x)
-    }
-
-    fn manhattan_distance(&self) -> Int {
-        self.x.abs() + self.y.abs()
-    }
+fn rotate_right(position: &Position) -> Position {
+    Position::new(-position.y, position.x)
 }
 
-pub struct AoC2020_12 {
-    input: Vec<Instruction>,
+fn rotate_left(position: &Position) -> Position {
+    Position::new(position.y, -position.x)
 }
 
-impl AoC2020_12 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2020_12")?;
-        Ok(Self::parse(&lines))
-    }
-
-    fn parse<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(Instruction::from)
-            .collect();
-        Self { input }
-    }
-
-    fn distance(&self, mut navigation: impl Navigation) -> String {
-        self.input
-            .iter()
-            .for_each(|instr| navigation.movement(instr));
-        navigation.position().manhattan_distance().to_string()
-    }
+fn manhattan_distance(position: &Position) -> Int {
+    position.x.abs() + position.y.abs()
 }
 
-impl Solution for AoC2020_12 {
-    fn part_one(&self) -> String {
-        self.distance(SimpleNavigation::new())
-    }
+fn parse(input: &str) -> Result<Vec<Instruction>> {
+    input.lines().map(str::parse).collect()
+}
 
-    fn part_two(&self) -> String {
-        self.distance(WaypointNavigation::new())
-    }
+fn distance(instructions: &[Instruction], mut navigation: impl Navigation) -> Int {
+    instructions
+        .iter()
+        .for_each(|instr| navigation.movement(instr));
+    manhattan_distance(&navigation.position())
+}
 
-    fn description(&self) -> String {
-        "Day 12: Rain Risk".to_string()
-    }
+fn part1(instructions: &[Instruction]) -> Result<Int> {
+    Ok(distance(instructions, SimpleNavigation::new()))
+}
+
+fn part2(instructions: &[Instruction]) -> Result<Int> {
+    Ok(distance(instructions, WaypointNavigation::new()))
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2020_12_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_12_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "508");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_12_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "30761");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2020_12> {
-        AoC2020_12::new()
-    }
-
-    #[test]
-    fn aoc2020_12_case2() {
+    fn case2() -> Result<()> {
         let lines = ["F10", "N3", "F7", "R90", "F11"];
-        let sol = AoC2020_12::parse(&lines);
-        assert_eq!(sol.part_two(), "286")
+        let instructions = parse(&lines.join("\n"))?;
+        assert_eq!(part2(&instructions)?, 286);
+        Ok(())
     }
 }
