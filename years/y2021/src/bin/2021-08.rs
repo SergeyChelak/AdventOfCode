@@ -16,7 +16,7 @@ struct Record {
 }
 
 fn parse(input: &str) -> Result<Vec<Record>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(records: &[Record]) -> Result<usize> {
@@ -44,9 +44,7 @@ impl FromStr for Record {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (patterns, outputs) = value
-            .split_once(" | ")
-            .ok_or_else(|| format!("unknown record `{value}`"))?;
+        let (patterns, outputs) = parsing::pair(value, " | ")?;
         let parse = |input: &str| -> Vec<Chars> {
             input
                 .trim()
@@ -59,7 +57,7 @@ impl FromStr for Record {
         // the wires are looked up by these letters
         let is_segment = |ch: &char| ('a'..='g').contains(ch);
         if !pattern.iter().chain(&output).flatten().all(is_segment) {
-            return Err(format!("unknown segment in `{value}`").into());
+            return Err("a segment is a letter from `a` to `g`".into());
         }
         Ok(Self { pattern, output })
     }
