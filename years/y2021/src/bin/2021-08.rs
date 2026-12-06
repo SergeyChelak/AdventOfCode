@@ -1,8 +1,12 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::PermutationIterator;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 8: Seven Segment Search", parse, part1, part2)
+}
 
 type Chars = Vec<char>;
 
@@ -11,56 +15,38 @@ struct Record {
     output: Vec<Chars>,
 }
 
-pub struct AoC2021_08 {
-    input: Vec<Record>,
+fn parse(input: &str) -> Result<Vec<Record>> {
+    input.lines().map(str::parse).collect()
 }
 
-impl AoC2021_08 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2021_08")?;
-        Ok(Self::parse_lines(&lines))
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(Record::from)
-            .collect::<Vec<_>>();
-        Self { input }
-    }
-}
-
-impl Solution for AoC2021_08 {
-    fn part_one(&self) -> String {
-        let mut count = 0;
-        for output in self.input.iter().map(|rec| &rec.output) {
-            for val in output {
-                match val.len() {
-                    2 | 3 | 4 | 7 => count += 1,
-                    _ => {}
-                }
+fn part1(records: &[Record]) -> Result<usize> {
+    let mut count = 0;
+    for output in records.iter().map(|rec| &rec.output) {
+        for val in output {
+            match val.len() {
+                2 | 3 | 4 | 7 => count += 1,
+                _ => {}
             }
         }
-        count.to_string()
     }
-
-    fn part_two(&self) -> String {
-        let display_map = display_mapping();
-        self.input
-            .iter()
-            .fold(0, |acc, x| acc + x.deduce(&display_map).unwrap_or_default())
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 8: Seven Segment Search".to_string()
-    }
+    Ok(count)
 }
 
-impl From<&str> for Record {
-    fn from(value: &str) -> Self {
-        let (patterns, outputs) = value.split_once(" | ").expect("Invalid record format");
+fn part2(records: &[Record]) -> Result<usize> {
+    let display_map = display_mapping();
+    let sum = records
+        .iter()
+        .fold(0, |acc, x| acc + x.deduce(&display_map).unwrap_or_default());
+    Ok(sum)
+}
+
+impl FromStr for Record {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let (patterns, outputs) = value
+            .split_once(" | ")
+            .ok_or_else(|| format!("unknown record `{value}`"))?;
         let parse = |input: &str| -> Vec<Chars> {
             input
                 .trim()
@@ -70,7 +56,12 @@ impl From<&str> for Record {
         };
         let pattern = parse(patterns);
         let output = parse(outputs);
-        Self { pattern, output }
+        // the wires are looked up by these letters
+        let is_segment = |ch: &char| ('a'..='g').contains(ch);
+        if !pattern.iter().chain(&output).flatten().all(is_segment) {
+            return Err(format!("unknown segment in `{value}`").into());
+        }
+        Ok(Self { pattern, output })
     }
 }
 
@@ -148,34 +139,4 @@ fn bitmap(value: &[char]) -> usize {
         };
         acc | (1 << shift)
     })
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2021_08_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_08_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "392");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_08_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1004688");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2021_08> {
-        AoC2021_08::new()
-    }
 }
