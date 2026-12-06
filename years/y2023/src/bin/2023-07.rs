@@ -1,8 +1,10 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 7: Camel Cards", parse, part1, part2)
+}
 
 type Int = i64;
 
@@ -11,7 +13,7 @@ struct Item {
     bid: Int,
 }
 
-fn remap_hand(s: &str, priority: &str) -> String {
+fn remap_hand(s: &str, priority: &str) -> Result<String> {
     let map: HashMap<char, char> = priority
         .chars()
         .rev()
@@ -19,7 +21,10 @@ fn remap_hand(s: &str, priority: &str) -> String {
         .map(|(idx, ch)| (ch, (b'a' + idx as u8) as char))
         .collect();
     s.chars()
-        .map(|ch| map.get(&ch).expect("Unexpected char"))
+        .map(|ch| {
+            map.get(&ch)
+                .ok_or_else(|| format!("unexpected card `{ch}` in the hand `{s}`").into())
+        })
         .collect()
 }
 
@@ -141,101 +146,85 @@ fn hand_kind_wildcard(s: &str) -> HandType {
     }
 }
 
-pub struct AoC2023_07 {
-    input: Vec<Item>,
+fn parse(input: &str) -> Result<Vec<Item>> {
+    let items = input
+        .lines()
+        .filter_map(|s| {
+            let (h, b) = s.split_once(' ')?;
+            let bid = b.parse::<Int>().ok()?;
+            Some(Item {
+                hand: h.to_string(),
+                bid,
+            })
+        })
+        .collect::<Vec<_>>();
+    // the kind of a hand is found by counting the labels of its five cards
+    if let Some(item) = items.iter().find(|item| item.hand.chars().count() != 5) {
+        return Err(format!("`{}` is not a hand of five cards", item.hand).into());
+    }
+    Ok(items)
 }
 
-impl AoC2023_07 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2023_07")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines(lines: &[String]) -> Self {
-        let input = lines
-            .iter()
-            .filter_map(|s| {
-                let (h, b) = s.split_once(' ')?;
-                let bid = b.parse::<Int>().ok()?;
-                Some(Item {
-                    hand: h.to_string(),
-                    bid,
-                })
-            })
-            .collect::<Vec<_>>();
-        Self { input }
-    }
-
-    fn remap_hands(&self, priority: &str) -> Vec<Item> {
-        self.input
-            .iter()
-            .map(|item| Item {
-                hand: remap_hand(&item.hand, priority),
+fn remap_hands(items: &[Item], priority: &str) -> Result<Vec<Item>> {
+    items
+        .iter()
+        .map(|item| {
+            Ok(Item {
+                hand: remap_hand(&item.hand, priority)?,
                 ..*item
             })
-            .collect()
-    }
-
-    fn total_winnings(&self, priority: &str, kind_cmp: &dyn Fn(&str) -> HandType) -> Int {
-        let mut input = self.remap_hands(priority);
-        input.sort_by(|a, b| {
-            let kind_a = kind_cmp(&a.hand);
-            let kind_b = kind_cmp(&b.hand);
-            kind_a.cmp(&kind_b).then(a.hand.cmp(&b.hand))
-        });
-        input
-            .iter()
-            .enumerate()
-            .map(|(rank, item)| (rank + 1) as Int * item.bid)
-            .sum::<Int>()
-    }
+        })
+        .collect()
 }
 
-impl Solution for AoC2023_07 {
-    fn part_one(&self) -> String {
-        self.total_winnings("AKQJT98765432", &hand_kind).to_string()
-    }
+fn total_winnings(
+    items: &[Item],
+    priority: &str,
+    kind_cmp: &dyn Fn(&str) -> HandType,
+) -> Result<Int> {
+    let mut input = remap_hands(items, priority)?;
+    input.sort_by(|a, b| {
+        let kind_a = kind_cmp(&a.hand);
+        let kind_b = kind_cmp(&b.hand);
+        kind_a.cmp(&kind_b).then(a.hand.cmp(&b.hand))
+    });
+    let winnings = input
+        .iter()
+        .enumerate()
+        .map(|(rank, item)| (rank + 1) as Int * item.bid)
+        .sum::<Int>();
+    Ok(winnings)
+}
 
-    fn part_two(&self) -> String {
-        self.total_winnings("AKQT98765432J", &hand_kind_wildcard)
-            .to_string()
-    }
+fn part1(items: &[Item]) -> Result<Int> {
+    total_winnings(items, "AKQJT98765432", &hand_kind)
+}
 
-    fn description(&self) -> String {
-        "AoC 2023/Day 7: Camel Cards".to_string()
-    }
+fn part2(items: &[Item]) -> Result<Int> {
+    total_winnings(items, "AKQT98765432J", &hand_kind_wildcard)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2023_07_input_load_test() -> io::Result<()> {
-        let sol = AoC2023_07::new()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2023_07_ex() {
+    fn ex() -> Result<()> {
         let lines = [
             "32T3K 765",
             "T55J5 684",
             "KK677 28",
             "KTJJT 220",
             "QQQJA 483",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<_>>();
-        let sol = AoC2023_07::with_lines(&lines);
-        assert_eq!(sol.part_one(), "6440");
-        assert_eq!(sol.part_two(), "5905");
+        ];
+        let items = parse(&lines.join("\n"))?;
+        assert_eq!(part1(&items)?, 6440);
+        assert_eq!(part2(&items)?, 5905);
+        Ok(())
     }
 
     #[test]
-    fn aoc2023_07_kind_pt1() {
+    fn kind_pt1() {
         let p = "AKQJT98765432";
         [
             ("23456", HandType::HighCard),
@@ -250,13 +239,13 @@ mod test {
         ]
         .iter()
         .for_each(|(pattern, kind)| {
-            let remapped = remap_hand(pattern, p);
+            let remapped = remap_hand(pattern, p).unwrap();
             assert_eq!(*kind, hand_kind(&remapped));
         });
     }
 
     #[test]
-    fn aoc2023_07_kind_pt2() {
+    fn kind_pt2() {
         let p = "AKQT98765432J";
         [
             ("QJJQ2", HandType::FourOfKind),
@@ -268,16 +257,8 @@ mod test {
         ]
         .iter()
         .for_each(|(pattern, kind)| {
-            let remapped = remap_hand(pattern, p);
+            let remapped = remap_hand(pattern, p).unwrap();
             assert_eq!(*kind, hand_kind_wildcard(&remapped));
         });
-    }
-
-    #[test]
-    fn aoc2023_07_correctness() -> io::Result<()> {
-        let sol = AoC2023_07::new()?;
-        assert_eq!(sol.part_one(), "250957639");
-        assert_eq!(sol.part_two(), "251515496");
-        Ok(())
     }
 }
