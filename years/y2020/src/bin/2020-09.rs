@@ -7,8 +7,7 @@ fn main() -> ExitCode {
 type Int = usize;
 
 fn parse(input: &str) -> Result<Vec<Int>> {
-    let lines = input.lines().collect::<Vec<_>>();
-    Ok(algo::parse(&lines)?)
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(numbers: &[Int]) -> Result<Int> {
