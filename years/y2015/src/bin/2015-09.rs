@@ -1,4 +1,4 @@
-use algo::String2IdMapper;
+use indexmap::IndexSet;
 use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
@@ -18,11 +18,11 @@ struct Locations {
 
 fn parse(input: &str) -> Result<Locations> {
     let distances = parsing::lines_with(input, parse_line)?;
-    let mut cities = String2IdMapper::new();
+    let mut cities = IndexSet::new();
     let mut graph = Graph::new();
     for dist in distances {
-        let from = cities.get_id(&dist.0);
-        let to = cities.get_id(&dist.1);
+        let from = cities.insert_full(dist.0).0;
+        let to = cities.insert_full(dist.1).0;
         graph.insert((from, to), dist.2);
         graph.insert((to, from), dist.2);
     }
