@@ -1,4 +1,4 @@
-use algo::{Grid, Point2d};
+use algo::{Grid, Point2d, search};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -33,30 +33,21 @@ fn part2(heightmap: &HeightMap) -> Result<usize> {
         if *val == 9 || seen.contains(&start) {
             continue;
         }
-        let size = search(heightmap, start, &mut seen);
-        result.push(size);
+        let basin = basin(heightmap, start);
+        result.push(basin.len());
+        seen.extend(basin);
     }
     result.sort();
     Ok(result.iter().rev().take(3).product::<usize>())
 }
 
-fn search(heightmap: &HeightMap, start: Point, seen: &mut HashSet<Point>) -> usize {
-    let mut size = 0;
-    let mut coordinates = vec![start];
-
-    while let Some(p) = coordinates.pop() {
-        if seen.contains(&p) {
-            continue;
-        }
-        seen.insert(p);
-        let adjacent = heightmap
-            .neighbors(p)
-            .filter(|(adj, val)| **val != 9 && !seen.contains(adj))
-            .map(|(adj, _)| adj);
-        coordinates.extend(adjacent);
-        size += 1;
-    }
-    size
+fn basin(heightmap: &HeightMap, start: Point) -> Vec<Point> {
+    let adjacent = |from: &Point| {
+        let lower = heightmap.neighbors(*from).filter(|(_, val)| **val != 9);
+        lower.map(|(adj, _)| adj)
+    };
+    let points = search::reachable([start], adjacent);
+    points.map(|(point, _)| point).collect()
 }
 
 #[cfg(test)]
