@@ -1,4 +1,4 @@
-use algo::{Point2d, bounds};
+use algo::{Bounds, Point2d};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -51,7 +51,7 @@ fn simulate(elements: &[Element], y: Int) -> usize {
         .iter()
         .flat_map(|x| [x.sensor, x.beacon])
         .collect::<Vec<_>>();
-    let bounds = bounds(&flat_list).expect("failed to calculate bounds");
+    let bounds = Bounds::enclosing(&flat_list).expect("failed to calculate bounds");
     // println!("{:?} - {:?}", bounds.low, bounds.h);
     let mut total = 0;
     let from = bounds.low.x - max_distance;
