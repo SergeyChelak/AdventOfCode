@@ -1,7 +1,5 @@
-use algo::{Grid, Permutable, Point2d};
+use algo::{Grid, Permutable, Point2d, search};
 use launcher::{ExitCode, Result};
-
-use std::collections::HashSet;
 
 fn main() -> ExitCode {
     launcher::run("Day 24: Air Duct Spelunking", parse, part1, part2)
@@ -11,29 +9,12 @@ type Position = Point2d<usize>;
 
 type Ducts = Grid<char, usize>;
 
-fn bfs_path_len(ducts: &Ducts, start: &Position, finish: &Position) -> usize {
-    let mut steps = 0;
-    let mut positions = vec![*start];
-    let mut visited = HashSet::new();
-    visited.insert(*start);
-    'outer: while !positions.is_empty() {
-        steps += 1;
-        let mut next = Vec::new();
-        for pos in positions {
-            for (p, tile) in ducts.neighbors(pos) {
-                if *tile == '#' || visited.contains(&p) {
-                    continue;
-                }
-                if p == *finish {
-                    break 'outer;
-                }
-                visited.insert(p);
-                next.push(p);
-            }
-        }
-        positions = next;
-    }
-    steps
+fn bfs_path_len(ducts: &Ducts, start: &Position, finish: &Position) -> Option<usize> {
+    let passages = |from: &Position| {
+        let tiles = ducts.neighbors(*from).filter(|(_, tile)| **tile != '#');
+        tiles.map(|(next, _)| next)
+    };
+    search::bfs(*start, passages, |position| position == finish)
 }
 
 type Weights = Vec<Vec<usize>>;
@@ -64,7 +45,8 @@ fn parse(input: &str) -> Result<Weights> {
         for j in i + 1..len {
             let a = points[i];
             let b = points[j];
-            let dist = bfs_path_len(&ducts, &a, &b);
+            let dist =
+                bfs_path_len(&ducts, &a, &b).ok_or("no path between two numbered locations")?;
             weights[i][j] = dist;
             weights[j][i] = dist;
         }
