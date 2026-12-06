@@ -1,4 +1,4 @@
-use algo::{Point2d, bounds, normalize_with_bounds};
+use algo::{Bounds, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
@@ -37,9 +37,9 @@ fn parse(input: &str) -> Result<Vec<Point>> {
 }
 
 fn normalized_input(points: &[Point]) -> (Vec<Point>, Point) {
-    let bounds = bounds(points).expect("Bounds input is empty");
-    let norm_points = normalize_with_bounds(points, &bounds);
-    let dim = bounds.size() + Point { x: 1, y: 1 };
+    let bounds = Bounds::enclosing(points).expect("Bounds input is empty");
+    let norm_points = points.iter().map(|p| bounds.relative(*p)).collect();
+    let dim = Point::new(bounds.width(), bounds.height());
     (norm_points, dim)
 }
 
