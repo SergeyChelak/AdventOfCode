@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
@@ -10,6 +10,7 @@ fn main() -> ExitCode {
 
 type Int = u32;
 type Point = Point2d<usize>;
+type HeatLossMap = Grid<Int, usize>;
 
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 struct Node {
@@ -53,23 +54,20 @@ impl PartialOrd for QueueItem {
     }
 }
 
-fn valid_points(point: Point, rows: usize, cols: usize) -> HashMap<Direction, Point> {
+fn valid_points(map: &HeatLossMap, point: Point) -> HashMap<Direction, Point> {
     Direction::ALL
         .iter()
         .filter_map(|dir| {
-            let p = point.checked_step(*dir)?;
+            let (p, _) = map.neighbor(point, *dir)?;
             Some((*dir, p))
         })
-        .filter(|(_, p)| p.y < rows && p.x < cols)
         .collect()
 }
 
-fn adjacent_pt1(map: &[Vec<Int>], node: Node) -> Vec<Node> {
-    let rows = map.len();
-    let cols = map[0].len();
+fn adjacent_pt1(map: &HeatLossMap, node: Node) -> Vec<Node> {
     let mut adj = Vec::new();
     let stripe = node.stripe;
-    for (direction, point) in valid_points(node.point, rows, cols) {
+    for (direction, point) in valid_points(map, node.point) {
         if direction == node.direction.opposite() {
             continue;
         }
@@ -82,12 +80,10 @@ fn adjacent_pt1(map: &[Vec<Int>], node: Node) -> Vec<Node> {
     adj
 }
 
-fn adjacent_pt2(map: &[Vec<Int>], node: Node) -> Vec<Node> {
-    let rows = map.len();
-    let cols = map[0].len();
+fn adjacent_pt2(map: &HeatLossMap, node: Node) -> Vec<Node> {
     let mut adj = Vec::new();
     let stripe = node.stripe;
-    for (direction, point) in valid_points(node.point, rows, cols) {
+    for (direction, point) in valid_points(map, node.point) {
         if direction == node.direction.opposite() {
             continue;
         }
@@ -100,9 +96,9 @@ fn adjacent_pt2(map: &[Vec<Int>], node: Node) -> Vec<Node> {
     adj
 }
 
-type Adjacent = dyn Fn(&[Vec<Int>], Node) -> Vec<Node>;
+type Adjacent = dyn Fn(&HeatLossMap, Node) -> Vec<Node>;
 
-fn dijkstra(map: &[Vec<Int>], start: Point, target: Point, adjacent: &Adjacent) -> Option<Int> {
+fn dijkstra(map: &HeatLossMap, start: Point, target: Point, adjacent: &Adjacent) -> Option<Int> {
     // init
     let mut weights: HashMap<Node, Int> = HashMap::new();
     let mut queue: BinaryHeap<QueueItem> = BinaryHeap::new();
@@ -125,7 +121,7 @@ fn dijkstra(map: &[Vec<Int>], start: Point, target: Point, adjacent: &Adjacent) 
             return Some(weight);
         }
         for adj in adjacent(map, node) {
-            let new_weight = weight + map[adj.point.y][adj.point.x];
+            let new_weight = weight + map[adj.point];
             if let Some(old_weight) = weights.get(&adj)
                 && new_weight >= *old_weight
             {
@@ -141,24 +137,13 @@ fn dijkstra(map: &[Vec<Int>], start: Point, target: Point, adjacent: &Adjacent) 
     None
 }
 
-fn parse(input: &str) -> Result<Vec<Vec<Int>>> {
-    let map = input
-        .lines()
-        .map(|s| {
-            s.chars()
-                .map(|ch| {
-                    ch.to_digit(10)
-                        .ok_or_else(|| format!("`{ch}` is not a digit").into())
-                })
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect::<Result<Vec<_>>>()?;
-    let cols = map.first().map_or(0, Vec::len);
-    if cols == 0 {
+fn parse(input: &str) -> Result<HeatLossMap> {
+    let map = input.parse::<Grid<char, usize>>()?.try_map(|ch| {
+        ch.to_digit(10)
+            .ok_or_else(|| format!("`{ch}` is not a digit"))
+    })?;
+    if map.is_empty() {
         return Err("empty map".into());
-    }
-    if map.iter().any(|row| row.len() != cols) {
-        return Err("lines of different length".into());
     }
     Ok(map)
 }
@@ -167,16 +152,16 @@ fn start() -> Point {
     Point::new(0, 0)
 }
 
-fn target(map: &[Vec<Int>]) -> Point {
-    Point::new(map.len() - 1, map[0].len() - 1)
+fn target(map: &HeatLossMap) -> Point {
+    Point::new(map.width() - 1, map.height() - 1)
 }
 
-fn part1(map: &[Vec<Int>]) -> Result<Int> {
+fn part1(map: &HeatLossMap) -> Result<Int> {
     let val = dijkstra(map, start(), target(map), &adjacent_pt1).ok_or("no path to the target")?;
     Ok(val)
 }
 
-fn part2(map: &[Vec<Int>]) -> Result<Int> {
+fn part2(map: &HeatLossMap) -> Result<Int> {
     let val = dijkstra(map, start(), target(map), &adjacent_pt2).ok_or("no path to the target")?;
     Ok(val)
 }
@@ -185,7 +170,7 @@ fn part2(map: &[Vec<Int>]) -> Result<Int> {
 mod tests {
     use super::*;
 
-    fn example() -> Result<Vec<Vec<Int>>> {
+    fn example() -> Result<HeatLossMap> {
         let lines = [
             "2413432311323",
             "3215453535623",
