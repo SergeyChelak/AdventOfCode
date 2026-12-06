@@ -1,4 +1,4 @@
-use algo::Direction;
+use algo::{Direction, Grid};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -7,27 +7,25 @@ fn main() -> ExitCode {
     launcher::run("Day 14: Parabolic Reflector Dish", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec<Vec<char>>> {
-    let platform = input
-        .lines()
-        .map(|row| row.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    let cols = platform.first().ok_or("empty platform")?.len();
-    if platform.iter().any(|row| row.len() != cols) {
-        return Err("lines of different length".into());
+type Platform = Grid<char, usize>;
+
+fn parse(input: &str) -> Result<Platform> {
+    let platform: Platform = input.parse()?;
+    if platform.is_empty() {
+        return Err("empty platform".into());
     }
     Ok(platform)
 }
 
-fn part1(input: &[Vec<char>]) -> Result<usize> {
-    let mut platform = input.to_vec();
+fn part1(input: &Platform) -> Result<usize> {
+    let mut platform = input.clone();
     slide(Direction::Up, &mut platform);
     Ok(total_load(&platform))
 }
 
-fn part2(input: &[Vec<char>]) -> Result<usize> {
+fn part2(input: &Platform) -> Result<usize> {
     let cycles = 1000000000_usize;
-    let mut platform = input.to_vec();
+    let mut platform = input.clone();
     let mut load = Vec::new();
     let mut map = HashMap::new();
     for i in 0..cycles {
@@ -47,61 +45,34 @@ fn part2(input: &[Vec<char>]) -> Result<usize> {
     Err("the platform never repeats its state".into())
 }
 
-fn slide(direction: Direction, platform: &mut [Vec<char>]) {
-    let rows = platform.len();
-    for row in 0..rows {
-        let cols = platform[row].len();
-        for col in 0..cols {
-            let mut r = row;
-            let mut c = col;
-            // remap current row, cols
-            if direction == Direction::Down {
-                r = rows - row - 1
-            };
-            if direction == Direction::Right {
-                c = cols - col - 1
-            }
-            if platform[r][c] != 'O' {
-                continue;
-            }
+fn slide(direction: Direction, platform: &mut Platform) {
+    let (width, height) = (platform.width(), platform.height());
+    for point in platform.points() {
+        let mut rock = point;
+        // remap current row, cols
+        if direction == Direction::Down {
+            rock.y = height - point.y - 1
+        };
+        if direction == Direction::Right {
+            rock.x = width - point.x - 1
+        }
+        if platform[rock] != 'O' {
+            continue;
+        }
 
-            loop {
-                let prev_r = r;
-                let prev_c = c;
-                match direction {
-                    Direction::Up if r > 0 => {
-                        r -= 1;
-                    }
-                    Direction::Down if r < rows - 1 => {
-                        r += 1;
-                    }
-                    Direction::Left if c > 0 => {
-                        c -= 1;
-                    }
-                    Direction::Right if c < cols - 1 => {
-                        c += 1;
-                    }
-                    _ => {}
-                }
-                if platform[r][c] != '.' {
-                    break;
-                }
-                platform[prev_r][prev_c] = '.';
-                platform[r][c] = 'O';
-            }
+        while let Some((next, '.')) = platform.neighbor(rock, direction) {
+            platform[rock] = '.';
+            platform[next] = 'O';
+            rock = next;
         }
     }
 }
 
-#[allow(clippy::needless_range_loop)]
-fn total_load(input: &[Vec<char>]) -> usize {
+fn total_load(platform: &Platform) -> usize {
     let mut total = 0;
-    for col in 0..input[0].len() {
-        let len = input.len();
-        for row in 0..len {
-            if input[row][col] == 'O' {
-                total += len - row;
-            }
+    for (point, tile) in platform.iter() {
+        if *tile == 'O' {
+            total += platform.height() - point.y;
         }
     }
     total
@@ -123,7 +94,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec<Vec<char>>> {
+    fn example() -> Result<Platform> {
         let input = [
             "O....#....",
             "O.OO#....#",
