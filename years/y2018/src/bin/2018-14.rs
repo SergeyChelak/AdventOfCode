@@ -1,29 +1,22 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
-
-pub struct AoC2018_14 {
-    input: usize,
+fn main() -> ExitCode {
+    launcher::run("Day 14: Chocolate Charts", parse, part1, part2)
 }
 
-impl AoC2018_14 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self { input: 909441 })
-    }
+fn parse(input: &str) -> Result<usize> {
+    let recipes = input.trim_end();
+    recipes
+        .parse::<usize>()
+        .map_err(|_| format!("a number of recipes is expected, not `{recipes}`").into())
 }
 
-impl Solution for AoC2018_14 {
-    fn part_one(&self) -> String {
-        produce_recipes(self.input)
-    }
+fn part1(recipes: &usize) -> Result<String> {
+    Ok(produce_recipes(*recipes))
+}
 
-    fn part_two(&self) -> String {
-        count_recipes(&self.input.to_string()).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 14: Chocolate Charts".to_string()
-    }
+fn part2(recipes: &usize) -> Result<usize> {
+    Ok(count_recipes(&recipes.to_string()))
 }
 
 fn produce_recipes(count: usize) -> String {
@@ -95,19 +88,11 @@ fn count_recipes(target: &str) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_14_correctness() -> io::Result<()> {
-        let sol = AoC2018_14::new()?;
-        assert_eq!(sol.part_one(), "2615161213");
-        assert_eq!(sol.part_two(), "20403320");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_14_ex1() {
+    fn ex1() {
         assert_eq!(produce_recipes(9), "5158916779".to_string());
         assert_eq!(produce_recipes(5), "0124515891".to_string());
         assert_eq!(produce_recipes(18), "9251071085".to_string());
@@ -115,7 +100,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_14_ex2() {
+    fn ex2() {
         assert_eq!(count_recipes("51589"), 9);
         assert_eq!(count_recipes("01245"), 5);
         assert_eq!(count_recipes("92510"), 18);
