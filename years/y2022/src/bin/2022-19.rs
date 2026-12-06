@@ -24,7 +24,7 @@ struct Blueprint {
 }
 
 fn parse(data: &str) -> Result<Vec<Blueprint>> {
-    data.lines().map(str::parse).collect()
+    Ok(parsing::lines(data)?)
 }
 
 fn part1(blueprints: &[Blueprint]) -> Result<Int> {
@@ -208,27 +208,23 @@ impl FromStr for Blueprint {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown blueprint `{value}`");
-        let (id_info, data) = value.split_once(": ").ok_or_else(unknown)?;
-
-        let id = id_info
+        let (id, robot_costs) = parsing::pair(value, ": ")?;
+        let id = id
             .strip_prefix("Blueprint ")
-            .ok_or_else(unknown)?
-            .parse::<Int>()
-            .map_err(|_| unknown())?;
+            .ok_or("a blueprint begins with its number")?;
 
-        let robot_costs = data.split(". ").collect::<Vec<_>>();
-        if robot_costs.len() != 4 {
-            return Err(unknown().into());
-        }
-
-        let ore_robot_cost = robot_costs[0].parse()?;
-        let clay_robot_cost = robot_costs[1].parse()?;
-        let obsidian_robot_cost = robot_costs[2].parse()?;
-        let geode_robot_cost = robot_costs[3].parse()?;
+        let robot_costs: [RobotCost; 4] = parsing::list(robot_costs, ". ")?
+            .try_into()
+            .map_err(|_| "a blueprint has the costs of four robots")?;
+        let [
+            ore_robot_cost,
+            clay_robot_cost,
+            obsidian_robot_cost,
+            geode_robot_cost,
+        ] = robot_costs;
 
         Ok(Self {
-            id,
+            id: parsing::value(id)?,
             ore_robot_cost,
             clay_robot_cost,
             obsidian_robot_cost,
@@ -241,38 +237,23 @@ impl FromStr for RobotCost {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown cost of a robot `{value}`");
-        let mut ore = 0;
-        let mut clay = 0;
-        let mut obsidian = 0;
-
-        let mut prev_token = "";
-
-        let mut skip = true;
-        for token in value.split_ascii_whitespace() {
-            if token == "costs" {
-                skip = false;
+        let (_, costs) = parsing::pair(value, " costs ")?;
+        let mut cost = Self {
+            ore: 0,
+            clay: 0,
+            obsidian: 0,
+        };
+        for resource_cost in costs.trim_end_matches('.').split(" and ") {
+            let (amount, resource) = parsing::pair(resource_cost, ' ')?;
+            let amount = parsing::value(amount)?;
+            match resource {
+                "ore" => cost.ore = amount,
+                "clay" => cost.clay = amount,
+                "obsidian" => cost.obsidian = amount,
+                _ => return Err(format!("unknown resource `{resource}`").into()),
             }
-            if skip {
-                continue;
-            }
-            if token.starts_with("ore") {
-                ore = prev_token.parse().map_err(|_| unknown())?;
-            }
-            if token.starts_with("clay") {
-                clay = prev_token.parse().map_err(|_| unknown())?;
-            }
-            if token.starts_with("obsidian") {
-                obsidian = prev_token.parse().map_err(|_| unknown())?
-            }
-            prev_token = token;
         }
-
-        Ok(Self {
-            ore,
-            clay,
-            obsidian,
-        })
+        Ok(cost)
     }
 }
 
