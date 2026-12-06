@@ -1,3 +1,4 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, NoAnswer, Result};
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -6,7 +7,7 @@ fn main() -> ExitCode {
     launcher::run("Day 25: Snowverload", parse, part1, part2)
 }
 
-type Graph = HashMap<String, HashSet<String>>;
+type Graph = UnweightedGraph<String>;
 
 fn parse(input: &str) -> Result<Graph> {
     let mut graph = Graph::new();
@@ -14,16 +15,8 @@ fn parse(input: &str) -> Result<Graph> {
         let (v, adj) = line
             .split_once(": ")
             .ok_or_else(|| format!("unknown component `{line}`"))?;
-        let adj = adj.split(' ').collect::<Vec<_>>();
-        for item in adj {
-            {
-                let entry = graph.entry(v.to_string()).or_default();
-                entry.insert(item.to_string());
-            }
-            {
-                let entry = graph.entry(item.to_string()).or_default();
-                entry.insert(v.to_string());
-            }
+        for item in adj.split(' ') {
+            graph.add_undirected_edge(v.to_string(), item.to_string());
         }
     }
     Ok(graph)
@@ -50,17 +43,17 @@ type Wire = (usize, usize);
 
 /// Adjacency lists over component indices; components are numbered in name order.
 fn adjacency(graph: &Graph) -> Vec<Vec<usize>> {
-    let mut names = graph.keys().collect::<Vec<_>>();
-    names.sort();
-    let ids = names
+    let mut components = graph.iter().collect::<Vec<_>>();
+    components.sort_by_key(|(name, _)| *name);
+    let ids = components
         .iter()
         .enumerate()
-        .map(|(id, name)| (*name, id))
+        .map(|(id, (name, _))| (*name, id))
         .collect::<HashMap<_, _>>();
-    names
+    components
         .iter()
-        .map(|name| {
-            let mut others = graph[*name].iter().map(|x| ids[x]).collect::<Vec<_>>();
+        .map(|(_, wired)| {
+            let mut others = wired.iter().map(|x| ids[x]).collect::<Vec<_>>();
             others.sort();
             others
         })
