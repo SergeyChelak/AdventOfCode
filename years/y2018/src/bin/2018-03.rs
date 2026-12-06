@@ -1,5 +1,7 @@
 use launcher::{ExitCode, Result};
 
+use std::str::FromStr;
+
 fn main() -> ExitCode {
     launcher::run("Day 3: No Matter How You Slice It", parse, part1, part2)
 }
@@ -11,13 +13,15 @@ struct Rect {
     height: Int,
 }
 
-impl Rect {
+impl FromStr for Rect {
+    type Err = launcher::Error;
+
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown rect dimensions `{s}`");
-        let (width, height) = s.split_once('x').ok_or_else(unknown)?;
-        let width = width.parse::<Int>().map_err(|_| unknown())?;
-        let height = height.parse::<Int>().map_err(|_| unknown())?;
-        Ok(Self { width, height })
+        let (width, height) = parsing::pair(s, 'x')?;
+        Ok(Self {
+            width: parsing::value(width)?,
+            height: parsing::value(height)?,
+        })
     }
 }
 
@@ -26,16 +30,15 @@ struct Origin {
     top: Int,
 }
 
-impl Origin {
+impl FromStr for Origin {
+    type Err = launcher::Error;
+
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown origin `{s}`");
-        let (left, top) = s
-            .strip_suffix(':')
-            .and_then(|s| s.split_once(','))
-            .ok_or_else(unknown)?;
-        let left = left.parse::<Int>().map_err(|_| unknown())?;
-        let top = top.parse::<Int>().map_err(|_| unknown())?;
-        Ok(Self { left, top })
+        let (left, top) = parsing::pair(s, ',')?;
+        Ok(Self {
+            left: parsing::value(left)?,
+            top: parsing::value(top)?,
+        })
     }
 }
 
@@ -44,21 +47,21 @@ struct Claim {
     origin: Origin,
 }
 
-impl Claim {
+impl FromStr for Claim {
+    type Err = launcher::Error;
+
     fn from_str(s: &str) -> Result<Self> {
-        let tokens = s.split(' ').collect::<Vec<&str>>();
-        let [_, _, origin, rect, ..] = tokens[..] else {
-            return Err(format!("unknown claim `{s}`").into());
-        };
-        let origin = Origin::from_str(origin)?;
-        let rect = Rect::from_str(rect)?;
+        let (_id, area) = parsing::pair(s, " @ ")?;
+        let (origin, rect) = parsing::pair(area, ": ")?;
+        let origin: Origin = parsing::value(origin)?;
+        let rect: Rect = parsing::value(rect)?;
         let fits = |start: Int, length: Int| {
             start
                 .checked_add(length)
                 .is_some_and(|end| end <= SQUARE_SIZE)
         };
         if !fits(origin.left, rect.width) || !fits(origin.top, rect.height) {
-            return Err(format!("claim `{s}` is out of the fabric").into());
+            return Err("claim is out of the fabric".into());
         }
         Ok(Self { origin, rect })
     }
@@ -69,7 +72,7 @@ const SQUARE_SIZE: usize = 1000;
 type Square = Vec<[u8; SQUARE_SIZE]>;
 
 fn parse(input: &str) -> Result<Vec<Claim>> {
-    input.lines().map(Claim::from_str).collect()
+    Ok(parsing::lines(input)?)
 }
 
 #[allow(clippy::needless_range_loop)]
