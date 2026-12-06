@@ -13,26 +13,10 @@ struct Disk {
 
 impl Disk {
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown disk `{s}`");
-        let tokens = s.split(' ').collect::<Vec<&str>>();
-        if tokens.len() < 4 {
-            return Err(unknown().into());
-        }
-        let number = tokens[1]
-            .strip_prefix('#')
-            .ok_or_else(unknown)?
-            .parse::<usize>()
-            .map_err(|_| unknown())?;
-        let positions = tokens[3].parse::<usize>().map_err(|_| unknown())?;
+        let [number, positions, _time, phase]: [usize; 4] = parsing::exact_numbers(s)?;
         if positions == 0 {
-            return Err(format!("disk without positions `{s}`").into());
+            return Err("disk without positions".into());
         }
-        let phase = tokens[tokens.len() - 1];
-        let phase = phase
-            .strip_suffix('.')
-            .ok_or_else(unknown)?
-            .parse::<usize>()
-            .map_err(|_| unknown())?;
         Ok(Self {
             number,
             phase,
@@ -57,7 +41,7 @@ fn calc_time(disks: &[Disk]) -> usize {
 }
 
 fn parse(input: &str) -> Result<Vec<Disk>> {
-    input.lines().map(Disk::from_str).collect()
+    Ok(parsing::lines_with(input, Disk::from_str)?)
 }
 
 fn part1(disks: &[Disk]) -> Result<usize> {
