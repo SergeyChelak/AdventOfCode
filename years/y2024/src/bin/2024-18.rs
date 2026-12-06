@@ -1,4 +1,4 @@
-use algo::{Grid, Point2d};
+use algo::{Grid, Point2d, search};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -59,7 +59,7 @@ fn parse_memory_space(input: &str, target: Position, limit: usize) -> Result<Mem
 
 fn part1(space: &MemorySpace) -> Result<usize> {
     let map = space.make_map(space.limit)?;
-    dfs(&map, space.target).ok_or("no path to the exit".into())
+    steps_to_target(&map, space.target).ok_or("no path to the exit".into())
 }
 
 fn part2(space: &MemorySpace) -> Result<String> {
@@ -68,7 +68,7 @@ fn part2(space: &MemorySpace) -> Result<String> {
     while left < right {
         let mid = (left + right) >> 1;
         let map = space.make_map(mid)?;
-        if dfs(&map, space.target).is_none() {
+        if steps_to_target(&map, space.target).is_none() {
             right = mid;
         } else {
             left = mid + 1;
@@ -90,30 +90,14 @@ fn build_map(
     Ok(Grid::from_fn(width, height, |p| set.contains(&p))?)
 }
 
-fn dfs(map: &CorruptionMap, target: Position) -> Option<usize> {
-    let mut elements = vec![Position::new(0, 0)];
-    let mut visited = HashSet::new();
-    let mut step = 0;
-    while !elements.is_empty() {
-        let mut next = Vec::new();
-        for pos in elements {
-            if pos == target {
-                return Some(step);
-            }
-            if visited.contains(&pos) {
-                continue;
-            }
-            visited.insert(pos);
-            map.neighbors(pos)
-                .filter(|(_, is_corrupted)| !**is_corrupted)
-                .for_each(|(p, _)| {
-                    next.push(p);
-                });
-        }
-        elements = next;
-        step += 1;
-    }
-    None
+fn steps_to_target(map: &CorruptionMap, target: Position) -> Option<usize> {
+    let safe_neighbors = |from: &Position| {
+        let safe = map
+            .neighbors(*from)
+            .filter(|(_, is_corrupted)| !**is_corrupted);
+        safe.map(|(next, _)| next)
+    };
+    search::bfs(Position::new(0, 0), safe_neighbors, |pos| *pos == target)
 }
 
 #[cfg(test)]
