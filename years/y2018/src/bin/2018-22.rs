@@ -1,8 +1,5 @@
-use algo::{Grid, Point2d};
+use algo::{Grid, Point2d, search};
 use launcher::{ExitCode, Result};
-
-use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
 
 fn main() -> ExitCode {
     launcher::run("Day 22: Mode Maze", parse, part1, part2)
@@ -121,35 +118,11 @@ struct State {
     equipment: Equipment,
 }
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
-struct QueueItem {
-    weight: UInt,
-    state: State,
-}
-
-impl Ord for QueueItem {
-    fn cmp(&self, other: &Self) -> Ordering {
-        other
-            .weight
-            .cmp(&self.weight)
-            .then(self.state.cmp(&other.state))
-    }
-}
-
-// `PartialOrd` needs to be implemented as well.
-impl PartialOrd for QueueItem {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
-    }
-}
-
 fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
-    let mut weights = HashMap::<State, usize>::new();
     let start = State {
         coordinate: Coordinate::zero(),
         equipment: Equipment::Torch,
     };
-    weights.insert(start, 0);
 
     // ---- here should be functions but I'm too lazy to forward context
     let toggle_equipment = |cur: Equipment, coordinate: Coordinate| -> Equipment {
@@ -181,19 +154,8 @@ fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
         }
     };
     // ----
-    let mut queue: BinaryHeap<QueueItem> = BinaryHeap::new();
-    queue.push(QueueItem {
-        weight: 0,
-        state: start,
-    });
-    while let Some(item) = queue.pop() {
-        let state = item.state;
-        if state.coordinate == target {
-            return Some(item.weight);
-        }
-        let state_time = *weights
-            .get(&state)
-            .expect("that should be unreachable of something wrong with implementation");
+    let moves = |state: &State| {
+        let mut next = Vec::new();
         let mut equip = state.equipment;
         for (region, _) in erosion_map.neighbors(state.coordinate) {
             for step_time in [1, 8] {
@@ -202,21 +164,14 @@ fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
                         coordinate: region,
                         equipment: equip,
                     };
-                    let adj_old_time = weights.get(&adj_state).copied().unwrap_or(usize::MAX);
-                    let adj_new_time = state_time + step_time;
-                    if adj_new_time < adj_old_time {
-                        weights.insert(adj_state, adj_new_time);
-                        queue.push(QueueItem {
-                            weight: adj_new_time,
-                            state: adj_state,
-                        });
-                    }
+                    next.push((adj_state, step_time));
                 }
                 equip = toggle_equipment(equip, state.coordinate);
             }
         }
-    }
-    None
+        next
+    };
+    search::dijkstra(start, moves, |state| state.coordinate == target)
 }
 
 #[cfg(test)]
