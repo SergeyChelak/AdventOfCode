@@ -64,26 +64,16 @@ impl FromStr for RawRule {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown rule `{value}`");
-        let (index, data) = value.split_once(": ").ok_or_else(unknown)?;
-        let index = index.parse::<usize>().map_err(|_| unknown())?;
+        let (index, data) = parsing::pair(value, ": ")?;
+        let index = parsing::value::<usize>(index)?;
 
         let content = if data.starts_with('"') {
-            let val = remove_first_and_last(data);
-            if val.len() != 1 {
-                return Err(unknown().into());
-            }
-            let ch = val.chars().next().ok_or_else(unknown)?;
-            Rule::Value(ch)
+            Rule::Value(parsing::value(remove_first_and_last(data))?)
         } else {
             let conditions = data
                 .split(" | ")
-                .map(|s| {
-                    s.split(' ')
-                        .map(|x| x.parse::<usize>().map_err(|_| unknown()))
-                        .collect::<std::result::Result<Vec<_>, _>>()
-                })
-                .collect::<std::result::Result<Vec<_>, _>>()?;
+                .map(|subrule| parsing::list(subrule, ' '))
+                .collect::<parsing::Result<Vec<_>>>()?;
 
             Rule::Refer(conditions)
         };
@@ -101,12 +91,7 @@ fn parse(input: &str) -> Result<Transmission> {
     let (rules, messages) = input
         .split_once("\n\n")
         .ok_or("no empty line between rules and messages")?;
-    let mut rules = rules
-        .split('\n')
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(str::parse)
-        .collect::<Result<Vec<RawRule>>>()?;
+    let mut rules = parsing::lines_with(rules, |line| line.trim().parse::<RawRule>())?;
     rules.sort_by_key(|elem| elem.index);
     if !rules.iter().enumerate().all(|(i, elem)| i == elem.index) {
         return Err("rule numbers must go from 0 without gaps".into());
