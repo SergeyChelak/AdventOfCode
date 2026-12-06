@@ -1,11 +1,10 @@
-use algo::Vec2;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
     launcher::run("Day 3: Binary Diagnostic", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec2<char>> {
+fn parse(input: &str) -> Result<Vec<Vec<char>>> {
     let report = input
         .lines()
         .map(|x| x.chars().collect::<Vec<_>>())
@@ -16,7 +15,7 @@ fn parse(input: &str) -> Result<Vec2<char>> {
     Ok(report)
 }
 
-fn part1(report: &Vec2<char>) -> Result<usize> {
+fn part1(report: &[Vec<char>]) -> Result<usize> {
     let mut gamma = 0usize;
     let mut epsilon = 0usize;
     let Some(width) = report.first().map(|x| x.len()) else {
@@ -34,17 +33,17 @@ fn part1(report: &Vec2<char>) -> Result<usize> {
     Ok(gamma * epsilon)
 }
 
-fn part2(report: &Vec2<char>) -> Result<usize> {
+fn part2(report: &[Vec<char>]) -> Result<usize> {
     let generator = calculate(report, |ones, zeros| if ones >= zeros { '1' } else { '0' })?;
     let scrubber = calculate(report, |ones, zeros| if ones >= zeros { '0' } else { '1' })?;
     Ok(generator * scrubber)
 }
 
-fn calculate(input: &Vec2<char>, crit: impl Fn(usize, usize) -> char) -> Result<usize> {
+fn calculate(input: &[Vec<char>], crit: impl Fn(usize, usize) -> char) -> Result<usize> {
     let Some(width) = input.first().map(|x| x.len()) else {
         return Ok(0);
     };
-    let mut input = input.clone();
+    let mut input = input.to_vec();
     for col in 0..width {
         let len = input.len();
         if len == 1 {
@@ -59,7 +58,7 @@ fn calculate(input: &Vec2<char>, crit: impl Fn(usize, usize) -> char) -> Result<
     Ok(chars_to_int(number))
 }
 
-fn ones_count(input: &Vec2<char>, col: usize) -> usize {
+fn ones_count(input: &[Vec<char>], col: usize) -> usize {
     input.iter().filter(|x| x[col] == '1').count()
 }
 
@@ -85,7 +84,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<char>> {
+    fn example() -> Result<Vec<Vec<char>>> {
         #[rustfmt::skip]
         let lines = [
             "00100",
