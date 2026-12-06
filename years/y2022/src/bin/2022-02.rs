@@ -7,20 +7,16 @@ fn main() -> ExitCode {
 type Pair = (char, char);
 
 fn parse(input: &str) -> Result<Vec<Pair>> {
-    input
-        .lines()
-        .map(|row| {
-            let unknown = || format!("unknown round `{row}`");
-            let mut iter = row.chars();
-            let first = iter.next().ok_or_else(unknown)?;
-            _ = iter.next(); // skip space
-            let second = iter.next().ok_or_else(unknown)?;
-            if !matches!(first, 'A'..='C') || !matches!(second, 'X'..='Z') {
-                return Err(unknown().into());
-            }
-            Ok((first, second))
-        })
-        .collect()
+    Ok(parsing::lines_with(input, parse_round)?)
+}
+
+fn parse_round(row: &str) -> Result<Pair> {
+    let (first, second) = parsing::pair(row, ' ')?;
+    let round: Pair = (parsing::value(first)?, parsing::value(second)?);
+    if !matches!(round, ('A'..='C', 'X'..='Z')) {
+        return Err("unknown round".into());
+    }
+    Ok(round)
 }
 
 fn part1(rounds: &[Pair]) -> Result<usize> {
