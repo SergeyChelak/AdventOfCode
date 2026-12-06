@@ -1,4 +1,3 @@
-use algo::ArraySpin;
 use launcher::{ExitCode, Result};
 
 use std::fmt::Display;
@@ -145,13 +144,15 @@ fn swap_letter(inp: &str, x: char, y: char) -> String {
 
 fn rotate_left(inp: &str, x: usize) -> String {
     let mut chars = inp.chars().collect::<Vec<char>>();
-    chars.spin_left(x);
+    let shift = x % chars.len();
+    chars.rotate_left(shift);
     chars.iter().collect::<String>()
 }
 
 fn rotate_right(inp: &str, x: usize) -> String {
     let mut chars = inp.chars().collect::<Vec<char>>();
-    chars.spin_right(x);
+    let shift = x % chars.len();
+    chars.rotate_right(shift);
     chars.iter().collect::<String>()
 }
 
