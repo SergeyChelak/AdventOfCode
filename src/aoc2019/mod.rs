@@ -1,5 +1,6 @@
 use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 
+#[path = "../../years/y2019/src/intcode_computer.rs"]
 mod intcode_computer;
 
 mod day_05;
