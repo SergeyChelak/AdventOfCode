@@ -3,9 +3,6 @@ use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 mod knot_hash;
 mod vm_utils;
 
-mod day_09;
-use day_09::*;
-
 mod day_10;
 use day_10::*;
 
@@ -56,7 +53,6 @@ use day_25::*;
 
 pub fn puzzle_factory_2017() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2017_09::new()?)),
         &|| Ok(Box::new(AoC2017_10::new()?)),
         &|| Ok(Box::new(AoC2017_11::new()?)),
         &|| Ok(Box::new(AoC2017_12::new()?)),
