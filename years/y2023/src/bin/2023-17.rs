@@ -1,9 +1,12 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 17: Clumsy Crucible", parse, part1, part2)
+}
 
 type Int = u32;
 type Point = Point2d<usize>;
@@ -123,10 +126,10 @@ fn dijkstra(map: &[Vec<Int>], start: Point, target: Point, adjacent: &Adjacent) 
         }
         for adj in adjacent(map, node) {
             let new_weight = weight + map[adj.point.y][adj.point.x];
-            if let Some(old_weight) = weights.get(&adj) {
-                if new_weight >= *old_weight {
-                    continue;
-                }
+            if let Some(old_weight) = weights.get(&adj)
+                && new_weight >= *old_weight
+            {
+                continue;
             }
             weights.insert(adj, new_weight);
             queue.push(QueueItem {
@@ -138,69 +141,51 @@ fn dijkstra(map: &[Vec<Int>], start: Point, target: Point, adjacent: &Adjacent) 
     None
 }
 
-pub struct AoC2023_17 {
-    map: Vec<Vec<Int>>,
+fn parse(input: &str) -> Result<Vec<Vec<Int>>> {
+    let map = input
+        .lines()
+        .map(|s| {
+            s.chars()
+                .map(|ch| {
+                    ch.to_digit(10)
+                        .ok_or_else(|| format!("`{ch}` is not a digit").into())
+                })
+                .collect::<Result<Vec<_>>>()
+        })
+        .collect::<Result<Vec<_>>>()?;
+    let cols = map.first().map_or(0, Vec::len);
+    if cols == 0 {
+        return Err("empty map".into());
+    }
+    if map.iter().any(|row| row.len() != cols) {
+        return Err("lines of different length".into());
+    }
+    Ok(map)
 }
 
-impl AoC2023_17 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2023_17")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines(lines: &[String]) -> Self {
-        let map = lines
-            .iter()
-            .map(|s| {
-                s.chars()
-                    .map(|ch| ch.to_digit(10).expect("Digit is expected"))
-                    .collect::<Vec<_>>()
-            })
-            .collect::<Vec<_>>();
-        Self { map }
-    }
-
-    fn start(&self) -> Point {
-        Point::new(0, 0)
-    }
-
-    fn target(&self) -> Point {
-        Point::new(self.map.len() - 1, self.map[0].len() - 1)
-    }
+fn start() -> Point {
+    Point::new(0, 0)
 }
 
-impl Solution for AoC2023_17 {
-    fn part_one(&self) -> String {
-        let Some(val) = dijkstra(&self.map, self.start(), self.target(), &adjacent_pt1) else {
-            return "Not found".to_string();
-        };
-        val.to_string()
-    }
+fn target(map: &[Vec<Int>]) -> Point {
+    Point::new(map.len() - 1, map[0].len() - 1)
+}
 
-    fn part_two(&self) -> String {
-        let Some(val) = dijkstra(&self.map, self.start(), self.target(), &adjacent_pt2) else {
-            return "Not found".to_string();
-        };
-        val.to_string()
-    }
+fn part1(map: &[Vec<Int>]) -> Result<Int> {
+    let val = dijkstra(map, start(), target(map), &adjacent_pt1).ok_or("no path to the target")?;
+    Ok(val)
+}
 
-    fn description(&self) -> String {
-        "AoC 2023/Day 17: Clumsy Crucible".to_string()
-    }
+fn part2(map: &[Vec<Int>]) -> Result<Int> {
+    let val = dijkstra(map, start(), target(map), &adjacent_pt2).ok_or("no path to the target")?;
+    Ok(val)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
-    #[test]
-    fn aoc2023_17_input_load_test() -> io::Result<()> {
-        let sol = AoC2023_17::new()?;
-        assert!(!sol.map.is_empty());
-        Ok(())
-    }
-
-    fn puzzle() -> AoC2023_17 {
+    fn example() -> Result<Vec<Vec<Int>>> {
         let lines = [
             "2413432311323",
             "3215453535623",
@@ -215,28 +200,19 @@ mod test {
             "1224686865563",
             "2546548887735",
             "4322674655533",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<_>>();
-        AoC2023_17::with_lines(&lines)
+        ];
+        parse(&lines.join("\n"))
     }
 
     #[test]
-    fn aoc2023_17_ex1() {
-        assert_eq!(puzzle().part_one(), "102")
+    fn ex1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 102);
+        Ok(())
     }
 
     #[test]
-    fn aoc2023_17_ex2() {
-        assert_eq!(puzzle().part_two(), "94")
-    }
-
-    #[test]
-    fn aoc2023_17_correctness() -> io::Result<()> {
-        let sol = AoC2023_17::new()?;
-        assert_eq!(sol.part_one(), "1008");
-        assert_eq!(sol.part_two(), "1210");
+    fn ex2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 94);
         Ok(())
     }
 }
