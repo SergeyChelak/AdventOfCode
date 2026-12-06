@@ -1,14 +1,10 @@
 
 use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 
-mod day_25;
-use day_25::*;
-
 // GENERATOR_MARKER: DAY_MOD_USE
 
 pub fn puzzle_factory_2021() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2021_25::new()?)),
         // GENERATOR_MARKER: FACTORY_DAY
     ];
     PuzzleFactory::new(2021, producers)
