@@ -1,4 +1,4 @@
-use algo::{Bounds, Point2d, bounds, normalize_with_bounds};
+use algo::{Bounds, Point2d};
 use launcher::{Context, ExitCode, NoAnswer, Result};
 
 fn main() -> ExitCode {
@@ -52,8 +52,8 @@ fn wait_for_message(points: &[Point], viewer: Option<&mut Context>) -> usize {
     let mut time = 0;
     loop {
         let points = data.iter().map(|x| x.position).collect::<Vec<PointElem>>();
-        let bounds = bounds(&points).expect("Bounds input is empty");
-        let size = bounds.size();
+        let bounds = Bounds::enclosing(&points).expect("Bounds input is empty");
+        let size = bounds.high - bounds.low;
         let square = size.x as usize * size.y as usize;
         if square > min_square {
             time -= 1;
@@ -85,14 +85,13 @@ fn part2(points: &[Point]) -> Result<usize> {
 }
 
 fn picture(points: &[PointElem], bounds: &Bounds<i32>) -> String {
-    let size = bounds.size() + PointElem { x: 1, y: 1 };
-    let cols = size.x as usize;
-    let rows = size.y as usize;
+    let cols = bounds.width() as usize;
+    let rows = bounds.height() as usize;
     let mut matrix = vec![vec![0; cols]; rows];
-    let points = normalize_with_bounds(points, bounds);
     points.iter().for_each(|p| {
-        let x = p.x as usize;
-        let y = p.y as usize;
+        let cell = bounds.relative(*p);
+        let x = cell.x as usize;
+        let y = cell.y as usize;
         matrix[y][x] = 1;
     });
     let lines = matrix.iter().map(|y| {
