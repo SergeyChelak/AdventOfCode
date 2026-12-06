@@ -31,14 +31,13 @@ impl FromStr for CubeSet {
             green: 0,
             blue: 0,
         };
-        for line in value.split(',').map(|s| s.trim()) {
-            let unknown = || format!("unknown cubes `{line}`");
-            let (value, color) = line.split_once(' ').ok_or_else(unknown)?;
-            let val = value.parse::<usize>().map_err(|_| unknown())?;
+        for cubes in value.split(',') {
+            let (count, color) = parsing::pair(cubes.trim(), ' ')?;
+            let count = parsing::value(count)?;
             match color {
-                "green" => output.green = val,
-                "blue" => output.blue = val,
-                "red" => output.red = val,
+                "green" => output.green = count,
+                "blue" => output.blue = count,
+                "red" => output.red = count,
                 _ => return Err(format!("unexpected color name `{color}`").into()),
             }
         }
@@ -69,14 +68,12 @@ fn cube_set_power(arr: &[CubeSet]) -> usize {
 }
 
 fn parse(input: &str) -> Result<Vec<Vec<CubeSet>>> {
-    input.lines().map(parse_line).collect()
+    Ok(parsing::lines_with(input, parse_line)?)
 }
 
 fn parse_line(line: &str) -> Result<Vec<CubeSet>> {
-    let (_, sets) = line
-        .split_once(": ")
-        .ok_or_else(|| format!("no `: ` after the game id in `{line}`"))?;
-    sets.split(';').map(str::parse).collect()
+    let (_, sets) = parsing::pair(line, ": ")?;
+    Ok(parsing::list(sets, ';')?)
 }
 
 fn part1(games: &[Vec<CubeSet>]) -> Result<usize> {
