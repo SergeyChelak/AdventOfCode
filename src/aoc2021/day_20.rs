@@ -44,7 +44,7 @@ impl AoC2021_20 {
     }
 
     fn enhance(&self, times: usize) -> Option<usize> {
-        if times.is_multiple_of(2) {
+        if !times.is_multiple_of(2) {
             return None;
         }
         let infinity_values = if self.enhancement[0] == 1 {
@@ -155,7 +155,7 @@ mod test {
     #[test]
     fn aoc2021_20_correctness_part_2() -> io::Result<()> {
         let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "");
+        assert_eq!(sol.part_two(), "18502");
         Ok(())
     }
 
