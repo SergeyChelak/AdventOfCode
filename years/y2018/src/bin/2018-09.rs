@@ -1,34 +1,37 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
 use std::collections::LinkedList;
-use std::io::Result;
 
-pub struct AoC2018_09 {
+fn main() -> ExitCode {
+    launcher::run("Day 9: Marble Mania", parse, part1, part2)
+}
+
+struct Game {
     players: usize,
     marbles: usize,
 }
 
-impl AoC2018_09 {
-    pub fn new() -> Result<Self> {
-        Ok(Self {
-            players: 410,
-            marbles: 72059,
-        })
+fn parse(input: &str) -> Result<Game> {
+    let game = input.trim_end();
+    let unknown = || format!("unknown game `{game}`");
+    let (players, marbles) = game
+        .strip_suffix(" points")
+        .and_then(|s| s.split_once(" players; last marble is worth "))
+        .ok_or_else(unknown)?;
+    let players = players.parse::<usize>().map_err(|_| unknown())?;
+    let marbles = marbles.parse::<usize>().map_err(|_| unknown())?;
+    if players == 0 {
+        return Err("a game without players".into());
     }
+    Ok(Game { players, marbles })
 }
 
-impl Solution for AoC2018_09 {
-    fn part_one(&self) -> String {
-        max_scores(self.marbles, self.players).to_string()
-    }
+fn part1(game: &Game) -> Result<usize> {
+    Ok(max_scores(game.marbles, game.players))
+}
 
-    fn part_two(&self) -> String {
-        max_scores(self.marbles * 100, self.players).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 9: Marble Mania".to_string()
-    }
+fn part2(game: &Game) -> Result<usize> {
+    Ok(max_scores(game.marbles * 100, game.players))
 }
 
 fn max_scores(marbles: usize, players: usize) -> usize {
@@ -57,11 +60,11 @@ fn max_scores(marbles: usize, players: usize) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_09_example1() {
+    fn example1() -> Result<()> {
         // players, marbles, high scores
         let data = [
             (9, 25, 32),
@@ -71,20 +74,13 @@ mod test {
             (21, 6111, 54718),
             (30, 5807, 37305),
         ];
-        data.iter().for_each(|x| {
-            let sol = AoC2018_09 {
+        for x in data {
+            let game = Game {
                 players: x.0,
                 marbles: x.1,
             };
-            assert_eq!(sol.part_one(), x.2.to_string());
-        });
-    }
-
-    #[test]
-    fn aoc2018_09_correctness() -> Result<()> {
-        let sol = AoC2018_09::new()?;
-        assert_eq!(sol.part_one(), "429287");
-        assert_eq!(sol.part_two(), "3624387659");
+            assert_eq!(part1(&game)?, x.2);
+        }
         Ok(())
     }
 }
