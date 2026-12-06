@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, bounds};
+use algo::{Bounds, Direction, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -20,13 +20,13 @@ fn parse(data: &str) -> Result<Vec<Vec<Point>>> {
 
 fn part1(paths: &[Vec<Point>]) -> Result<usize> {
     let rock_map = make_map(paths)?;
-    let bounds = bounds(&rock_map.iter().cloned().collect::<Vec<_>>()).ok_or("no rocks")?;
+    let bounds = Bounds::enclosing(&rock_map).ok_or("no rocks")?;
     Ok(simulate(|p| rock_map.contains(p), |p| p.y <= bounds.high.y))
 }
 
 fn part2(paths: &[Vec<Point>]) -> Result<usize> {
     let rock_map = make_map(paths)?;
-    let bounds = bounds(&rock_map.iter().cloned().collect::<Vec<_>>()).ok_or("no rocks")?;
+    let bounds = Bounds::enclosing(&rock_map).ok_or("no rocks")?;
     Ok(simulate(
         |p| p.y == bounds.high.y + 2 || rock_map.contains(p),
         |_| true,
