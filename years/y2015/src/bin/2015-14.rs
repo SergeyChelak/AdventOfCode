@@ -29,23 +29,14 @@ impl FromStr for Reindeer {
     type Err = launcher::Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown reindeer `{s}`");
-        let items = s.split(' ').collect::<Vec<&str>>();
-        if items.len() < 7 {
-            return Err(unknown().into());
-        }
-        let name = items[0].to_string();
-        let speed = items[3].parse::<i32>().map_err(|_| unknown())?;
-        let fly_time = items[6].parse::<i32>().map_err(|_| unknown())?;
-        let rest_time = items[items.len() - 2]
-            .parse::<i32>()
-            .map_err(|_| unknown())?;
+        let (name, abilities) = parsing::pair(s, ' ')?;
+        let [speed, fly_time, rest_time]: [i32; 3] = parsing::exact_numbers(abilities)?;
         // the distance is counted by whole periods of flight and rest
         if fly_time + rest_time == 0 {
-            return Err(format!("reindeer `{s}` neither flies nor rests").into());
+            return Err("the reindeer neither flies nor rests".into());
         }
         Ok(Self {
-            name,
+            name: name.to_string(),
             speed,
             fly_time,
             rest_time,
@@ -59,13 +50,9 @@ struct Race {
 }
 
 fn parse(input: &str) -> Result<Race> {
-    let reindeers = input
-        .lines()
-        .map(str::parse)
-        .collect::<Result<Vec<Reindeer>>>()?;
     Ok(Race {
         duration: 2503,
-        reindeers,
+        reindeers: parsing::lines(input)?,
     })
 }
 
