@@ -1,6 +1,8 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 11: Corporate Policy", parse, part1, part2)
+}
 
 fn increment(s: &str) -> String {
     let offset = b'a';
@@ -65,38 +67,32 @@ fn next_valid_password(s: &str) -> String {
     }
 }
 
-pub struct AoC2015_11 {
-    input: String,
+fn parse(input: &str) -> Result<String> {
+    let password = input.trim_end();
+    // a straight and two pairs take five letters: a shorter password has no valid successor
+    if password.len() < 5 || !password.chars().all(|ch| ch.is_ascii_lowercase()) {
+        return Err(format!(
+            "a password of at least five lowercase letters is expected, not `{password}`"
+        )
+        .into());
+    }
+    Ok(password.to_string())
 }
 
-impl AoC2015_11 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self {
-            input: "vzbxkghb".to_string(),
-        })
-    }
+fn part1(password: &str) -> Result<String> {
+    Ok(next_valid_password(password))
 }
 
-impl Solution for AoC2015_11 {
-    fn part_one(&self) -> String {
-        next_valid_password(&self.input)
-    }
-
-    fn part_two(&self) -> String {
-        next_valid_password(&next_valid_password(&self.input))
-    }
-
-    fn description(&self) -> String {
-        "AoC 2015/Day 11: Corporate Policy".to_string()
-    }
+fn part2(password: &str) -> Result<String> {
+    Ok(next_valid_password(&next_valid_password(password)))
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2015_11_increment() {
+    fn increment_examples() {
         assert_eq!(increment("xx"), "xy");
         assert_eq!(increment("xy"), "xz");
         assert_eq!(increment("xz"), "ya");
@@ -104,19 +100,11 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_11_is_valid_password() {
+    fn is_valid_password() {
         assert!(!is_valid("hijklmmn"));
         assert!(!is_valid("abbceffg"));
         assert!(!is_valid("abbcegjk"));
         assert!(is_valid("abcdffaa"));
         assert!(is_valid("ghjaabcc"));
-    }
-
-    #[test]
-    fn aoc2015_11_correctness() -> io::Result<()> {
-        let sol = AoC2015_11::new()?;
-        assert_eq!(sol.part_one(), "vzbxxyzz");
-        assert_eq!(sol.part_two(), "vzcaabcc");
-        Ok(())
     }
 }
