@@ -1,7 +1,7 @@
-use algo::{Direction, Point2d};
+use algo::{Direction, Point2d, search};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::hash::Hash;
 
 fn main() -> ExitCode {
@@ -60,10 +60,7 @@ fn make_search_state(grid: &Grid) -> Result<SearchState> {
 }
 
 fn bfs_fewest_steps(grid: &Grid) -> Result<usize> {
-    let mut visited: HashSet<SearchState> = HashSet::new();
-    let mut states = Vec::new();
     let state = make_search_state(grid)?;
-    states.push(state);
     let empty = grid
         .get(&state.empty)
         .expect("Empty node should be present");
@@ -72,32 +69,20 @@ fn bfs_fewest_steps(grid: &Grid) -> Result<usize> {
         .filter(|(_, info)| info.is_fit(empty))
         .map(|(&pos, &info)| (pos, info))
         .collect::<Grid>();
-    let mut steps = 0;
-    'outer: while !states.is_empty() {
-        steps += 1;
-        let mut next_states = Vec::new();
-        for state in states {
-            let adjacent = adjacent_nodes(&grid, &state.empty);
-            for pos in adjacent {
-                let target = if pos == state.target {
-                    state.empty
-                } else {
-                    state.target
-                };
-                let state = SearchState { empty: pos, target };
-                if visited.contains(&state) {
-                    continue;
-                }
-                if target.x == 0 && target.y == 0 {
-                    break 'outer;
-                }
-                visited.insert(state);
-                next_states.push(state);
-            }
-        }
-        states = next_states;
-    }
-    Ok(steps)
+    let moves = |&from: &SearchState| {
+        let adjacent = adjacent_nodes(&grid, &from.empty);
+        adjacent.into_iter().map(move |pos| {
+            let target = if pos == from.target {
+                from.empty
+            } else {
+                from.target
+            };
+            SearchState { empty: pos, target }
+        })
+    };
+    let is_goal = |state: &SearchState| state.target.x == 0 && state.target.y == 0;
+    search::bfs(state, moves, is_goal)
+        .ok_or("no way to move the goal data to the node x0-y0".into())
 }
 
 fn adjacent_nodes(grid: &Grid, position: &Coordinate) -> Vec<Coordinate> {
