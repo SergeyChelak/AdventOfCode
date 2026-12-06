@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d};
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashSet, VecDeque};
@@ -14,36 +14,27 @@ enum MapElement {
     Rock,
 }
 
+type Map = Grid<MapElement, usize>;
+
 struct Garden {
-    map: Vec<Vec<MapElement>>,
+    map: Map,
     start: Position,
 }
 
 fn parse(input: &str) -> Result<Garden> {
-    let mut start = Position { y: 0, x: 0 };
-    let mut map = Vec::new();
-    for (r, line) in input.lines().enumerate() {
-        let mut row = Vec::new();
-        for (c, ch) in line.chars().enumerate() {
-            if ch == '#' {
-                row.push(MapElement::Rock);
-            } else {
-                if ch == 'S' {
-                    start = Position { y: r, x: c };
-                }
-                row.push(MapElement::Plot);
-            }
-        }
-        map.push(row);
+    let tiles: Grid<char, usize> = input.parse()?;
+    if tiles.is_empty() {
+        return Err("empty map".into());
     }
-    let cols = map.first().ok_or("empty map")?.len();
-    if map.iter().any(|row| row.len() != cols) {
-        return Err("lines of different length".into());
-    }
+    let start = tiles.position(|ch| *ch == 'S').unwrap_or(Position::zero());
+    let map = tiles.map(|ch| match ch {
+        '#' => MapElement::Rock,
+        _ => MapElement::Plot,
+    });
     Ok(Garden { map, start })
 }
 
-fn search(map: &[Vec<MapElement>], start: Position, max_steps: usize) -> usize {
+fn search(map: &Map, start: Position, max_steps: usize) -> usize {
     let mut deque = VecDeque::from([(start, max_steps)]);
     let mut seen = HashSet::from([start]);
     let mut ans = HashSet::new();
@@ -54,13 +45,8 @@ fn search(map: &[Vec<MapElement>], start: Position, max_steps: usize) -> usize {
         if step == 0 {
             continue;
         }
-        let adjacent = Direction::ALL
-            .iter()
-            .filter_map(|dir| item.checked_step(*dir))
-            .filter(|p| p.y < map.len() && p.x < map[item.y].len())
-            .collect::<Vec<_>>();
-        for adj in adjacent {
-            if matches!(map[adj.y][adj.x], MapElement::Rock) || seen.contains(&adj) {
+        for (adj, element) in map.neighbors(item) {
+            if matches!(element, MapElement::Rock) || seen.contains(&adj) {
                 continue;
             }
             seen.insert(adj);
@@ -77,8 +63,8 @@ fn part1(garden: &Garden) -> Result<usize> {
 fn part2(garden: &Garden) -> Result<usize> {
     let Garden { map, start } = garden;
     let steps = 26501365;
-    let size = map.len();
-    if size != map[0].len() {
+    let size = map.height();
+    if size != map.width() {
         return Err("the map is not square".into());
     }
     if size < 2 {
