@@ -1,6 +1,5 @@
 use algo::lcm;
 use launcher::{ExitCode, Result};
-use regex::Regex;
 
 fn main() -> ExitCode {
     launcher::run("Day 12: The N-Body Problem", parse, part1, part2)
@@ -123,38 +122,13 @@ impl TryFrom<&str> for Point {
     type Error = launcher::Error;
 
     fn try_from(value: &str) -> Result<Self> {
-        let Some(captures) = Regex::new(r"<x=(-?\d*), y=(-?\d*), z=(-?\d*)>")
-            .map_err(|e| format!("regex parse error: {e:?}"))?
-            .captures(value)
-        else {
-            return Err(format!("unknown moon `{value}`").into());
-        };
-        let coordinates = captures
-            .iter()
-            .skip(1)
-            .filter_map(|x| x.map(|x| x.as_str()))
-            .map_while(|x| x.parse::<Int>().ok())
-            .collect::<Vec<_>>();
-        if coordinates.len() != 3 {
-            return Err(format!(
-                "failed to parse `{value}`: only {} coordinates passed",
-                coordinates.len()
-            )
-            .into());
-        }
-        Ok(Self {
-            x: coordinates[0],
-            y: coordinates[1],
-            z: coordinates[2],
-        })
+        let [x, y, z] = parsing::exact_numbers(value)?;
+        Ok(Self { x, y, z })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Point>> {
-    let moons = input
-        .lines()
-        .map(Point::try_from)
-        .collect::<Result<Vec<_>>>()?;
+    let moons = parsing::lines_with(input, Point::try_from)?;
     if moons.is_empty() {
         return Err("no moons".into());
     }

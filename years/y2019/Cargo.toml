@@ -9,4 +9,3 @@ algo.workspace = true
 launcher.workspace = true
 parsing.workspace = true
 mod_exp.workspace = true
-regex.workspace = true
