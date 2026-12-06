@@ -1,4 +1,4 @@
-use algo::{Direction, Grid, Point2d};
+use algo::{Direction, Grid, Point2d, search};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -100,22 +100,14 @@ fn find_area(
     from: Position,
     visited: &mut HashSet<Position>,
 ) -> HashSet<Position> {
-    let mut area = HashSet::new();
     let plot_id = garden[from];
-    let mut queue = vec![from];
-    while let Some(pos) = queue.pop() {
-        if visited.contains(&pos) {
-            continue;
-        }
-        visited.insert(pos);
-        area.insert(pos);
-        for (adj, plot) in garden.neighbors(pos) {
-            if *plot != plot_id || visited.contains(&adj) {
-                continue;
-            }
-            queue.push(adj);
-        }
-    }
+    let same_plant = |pos: &Position| {
+        let plots = garden.neighbors(*pos).filter(|(_, plot)| **plot == plot_id);
+        plots.map(|(adj, _)| adj)
+    };
+    let plots = search::reachable([from], same_plant);
+    let area: HashSet<_> = plots.map(|(pos, _)| pos).collect();
+    visited.extend(&area);
     area
 }
 
