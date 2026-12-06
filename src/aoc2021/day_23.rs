@@ -1,260 +1,170 @@
 use crate::solution::Solution;
 use crate::utils::*;
 
-use std::collections::{HashMap, VecDeque};
+use std::cmp::Reverse;
+use std::collections::{BinaryHeap, HashMap};
 use std::io;
 
-type Int = usize;
-type Point = Point2d<Int>;
+// #############
+// #...........#   hallway cells 0..=10
+// ###B#C#B#D###   room doors at hallway cells 2, 4, 6, 8
+//   #A#D#C#A#
 
-// - 0123456789012
-// 0 #############
-// 1 #...........#
-// 2 ###B#C#B#D###
-// 3   #A#D#C#A#
+const HALLWAY_LEN: usize = 11;
+const ROOM_COUNT: usize = 4;
+const MAX_DEPTH: usize = 4;
 
-type RawState = Vec<(char, Point)>;
+/// 0 for `A` .. 3 for `D`; it is also the index of the destination room.
+type Kind = u8;
+type Cell = Option<Kind>;
 
-fn min_energy(initial: RawState, all_positions: &[Point]) -> usize {
-    let mut costs = HashMap::<RawState, usize>::new();
-    costs.insert(initial.clone(), 0);
-
-    let mut min_cost = usize::MAX;
-    let mut queue = VecDeque::<RawState>::new();
-    queue.push_front(initial);
-    while let Some(raw) = queue.pop_back() {
-        let state = AmphipodState::with_raw(raw.clone());
-        let cost = *costs.get(&raw).unwrap();
-
-        if cost >= min_cost {
-            continue;
-        }
-
-        if state.is_organized() {
-            min_cost = cost;
-            continue;
-        }
-
-        for (name, from) in raw.iter() {
-            for to in all_positions.iter() {
-                if !state.can_move(*from, *to) {
-                    continue;
-                }
-                let next = state.moved_by(*from, *to);
-                let movement_cost =
-                    (from.x.abs_diff(to.x) + from.y.abs_diff(to.y)) * step_cost(*name);
-
-                let next_cost = movement_cost + cost;
-                if next_cost >= min_cost {
-                    continue;
-                }
-                let stored_cost = *costs.get(&next.raw).unwrap_or(&usize::MAX);
-                if next_cost < stored_cost {
-                    costs.insert(next.raw.clone(), next_cost);
-                    queue.push_front(next.raw);
-                }
-            }
-        }
-    }
-    min_cost
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+struct Burrow {
+    hallway: [Cell; HALLWAY_LEN],
+    /// Every room from the door down; only the first `depth` cells are used.
+    rooms: [[Cell; MAX_DEPTH]; ROOM_COUNT],
+    depth: usize,
 }
 
-#[derive(Clone)]
-struct AmphipodState {
-    raw: RawState,
-    p2i: HashMap<Point, usize>,
-}
-
-impl AmphipodState {
-    fn with_raw(mut raw: RawState) -> Self {
-        raw.sort_by(|(ch1, p1), (ch2, p2)| {
-            ch1.cmp(ch2).then(p1.y.cmp(&p2.y).then(p1.x.cmp(&p2.x)))
-        });
-
-        let p2i = raw
+impl Burrow {
+    fn parse<S: AsRef<str>>(lines: &[S]) -> Option<Self> {
+        let rows = lines
             .iter()
-            .enumerate()
-            .map(|(i, val)| (val.1, i))
-            .collect::<HashMap<Point, usize>>();
-        assert_eq!(raw.len(), p2i.len());
-        Self { raw, p2i }
-    }
-
-    fn can_move(&self, from: Point, to: Point) -> bool {
-        // don't move to itself
-        if from == to {
-            return false;
+            .map(|line| {
+                line.as_ref()
+                    .bytes()
+                    .filter(|ch| (b'A'..=b'D').contains(ch))
+                    .map(|ch| ch - b'A')
+                    .collect::<Vec<Kind>>()
+            })
+            .filter(|row| !row.is_empty())
+            .collect::<Vec<_>>();
+        if rows.is_empty() || rows.len() > MAX_DEPTH || rows.iter().any(|r| r.len() != ROOM_COUNT) {
+            return None;
         }
-        // don't touch empty point
-        let Some(name) = self.point_name(from) else {
-            return false;
-        };
-
-        // don't move to occupied cell
-        if self.p2i.contains_key(&to) {
-            return false;
-        }
-
-        let mut path = Vec::<Point>::new();
-
-        let is_hallway = from.y == 1;
-        if is_hallway {
-            // is correct slot
-            let expected_x = 3 + 2 * (name as u8 - b'A') as usize;
-            let allowed = [
-                Point::new(expected_x, 2),
-                Point::new(expected_x, 3),
-                Point::new(expected_x, 4),
-                Point::new(expected_x, 5),
-            ];
-            if !allowed.contains(&to) {
-                return false;
-            }
-            // isn't occupied with wrong amphipod
-            if allowed
-                .iter()
-                .filter_map(|p| self.point_name(*p))
-                .any(|p_name| p_name != name)
-            {
-                return false;
-            }
-
-            fill_path(
-                &mut path,
-                PlainInterval::new(expected_x, expected_x),
-                PlainInterval::with_arbitrary(from.y, to.y),
-            );
-        } else {
-            // can't jump
-            if to.y > 1 && to.x != from.x {
-                return false;
-            }
-
-            fill_path(
-                &mut path,
-                PlainInterval::new(from.x, from.x),
-                PlainInterval::with_arbitrary(from.y, to.y),
-            );
-        }
-
-        fill_path(
-            &mut path,
-            PlainInterval::with_arbitrary(from.x, to.x),
-            PlainInterval::new(1, 1),
-        );
-
-        // if no items on the way
-        for p in path {
-            if p == from {
-                continue;
-            }
-            if self.p2i.contains_key(&p) {
-                return false;
+        let mut rooms = [[None; MAX_DEPTH]; ROOM_COUNT];
+        for (slot, row) in rows.iter().enumerate() {
+            for (room, kind) in row.iter().enumerate() {
+                rooms[room][slot] = Some(*kind);
             }
         }
-
-        true
-    }
-
-    fn point_name(&self, point: Point) -> Option<char> {
-        let index = self.p2i.get(&point)?;
-        Some(self.raw[*index].0)
-    }
-
-    fn moved_by(&self, from: Point, to: Point) -> Self {
-        let index = self.p2i.get(&from).expect("point must be set");
-        let mut raw = self.raw.clone();
-        raw[*index].1 = to;
-        Self::with_raw(raw)
+        Some(Self {
+            hallway: [None; HALLWAY_LEN],
+            rooms,
+            depth: rows.len(),
+        })
     }
 
     fn is_organized(&self) -> bool {
-        // check if there is no items in hallway
-        if self.raw.iter().any(|(_, p)| p.y < 2) {
-            return false;
+        self.rooms.iter().enumerate().all(|(room, cells)| {
+            cells[..self.depth]
+                .iter()
+                .all(|cell| cell.is_some_and(|kind| kind as usize == room))
+        })
+    }
+
+    /// Every burrow reachable with one move, with the energy the move takes.
+    ///
+    /// A move leads either from a room to the hallway or from the hallway to the
+    /// destination room; a room-to-room walk is a pair of such moves of the same cost.
+    fn moves(&self) -> Vec<(Self, usize)> {
+        let mut moves = Vec::new();
+        for (x, cell) in self.hallway.iter().enumerate() {
+            let Some(kind) = *cell else {
+                continue;
+            };
+            let room = kind as usize;
+            let Some(slot) = self.free_slot(room) else {
+                continue;
+            };
+            if !self.is_hallway_free(x, door(room)) {
+                continue;
+            }
+            let mut next = *self;
+            next.hallway[x] = None;
+            next.rooms[room][slot] = Some(kind);
+            moves.push((next, energy(kind, x, room, slot)));
         }
-        let chunk_size = self.raw.len() / 4;
-        for (i, chunk) in self.raw.chunks(chunk_size).enumerate() {
-            let expected_x = i * 2 + 3;
-            if chunk.iter().any(|(_, p)| p.x != expected_x) {
-                return false;
+        for room in 0..ROOM_COUNT {
+            let Some((slot, kind)) = self.leaving(room) else {
+                continue;
+            };
+            for x in 0..HALLWAY_LEN {
+                if is_door(x) || !self.is_hallway_free(door(room), x) {
+                    continue;
+                }
+                let mut next = *self;
+                next.rooms[room][slot] = None;
+                next.hallway[x] = Some(kind);
+                moves.push((next, energy(kind, x, room, slot)));
             }
         }
-        true
+        moves
+    }
+
+    /// The deepest free cell of the room, unless the room still holds a stranger.
+    fn free_slot(&self, room: usize) -> Option<usize> {
+        let cells = &self.rooms[room][..self.depth];
+        if cells.iter().flatten().any(|kind| *kind as usize != room) {
+            return None;
+        }
+        cells.iter().rposition(|cell| cell.is_none())
+    }
+
+    /// The top amphipod of the room, if it or anyone below it has to leave.
+    fn leaving(&self, room: usize) -> Option<(usize, Kind)> {
+        let cells = &self.rooms[room][..self.depth];
+        let slot = cells.iter().position(|cell| cell.is_some())?;
+        if cells[slot..]
+            .iter()
+            .flatten()
+            .all(|kind| *kind as usize == room)
+        {
+            return None;
+        }
+        Some((slot, cells[slot]?))
+    }
+
+    /// Checks the hallway cells on the way from `from` to `to`, `from` itself excluded.
+    fn is_hallway_free(&self, from: usize, to: usize) -> bool {
+        (from.min(to)..=from.max(to)).all(|x| x == from || self.hallway[x].is_none())
     }
 }
 
-fn all_positions_small() -> Vec<Point> {
-    let template = [
-        "#############",
-        "#..-.-.-.-..#",
-        "###.#.#.#.###",
-        "  #.#.#.#.#  ",
-        "  #########  ",
-    ];
-    all_positions(template.as_ref())
+fn door(room: usize) -> usize {
+    2 + 2 * room
 }
 
-fn all_positions_large() -> Vec<Point> {
-    let template = [
-        "#############",
-        "#..-.-.-.-..#",
-        "###.#.#.#.###",
-        "  #.#.#.#.#  ",
-        "  #.#.#.#.#  ",
-        "  #.#.#.#.#  ",
-        "  #########  ",
-    ];
-    all_positions(template.as_ref())
+fn is_door(x: usize) -> bool {
+    (0..ROOM_COUNT).any(|room| door(room) == x)
 }
 
-fn all_positions(template: &[&str]) -> Vec<Point> {
-    template
-        .iter()
-        .enumerate()
-        .flat_map(|(row, line)| {
-            line.chars()
-                .enumerate()
-                .filter(|(_, ch)| *ch == '.')
-                .map(|(col, _)| Point::new(col, row))
-                .collect::<Vec<_>>()
-        })
-        .collect()
+/// Energy to walk between hallway cell `x` and cell `slot` of `room`.
+fn energy(kind: Kind, x: usize, room: usize, slot: usize) -> usize {
+    (x.abs_diff(door(room)) + slot + 1) * 10usize.pow(kind as u32)
 }
 
-fn fill_path(array: &mut Vec<Point>, x_rng: PlainInterval<usize>, y_rng: PlainInterval<usize>) {
-    for x in x_rng.begin..=x_rng.end {
-        for y in y_rng.begin..=y_rng.end {
-            array.push(Point::new(x, y));
+/// Dijkstra over burrow states.
+fn min_energy(initial: Burrow) -> Option<usize> {
+    let mut best = HashMap::from([(initial, 0)]);
+    let mut queue = BinaryHeap::from([Reverse((0, initial))]);
+    while let Some(Reverse((spent, burrow))) = queue.pop() {
+        if burrow.is_organized() {
+            return Some(spent);
+        }
+        if best.get(&burrow).is_some_and(|known| *known < spent) {
+            continue;
+        }
+        for (next, cost) in burrow.moves() {
+            let total = spent + cost;
+            let known = best.entry(next).or_insert(usize::MAX);
+            if total < *known {
+                *known = total;
+                queue.push(Reverse((total, next)));
+            }
         }
     }
-}
-
-fn step_cost(ch: char) -> usize {
-    let index = (ch as u8 - b'A') as usize;
-    [1, 10, 100, 1000][index]
-}
-
-impl From<&[&str]> for AmphipodState {
-    fn from(lines: &[&str]) -> Self {
-        let array = lines
-            .iter()
-            .enumerate()
-            .flat_map(|(row, line)| {
-                line.chars()
-                    .enumerate()
-                    .filter_map(|(col, name)| {
-                        if !('A'..='D').contains(&name) {
-                            return None;
-                        }
-                        let pos = Point::new(col, row);
-                        Some((name, pos))
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect::<Vec<_>>();
-        Self::with_raw(array)
-    }
+    None
 }
 
 pub struct AoC2021_23 {
@@ -270,29 +180,20 @@ impl AoC2021_23 {
 
 impl Solution for AoC2021_23 {
     fn part_one(&self) -> String {
-        let initial = AmphipodState::from(
-            self.input
-                .iter()
-                .map(|s| s.as_str())
-                .collect::<Vec<_>>()
-                .as_ref(),
-        );
-        min_energy(initial.raw, &all_positions_small()).to_string()
+        Burrow::parse(&self.input)
+            .and_then(min_energy)
+            .map(|x| x.to_string())
+            .unwrap_or_else(not_found)
     }
 
     fn part_two(&self) -> String {
         let mut lines = self.input.clone();
         lines.insert(3, "  #D#C#B#A#".to_string());
         lines.insert(4, "  #D#B#A#C#".to_string());
-
-        let initial = AmphipodState::from(
-            lines
-                .iter()
-                .map(|s| s.as_str())
-                .collect::<Vec<_>>()
-                .as_ref(),
-        );
-        min_energy(initial.raw, &all_positions_large()).to_string()
+        Burrow::parse(&lines)
+            .and_then(min_energy)
+            .map(|x| x.to_string())
+            .unwrap_or_else(not_found)
     }
 
     fn description(&self) -> String {
@@ -326,87 +227,29 @@ mod test {
     }
 
     #[test]
-    fn aoc2021_23_is_organized() {
-        assert!(!make_test_state().is_organized());
-        assert!(make_organized_state().is_organized());
-        assert!(!make_hallway_state().is_organized());
+    fn aoc2021_23_case_1() {
+        assert_eq!(make_test_solution().part_one(), "12521");
     }
 
     #[test]
-    fn aoc2021_23_can_move_basic() {
-        let state = make_test_state();
-
-        // move to itself
-        assert!(
-            !state.can_move(Point::new(3, 2), Point::new(3, 2)),
-            "shouldn't allow to move to itself"
-        );
-        // try to move empty point
-        assert!(
-            !state.can_move(Point::new(2, 1), Point::new(3, 2)),
-            "shouldn't allow to move empty point"
-        );
-        //
-        assert!(state.can_move(Point::new(3, 2), Point::new(1, 1)));
-        assert!(state.can_move(Point::new(3, 2), Point::new(2, 1)));
-        assert!(state.can_move(Point::new(3, 2), Point::new(4, 1)));
-        assert!(state.can_move(Point::new(3, 2), Point::new(6, 1)));
-        assert!(state.can_move(Point::new(3, 2), Point::new(8, 1)));
-        assert!(state.can_move(Point::new(3, 2), Point::new(10, 1)));
-
-        assert!(!state.can_move(Point::new(3, 3), Point::new(1, 1)));
-        assert!(!state.can_move(Point::new(3, 3), Point::new(2, 1)));
-        assert!(!state.can_move(Point::new(3, 3), Point::new(4, 1)));
-        assert!(!state.can_move(Point::new(3, 3), Point::new(6, 1)));
-        assert!(!state.can_move(Point::new(3, 3), Point::new(8, 1)));
-        assert!(!state.can_move(Point::new(3, 3), Point::new(10, 1)));
-    }
-
-    #[test]
-    fn aoc2021_23_can_move_hallway() {
-        let state = make_hallway_state();
-        assert!(state.can_move(Point::new(4, 1), Point::new(3, 2)));
-        assert!(!state.can_move(Point::new(4, 1), Point::new(6, 2)));
-
-        assert!(!state.can_move(Point::new(6, 1), Point::new(5, 2)));
-
-        assert!(!state.can_move(Point::new(2, 1), Point::new(9, 2)));
+    fn aoc2021_23_case_2() {
+        assert_eq!(make_test_solution().part_two(), "44169");
     }
 
     fn make_solution() -> io::Result<AoC2021_23> {
         AoC2021_23::new()
     }
 
-    fn make_test_state() -> AmphipodState {
-        let lines = [
+    fn make_test_solution() -> AoC2021_23 {
+        let input = [
             "#############",
             "#...........#",
             "###B#C#B#D###",
-            "  #A#D#C#A#  ",
-            "  #########  ",
+            "  #A#D#C#A#",
+            "  #########",
         ];
-        AmphipodState::from(lines.as_ref())
-    }
-
-    fn make_organized_state() -> AmphipodState {
-        let lines = [
-            "#############",
-            "#...........#",
-            "###A#B#C#D###",
-            "  #A#B#C#D#  ",
-            "  #########  ",
-        ];
-        AmphipodState::from(lines.as_ref())
-    }
-
-    fn make_hallway_state() -> AmphipodState {
-        let lines = [
-            "#############",
-            "#.D.A.B.....#",
-            "###.#.#B#.###",
-            "  #A#C#C#D#  ",
-            "  #########  ",
-        ];
-        AmphipodState::from(lines.as_ref())
+        AoC2021_23 {
+            input: input.iter().map(|s| s.to_string()).collect(),
+        }
     }
 }
