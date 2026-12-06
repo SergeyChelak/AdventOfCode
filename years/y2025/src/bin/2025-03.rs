@@ -17,7 +17,7 @@ fn str_to_digits(s: &str) -> Result<Digits> {
 }
 
 fn parse(input: &str) -> Result<Vec<Digits>> {
-    input.lines().map(str_to_digits).collect()
+    Ok(parsing::lines_with(input, str_to_digits)?)
 }
 
 fn part1(batteries: &[Digits]) -> Result<usize> {
