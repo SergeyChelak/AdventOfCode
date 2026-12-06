@@ -5,6 +5,7 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+algo.workspace = true
 launcher.workspace = true
 md5 = "0.7.0"
 regex = "1.11.1"

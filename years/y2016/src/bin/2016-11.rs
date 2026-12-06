@@ -1,10 +1,19 @@
-use crate::solution::Solution;
+use algo::String2IdMapper;
+use launcher::{ExitCode, Result};
 
 use std::{
-    collections::{hash_map::DefaultHasher, HashSet},
+    collections::{HashSet, hash_map::DefaultHasher},
     hash::{Hash, Hasher},
-    io,
 };
+
+fn main() -> ExitCode {
+    launcher::run(
+        "Day 11: Radioisotope Thermoelectric Generators",
+        parse,
+        part1,
+        part2,
+    )
+}
 
 // generator
 const G: bool = true;
@@ -156,49 +165,65 @@ fn min_steps(facility: &Facility) -> usize {
     step
 }
 
-pub struct AoC2016_11;
-
-impl AoC2016_11 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self)
+/// Reads the floors from the first one up. An element takes two cells of a level, its
+/// generator and its microchip; the elements go in the order the text names them.
+fn parse(input: &str) -> Result<Facility> {
+    let mut elements = String2IdMapper::new();
+    let mut floors = Vec::new();
+    for line in input.lines() {
+        floors.push(parse_floor(line, &mut elements)?);
     }
+    if floors.is_empty() {
+        return Err("the facility has no floors".into());
+    }
+    let width = 2 * elements.len();
+    let facility = floors
+        .into_iter()
+        .map(|items| {
+            let mut level = vec![O; width];
+            for (cell, item) in items {
+                level[cell] = item;
+            }
+            level
+        })
+        .collect();
+    Ok(facility)
 }
 
-impl Solution for AoC2016_11 {
-    fn part_one(&self) -> String {
-        let input = vec![
-            vec![G, M, G, O, G, O, O, O, O, O],
-            vec![O, O, O, M, O, M, O, O, O, O],
-            vec![O, O, O, O, O, O, G, M, G, M],
-            vec![O, O, O, O, O, O, O, O, O, O],
-        ];
-        min_steps(&input).to_string()
+/// The items of a floor, each with its cell in the level.
+fn parse_floor(line: &str, elements: &mut String2IdMapper) -> Result<Vec<(usize, bool)>> {
+    let unknown = || format!("unknown floor `{line}`");
+    let (_, items) = line.split_once(" floor contains ").ok_or_else(unknown)?;
+    let items = items.strip_suffix('.').ok_or_else(unknown)?;
+    if items == "nothing relevant" {
+        return Ok(Vec::new());
     }
-
-    fn part_two(&self) -> String {
-        let input = vec![
-            vec![G, M, G, O, G, O, O, O, O, O, G, M, G, M],
-            vec![O, O, O, M, O, M, O, O, O, O, O, O, O, O],
-            vec![O, O, O, O, O, O, G, M, G, M, O, O, O, O],
-            vec![O, O, O, O, O, O, O, O, O, O, O, O, O, O],
-        ];
-        min_steps(&input).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 11: Radioisotope Thermoelectric Generators".to_string()
-    }
+    let words = items
+        .split([' ', ','])
+        .filter(|word| !["", "a", "an", "and"].contains(word))
+        .collect::<Vec<_>>();
+    words
+        .chunks(2)
+        .map(|item| match item {
+            [element, "generator"] => Ok((2 * elements.get_id(element), G)),
+            [chip, "microchip"] => {
+                let element = chip.strip_suffix("-compatible").ok_or_else(unknown)?;
+                Ok((2 * elements.get_id(element) + 1, M))
+            }
+            _ => Err(unknown().into()),
+        })
+        .collect()
 }
 
-#[cfg(test)]
-mod test {
-    use super::*;
+fn part1(facility: &Facility) -> Result<usize> {
+    Ok(min_steps(facility))
+}
 
-    #[test]
-    fn aoc2016_11_correctness() -> io::Result<()> {
-        let sol = AoC2016_11::new()?;
-        assert_eq!(sol.part_one(), "31");
-        assert_eq!(sol.part_two(), "55");
-        Ok(())
+fn part2(facility: &Facility) -> Result<usize> {
+    // the first floor has two more elements, each with its generator and microchip
+    let mut facility = facility.clone();
+    for (floor, level) in facility.iter_mut().enumerate() {
+        level.extend(if floor == 0 { [G, M, G, M] } else { [O; 4] });
     }
+    Ok(min_steps(&facility))
 }
