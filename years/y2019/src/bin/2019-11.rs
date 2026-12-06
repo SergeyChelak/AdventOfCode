@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, bounds};
+use algo::{Bounds, Direction, Point2d};
 use launcher::{Context, ExitCode, NoAnswer, Result};
 use y2019::intcode_computer::{ExecutionStatus, Int, IntcodeComputer, Memory, parse_program};
 
@@ -54,8 +54,7 @@ fn part1(program: &[Int]) -> Result<usize> {
 
 fn part2(program: &[Int], ctx: &mut Context) -> Result<NoAnswer> {
     let panels = paint(program, Some(COLOR_WHITE))?;
-    let values = panels.keys().copied().collect::<Vec<_>>();
-    let bounds = bounds(&values).ok_or("failed to calculate bounds")?;
+    let bounds = Bounds::enclosing(panels.keys()).ok_or("failed to calculate bounds")?;
 
     let mut rows = Vec::new();
     for y in bounds.low.y..=bounds.high.y {
