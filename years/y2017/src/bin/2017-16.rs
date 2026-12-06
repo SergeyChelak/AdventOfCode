@@ -1,4 +1,3 @@
-use algo::ArraySpin;
 use launcher::{ExitCode, Result};
 
 use std::str::FromStr;
@@ -58,7 +57,10 @@ fn perform(movements: &[Movement], times: usize) -> String {
     loop {
         for movement in movements {
             match movement {
-                Movement::Spin(count) => arr.spin_right(*count),
+                Movement::Spin(count) => {
+                    let shift = *count % arr.len();
+                    arr.rotate_right(shift)
+                }
                 Movement::Exchange(a, b) => arr.swap(*a, *b),
                 Movement::Partner(a, b) => arr.iter_mut().for_each(|ch| {
                     if *ch == *a {
