@@ -1,7 +1,7 @@
-use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
+use std::str::FromStr;
 
 fn main() -> ExitCode {
     launcher::run("Day 20: Particle Swarm", parse, part1, part2)
@@ -16,22 +16,16 @@ struct Value3d {
     z: Value,
 }
 
-impl Value3d {
+impl FromStr for Value3d {
+    type Err = launcher::Error;
+
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown vector `{s}`");
-        let tokens = s.split_once('=').ok_or_else(unknown)?;
-        let tokens = remove_first_and_last(tokens.1)
-            .split(',')
-            .collect::<Vec<&str>>();
-        if tokens.len() < 3 {
-            return Err(unknown().into());
-        }
-        let x = tokens[0].parse::<Value>().map_err(|_| unknown())?;
-        let y = tokens[1].parse::<Value>().map_err(|_| unknown())?;
-        let z = tokens[2].parse::<Value>().map_err(|_| unknown())?;
+        let [x, y, z] = parsing::exact_numbers(s)?;
         Ok(Value3d { x, y, z })
     }
+}
 
+impl Value3d {
     fn plus(&mut self, other: &Self) {
         self.x += other.x;
         self.y += other.y;
@@ -46,22 +40,23 @@ struct Particle {
     acceleration: Value3d,
 }
 
-impl Particle {
+impl FromStr for Particle {
+    type Err = launcher::Error;
+
     fn from_str(s: &str) -> Result<Self> {
-        let parts = s.split(", ").collect::<Vec<&str>>();
-        if parts.len() < 3 {
-            return Err(format!("unknown particle `{s}`").into());
-        }
-        let position = Value3d::from_str(parts[0])?;
-        let speed = Value3d::from_str(parts[1])?;
-        let acceleration = Value3d::from_str(parts[2])?;
+        let vectors = parsing::list(s, ", ")?;
+        let &[position, speed, acceleration] = vectors.as_slice() else {
+            return Err("a particle is described by its position, speed and acceleration".into());
+        };
         Ok(Self {
             position,
             speed,
             acceleration,
         })
     }
+}
 
+impl Particle {
     fn distance(&self) -> Value {
         let p = &self.position;
         p.x.abs() + p.y.abs() + p.z.abs()
@@ -74,7 +69,7 @@ impl Particle {
 }
 
 fn parse(input: &str) -> Result<Vec<Particle>> {
-    input.lines().map(Particle::from_str).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(particles: &[Particle]) -> Result<usize> {
