@@ -1,4 +1,4 @@
-use algo::Direction;
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashSet, VecDeque};
@@ -25,11 +25,8 @@ fn turn(dir: &Direction, ch: char) -> Vec<Direction> {
     }
 }
 
-#[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
-struct Location {
-    row: usize,
-    col: usize,
-}
+type Location = Point2d<usize>;
+type Contraption = Grid<char, usize>;
 
 #[derive(Debug, Copy, Clone, Hash, PartialEq, Eq)]
 struct Beam {
@@ -37,52 +34,26 @@ struct Beam {
     loc: Location,
 }
 
-fn parse(input: &str) -> Result<Vec<Vec<char>>> {
-    let contraption = input
-        .lines()
-        .map(|s| s.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    let cols = contraption.first().map_or(0, Vec::len);
-    if cols == 0 {
+fn parse(input: &str) -> Result<Contraption> {
+    let contraption: Contraption = input.parse()?;
+    if contraption.is_empty() {
         return Err("empty contraption".into());
-    }
-    if contraption.iter().any(|row| row.len() != cols) {
-        return Err("lines of different length".into());
     }
     Ok(contraption)
 }
 
-fn next(contraption: &[Vec<char>], beam: &Beam) -> Vec<Beam> {
-    let (row, col) = (beam.loc.row, beam.loc.col);
-    let ch = contraption[row][col];
+fn next(contraption: &Contraption, beam: &Beam) -> Vec<Beam> {
+    let ch = contraption[beam.loc];
     let mut res = Vec::new();
     for dir in turn(&beam.dir, ch) {
-        match dir {
-            Direction::Up if row > 0 => res.push(Beam {
-                dir,
-                loc: Location { row: row - 1, col },
-            }),
-            Direction::Down if row < contraption.len() - 1 => res.push(Beam {
-                dir,
-                loc: Location { row: row + 1, col },
-            }),
-            Direction::Left if col > 0 => res.push(Beam {
-                dir,
-                loc: Location { row, col: col - 1 },
-            }),
-            Direction::Right if col < contraption[row].len() - 1 => res.push(Beam {
-                dir,
-                loc: Location { row, col: col + 1 },
-            }),
-            _ => {
-                // no op
-            }
+        if let Some((loc, _)) = contraption.neighbor(beam.loc, dir) {
+            res.push(Beam { dir, loc });
         }
     }
     res
 }
 
-fn energized(contraption: &[Vec<char>], start: Beam) -> usize {
+fn energized(contraption: &Contraption, start: Beam) -> usize {
     let mut energized = HashSet::from([start]);
     let mut beams = VecDeque::from([start]);
     while !beams.is_empty() {
@@ -104,45 +75,39 @@ fn energized(contraption: &[Vec<char>], start: Beam) -> usize {
         .len()
 }
 
-fn part1(contraption: &[Vec<char>]) -> Result<usize> {
+fn part1(contraption: &Contraption) -> Result<usize> {
     let start = Beam {
         dir: Direction::Right,
-        loc: Location { row: 0, col: 0 },
+        loc: Location::new(0, 0),
     };
     Ok(energized(contraption, start))
 }
 
-#[allow(clippy::needless_range_loop)]
-fn part2(contraption: &[Vec<char>]) -> Result<usize> {
+fn part2(contraption: &Contraption) -> Result<usize> {
+    let (width, height) = (contraption.width(), contraption.height());
     let mut directions = Vec::new();
-    for row in 0..contraption.len() {
+    for row in 0..height {
         let right = Beam {
             dir: Direction::Right,
-            loc: Location { row, col: 0 },
+            loc: Location::new(0, row),
         };
 
         let left = Beam {
             dir: Direction::Left,
-            loc: Location {
-                row,
-                col: contraption[row].len() - 1,
-            },
+            loc: Location::new(width - 1, row),
         };
         directions.push(left);
         directions.push(right);
     }
-    for col in 0..contraption[0].len() {
+    for col in 0..width {
         let down = Beam {
             dir: Direction::Down,
-            loc: Location { row: 0, col },
+            loc: Location::new(col, 0),
         };
 
         let up = Beam {
             dir: Direction::Left,
-            loc: Location {
-                row: contraption.len() - 1,
-                col,
-            },
+            loc: Location::new(col, height - 1),
         };
         directions.push(up);
         directions.push(down);
@@ -171,7 +136,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec<Vec<char>>> {
+    fn example() -> Result<Contraption> {
         let lines = [
             r#".|...\...."#,
             r#"|.-.\....."#,
