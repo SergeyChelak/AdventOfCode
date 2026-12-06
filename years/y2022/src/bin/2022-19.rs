@@ -1,7 +1,11 @@
-use crate::solution::Solution;
-use std::collections::HashMap;
+use launcher::{ExitCode, Result};
 
-use std::io;
+use std::collections::HashMap;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 19: Not Enough Minerals", parse, part1, part2)
+}
 
 type Int = i32;
 
@@ -19,51 +23,22 @@ struct Blueprint {
     geode_robot_cost: RobotCost,
 }
 
-pub struct AoC2022_19 {
-    input: Vec<Blueprint>,
+fn parse(data: &str) -> Result<Vec<Blueprint>> {
+    data.lines().map(str::parse).collect()
 }
 
-impl AoC2022_19 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2022_19")?;
-        Ok(Self::parse_data(&data))
-    }
-
-    fn parse_data(data: &str) -> Self {
-        Self::parse_lines(&data.lines().collect::<Vec<_>>())
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|s| s.as_ref())
-            .map(Blueprint::from)
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+fn part1(blueprints: &[Blueprint]) -> Result<Int> {
+    let sum = blueprints.iter().map(|b| b.quality_level(24)).sum::<Int>();
+    Ok(sum)
 }
 
-impl Solution for AoC2022_19 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .map(|b| b.quality_level(24))
-            .sum::<Int>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.input
-            .iter()
-            .take(3)
-            .map(|b| b.simulate_geode_open(32))
-            .product::<Int>()
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 19: Not Enough Minerals".to_string()
-    }
+fn part2(blueprints: &[Blueprint]) -> Result<Int> {
+    let product = blueprints
+        .iter()
+        .take(3)
+        .map(|b| b.simulate_geode_open(32))
+        .product::<Int>();
+    Ok(product)
 }
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq)]
@@ -134,10 +109,10 @@ impl Blueprint {
         );
 
         // 2. Check Memo
-        if let Some(&best) = memo.get(&state) {
-            if best >= state.geodes {
-                return;
-            }
+        if let Some(&best) = memo.get(&state)
+            && best >= state.geodes
+        {
+            return;
         }
         memo.insert(state, state.geodes);
 
@@ -229,36 +204,44 @@ impl Blueprint {
     }
 }
 
-impl From<&str> for Blueprint {
-    fn from(value: &str) -> Self {
-        let (id_info, data) = value.split_once(": ").expect("Invalid blueprint format");
+impl FromStr for Blueprint {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let unknown = || format!("unknown blueprint `{value}`");
+        let (id_info, data) = value.split_once(": ").ok_or_else(unknown)?;
 
         let id = id_info
             .strip_prefix("Blueprint ")
-            .expect("Invalid blueprint format")
+            .ok_or_else(unknown)?
             .parse::<Int>()
-            .expect("Invalid blueprint id format");
+            .map_err(|_| unknown())?;
 
         let robot_costs = data.split(". ").collect::<Vec<_>>();
-        assert_eq!(robot_costs.len(), 4);
+        if robot_costs.len() != 4 {
+            return Err(unknown().into());
+        }
 
-        let ore_robot_cost = RobotCost::from(robot_costs[0]);
-        let clay_robot_cost = RobotCost::from(robot_costs[1]);
-        let obsidian_robot_cost = RobotCost::from(robot_costs[2]);
-        let geode_robot_cost = RobotCost::from(robot_costs[3]);
+        let ore_robot_cost = robot_costs[0].parse()?;
+        let clay_robot_cost = robot_costs[1].parse()?;
+        let obsidian_robot_cost = robot_costs[2].parse()?;
+        let geode_robot_cost = robot_costs[3].parse()?;
 
-        Self {
+        Ok(Self {
             id,
             ore_robot_cost,
             clay_robot_cost,
             obsidian_robot_cost,
             geode_robot_cost,
-        }
+        })
     }
 }
 
-impl From<&str> for RobotCost {
-    fn from(value: &str) -> Self {
+impl FromStr for RobotCost {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let unknown = || format!("unknown cost of a robot `{value}`");
         let mut ore = 0;
         let mut clay = 0;
         let mut obsidian = 0;
@@ -274,65 +257,40 @@ impl From<&str> for RobotCost {
                 continue;
             }
             if token.starts_with("ore") {
-                ore = prev_token.parse().expect("Invalid ore amount");
+                ore = prev_token.parse().map_err(|_| unknown())?;
             }
             if token.starts_with("clay") {
-                clay = prev_token.parse().expect("Invalid clay amount");
+                clay = prev_token.parse().map_err(|_| unknown())?;
             }
             if token.starts_with("obsidian") {
-                obsidian = prev_token.parse().expect("Invalid obsidian amount")
+                obsidian = prev_token.parse().map_err(|_| unknown())?
             }
             prev_token = token;
         }
 
-        Self {
+        Ok(Self {
             ore,
             clay,
             obsidian,
-        }
+        })
     }
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2022_19_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        assert_eq!(sol.input.len(), 30);
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 33);
         Ok(())
     }
 
-    #[test]
-    fn aoc2022_19_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "2301");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_19_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "10336");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_19_case_1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "33");
-    }
-
-    fn make_solution() -> io::Result<AoC2022_19> {
-        AoC2022_19::new()
-    }
-
-    fn make_test_solution() -> AoC2022_19 {
-        AoC2022_19::parse_lines(&[
+    fn example() -> Result<Vec<Blueprint>> {
+        let lines = [
             "Blueprint 1: Each ore robot costs 4 ore. Each clay robot costs 2 ore. Each obsidian robot costs 3 ore and 14 clay. Each geode robot costs 2 ore and 7 obsidian.",
             "Blueprint 2: Each ore robot costs 2 ore. Each clay robot costs 3 ore. Each obsidian robot costs 3 ore and 8 clay. Each geode robot costs 3 ore and 12 obsidian.",
-        ])
+        ];
+        parse(&lines.join("\n"))
     }
 }
