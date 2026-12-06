@@ -1,4 +1,3 @@
-use algo::Vec2;
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -9,7 +8,7 @@ fn main() -> ExitCode {
 
 type TileMap = HashMap<HexagonalTile, bool>;
 
-fn parse(input: &str) -> Result<Vec2<HexagonalDirection>> {
+fn parse(input: &str) -> Result<Vec<Vec<HexagonalDirection>>> {
     input.lines().map(parse_directions).collect()
 }
 
@@ -40,7 +39,7 @@ fn parse_directions(line: &str) -> Result<Vec<HexagonalDirection>> {
     Ok(result)
 }
 
-fn make_tile_map(paths: &Vec2<HexagonalDirection>) -> TileMap {
+fn make_tile_map(paths: &[Vec<HexagonalDirection>]) -> TileMap {
     let mut tiles: HashMap<HexagonalTile, bool> = HashMap::new();
     for directions in paths.iter() {
         let tile = directions
@@ -53,12 +52,12 @@ fn make_tile_map(paths: &Vec2<HexagonalDirection>) -> TileMap {
     tiles
 }
 
-fn part1(paths: &Vec2<HexagonalDirection>) -> Result<usize> {
+fn part1(paths: &[Vec<HexagonalDirection>]) -> Result<usize> {
     let map = make_tile_map(paths);
     Ok(black_tiles_count(&map))
 }
 
-fn part2(paths: &Vec2<HexagonalDirection>) -> Result<usize> {
+fn part2(paths: &[Vec<HexagonalDirection>]) -> Result<usize> {
     let mut map = make_tile_map(paths);
     for _ in 0..100 {
         map = simulate_day(&map);
@@ -217,7 +216,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<HexagonalDirection>> {
+    fn example() -> Result<Vec<Vec<HexagonalDirection>>> {
         let lines = [
             "sesenwnenenewseeswwswswwnenewsewsw",
             "neeenesenwnwwswnenewnwwsewnenwseswesw",
