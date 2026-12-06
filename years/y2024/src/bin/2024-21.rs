@@ -176,7 +176,7 @@ fn find_paths(map: &KeyMap, from: Position, to: Position) -> Vec<String> {
             let entry = path_map.entry(next).or_default();
             for s in paths.iter() {
                 let mut p = s.clone();
-                p.push(direction_char(direction));
+                p.push(direction.to_arrow());
                 if !entry.contains(&p) {
                     entry.push(p);
                 }
@@ -201,15 +201,6 @@ fn make_map<T: AsRef<[char]>>(pad: &[T]) -> KeyMap {
         }
     }
     map
-}
-
-fn direction_char(value: Direction) -> char {
-    match value {
-        Direction::Up => '^',
-        Direction::Down => 'v',
-        Direction::Left => '<',
-        Direction::Right => '>',
-    }
 }
 
 #[cfg(test)]

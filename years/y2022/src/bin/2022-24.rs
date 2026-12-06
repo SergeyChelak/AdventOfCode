@@ -32,7 +32,7 @@ fn parse(data: &str) -> Result<Valley> {
             s.chars()
                 .enumerate()
                 .filter_map(|(c, ch)| {
-                    let dir = parse_direction(ch)?;
+                    let dir = Direction::from_arrow(ch)?;
                     Some((Point::new(c as Int, r as Int), dir))
                 })
                 .collect::<Vec<_>>()
@@ -196,16 +196,6 @@ fn calc_next_state(state: &BlizzardState, rows: Int, cols: Int) -> BlizzardState
         next_state.push((next_point, *dir));
     }
     next_state
-}
-
-fn parse_direction(ch: char) -> Option<Direction> {
-    match ch {
-        '^' => Some(Direction::Up),
-        'v' => Some(Direction::Down),
-        '<' => Some(Direction::Left),
-        '>' => Some(Direction::Right),
-        _ => None,
-    }
 }
 
 #[cfg(test)]

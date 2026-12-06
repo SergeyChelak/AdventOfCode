@@ -35,12 +35,9 @@ fn parse(input: &str) -> Result<Warehouse> {
         .split('\n')
         .map(|s| s.trim())
         .flat_map(|s| s.chars())
-        .map(|ch| match ch {
-            'v' => Ok(Direction::Down),
-            '>' => Ok(Direction::Right),
-            '^' => Ok(Direction::Up),
-            '<' => Ok(Direction::Left),
-            _ => Err(format!("unexpected path character `{ch}`").into()),
+        .map(|ch| {
+            Direction::from_arrow(ch)
+                .ok_or_else(|| format!("unexpected path character `{ch}`").into())
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(Warehouse { map, path })

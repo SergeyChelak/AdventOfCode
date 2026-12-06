@@ -23,13 +23,7 @@ impl FromStr for Movement {
     fn from_str(value: &str) -> Result<Self> {
         let unknown = || format!("unknown movement `{value}`");
         let (dir, steps) = value.split_once(' ').ok_or_else(unknown)?;
-        let dir = match dir {
-            "D" => Direction::Down,
-            "U" => Direction::Up,
-            "R" => Direction::Right,
-            "L" => Direction::Left,
-            _ => return Err(unknown().into()),
-        };
+        let dir = dir.parse::<Direction>().map_err(|_| unknown())?;
 
         let count = steps.parse::<usize>().map_err(|_| unknown())?;
 

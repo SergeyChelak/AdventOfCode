@@ -246,11 +246,8 @@ fn convert_map(output: &[Int]) -> ScaffoldMap {
 }
 
 fn bot_direction(value: Int) -> Result<Direction> {
-    match value as u8 {
-        b'^' => Ok(Direction::Up),
-        b'v' => Ok(Direction::Down),
-        b'<' => Ok(Direction::Left),
-        b'>' => Ok(Direction::Right),
-        _ => Err(format!("unexpected direction value {value}").into()),
-    }
+    u8::try_from(value)
+        .ok()
+        .and_then(|code| Direction::from_arrow(char::from(code)))
+        .ok_or_else(|| format!("unexpected direction value {value}").into())
 }
