@@ -5,4 +5,5 @@ edition.workspace = true
 publish = false
 
 [dependencies]
+algo.workspace = true
 launcher.workspace = true
