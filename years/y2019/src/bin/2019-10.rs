@@ -1,5 +1,6 @@
-use algo::{Point2d, gcd};
+use algo::Point2d;
 use launcher::{ExitCode, Result};
+use num_integer::gcd;
 
 use std::cmp::Ordering;
 use std::collections::HashSet;
@@ -39,7 +40,7 @@ fn monitoring_location(points: &HashSet<Point>) -> (Point, usize) {
             if dx == 0 && dy == 0 {
                 continue;
             }
-            let divider = gcd(dx.abs_diff(0), dy.abs_diff(0)) as Int;
+            let divider = gcd(dx, dy);
             let dx = dx / divider;
             let dy = dy / divider;
             slope.insert((dx, dy));
