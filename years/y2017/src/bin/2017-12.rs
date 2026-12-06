@@ -10,17 +10,18 @@ fn main() -> ExitCode {
 type Graph = Vec<Vec<bool>>;
 
 fn parse(input: &str) -> Result<Graph> {
-    let lines = input.lines().collect::<Vec<_>>();
-    let count = lines.len();
+    let programs = parsing::lines_with(input, parse_line)?;
+    let count = programs.len();
     if count == 0 {
         return Err("no programs".into());
     }
     let mut graph = vec![vec![false; count]; count];
-    for line in lines {
-        let (node, connections) = parse_line(line)?;
+    for (node, connections) in programs {
         for elem in connections {
             if node >= count || elem >= count {
-                return Err(format!("unknown program in `{line}`").into());
+                return Err(
+                    format!("unknown program in the pipe between {node} and {elem}").into(),
+                );
             }
             graph[node][elem] = true;
             graph[elem][node] = true;
@@ -30,20 +31,8 @@ fn parse(input: &str) -> Result<Graph> {
 }
 
 fn parse_line(s: &str) -> Result<(usize, Vec<usize>)> {
-    let (node, connections) = s
-        .split_once(" <-> ")
-        .ok_or_else(|| format!("items should be separated with <-> in `{s}`"))?;
-    let node = node
-        .parse::<usize>()
-        .map_err(|_| format!("integer expected as node number in `{s}`"))?;
-    let connections = connections
-        .split(", ")
-        .map(|x| {
-            x.parse::<usize>()
-                .map_err(|_| format!("integer expected as connected node number in `{s}`"))
-        })
-        .collect::<std::result::Result<Vec<usize>, _>>()?;
-    Ok((node, connections))
+    let (node, connections) = parsing::pair(s, " <-> ")?;
+    Ok((parsing::value(node)?, parsing::list(connections, ", ")?))
 }
 
 fn group(graph: &Graph, node: usize) -> Vec<usize> {
