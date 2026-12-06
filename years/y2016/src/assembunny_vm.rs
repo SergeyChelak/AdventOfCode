@@ -2,6 +2,8 @@
 // Shared Assembunny Virtual Machine for AoC 2016
 // Applied to day 12, 23 and 25
 //
+use launcher::Result;
+
 use std::cmp::Ordering;
 
 type Reg = usize;
@@ -24,7 +26,7 @@ enum Op {
 }
 
 impl Op {
-    fn parse(s: &str) -> Self {
+    fn parse(s: &str) -> Result<Self> {
         let tokens = s.split(' ').collect::<Vec<&str>>();
         match tokens[0] {
             "cpy" => Self::parse_cpy(&tokens),
@@ -33,54 +35,59 @@ impl Op {
             "jnz" => Self::parse_jnz(&tokens),
             "tgl" => Self::parse_tgl(&tokens),
             "out" => Self::parse_out(&tokens),
-            _ => panic!("Unexpected instruction {}", tokens[0]),
+            _ => Err(format!("unknown instruction `{}`", tokens[0]).into()),
         }
     }
 
-    fn parse_out(tokens: &[&str]) -> Self {
-        Self::Out(Self::parse_arg(tokens[1]))
+    fn parse_out(tokens: &[&str]) -> Result<Self> {
+        Ok(Self::Out(Self::parse_arg(Self::token(tokens, 1)?)?))
     }
 
-    fn parse_tgl(tokens: &[&str]) -> Self {
-        Self::Tgl(Self::parse_reg(tokens[1]))
+    fn parse_tgl(tokens: &[&str]) -> Result<Self> {
+        Ok(Self::Tgl(Self::parse_reg(Self::token(tokens, 1)?)?))
     }
 
-    fn parse_inc(tokens: &[&str]) -> Self {
-        Self::Inc(Self::parse_reg(tokens[1]))
+    fn parse_inc(tokens: &[&str]) -> Result<Self> {
+        Ok(Self::Inc(Self::parse_reg(Self::token(tokens, 1)?)?))
     }
 
-    fn parse_dec(tokens: &[&str]) -> Self {
-        Self::Dec(Self::parse_reg(tokens[1]))
+    fn parse_dec(tokens: &[&str]) -> Result<Self> {
+        Ok(Self::Dec(Self::parse_reg(Self::token(tokens, 1)?)?))
     }
 
-    fn parse_cpy(tokens: &[&str]) -> Self {
-        let arg1 = Self::parse_arg(tokens[1]);
-        let arg2 = Self::parse_arg(tokens[2]);
-        Self::Cpy(arg1, arg2)
+    fn parse_cpy(tokens: &[&str]) -> Result<Self> {
+        let arg1 = Self::parse_arg(Self::token(tokens, 1)?)?;
+        let arg2 = Self::parse_arg(Self::token(tokens, 2)?)?;
+        Ok(Self::Cpy(arg1, arg2))
     }
 
-    fn parse_jnz(tokens: &[&str]) -> Self {
-        let arg1 = Self::parse_arg(tokens[1]);
-        let arg2 = Self::parse_arg(tokens[2]);
-        Self::Jnz(arg1, arg2)
+    fn parse_jnz(tokens: &[&str]) -> Result<Self> {
+        let arg1 = Self::parse_arg(Self::token(tokens, 1)?)?;
+        let arg2 = Self::parse_arg(Self::token(tokens, 2)?)?;
+        Ok(Self::Jnz(arg1, arg2))
     }
 
-    fn parse_arg(s: &str) -> Arg {
+    fn token<'a>(tokens: &[&'a str], idx: usize) -> Result<&'a str> {
+        let missing = || format!("missing argument in `{}`", tokens.join(" "));
+        Ok(tokens.get(idx).copied().ok_or_else(missing)?)
+    }
+
+    fn parse_arg(s: &str) -> Result<Arg> {
         if let Ok(val) = s.parse::<Val>() {
-            Arg::Value(val)
+            Ok(Arg::Value(val))
         } else {
-            let reg_idx = Self::parse_reg(s);
-            Arg::Reg(reg_idx)
+            let reg_idx = Self::parse_reg(s)?;
+            Ok(Arg::Reg(reg_idx))
         }
     }
 
-    fn parse_reg(s: &str) -> Reg {
+    fn parse_reg(s: &str) -> Result<Reg> {
         match s {
-            "a" => 0,
-            "b" => 1,
-            "c" => 2,
-            "d" => 3,
-            _ => panic!("Unsupported register name {s}"),
+            "a" => Ok(0),
+            "b" => Ok(1),
+            "c" => Ok(2),
+            "d" => Ok(3),
+            _ => Err(format!("unknown register `{s}`").into()),
         }
     }
 }
@@ -93,9 +100,9 @@ pub struct Machine {
 }
 
 impl Machine {
-    pub fn with_lines(lines: &[String]) -> Self {
-        let program = lines.iter().map(|s| Op::parse(s)).collect();
-        Self::with_program(program)
+    pub fn with_lines(lines: &[String]) -> Result<Self> {
+        let program = lines.iter().map(|s| Op::parse(s)).collect::<Result<_>>()?;
+        Ok(Self::with_program(program))
     }
 
     fn with_program(program: Vec<Op>) -> Self {

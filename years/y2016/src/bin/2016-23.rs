@@ -10,14 +10,14 @@ fn parse(input: &str) -> Result<Vec<String>> {
 }
 
 fn part1(program: &[String]) -> Result<i32> {
-    let mut machine = Machine::with_lines(program);
+    let mut machine = Machine::with_lines(program)?;
     machine.set_reg_a(7);
     machine.run();
     Ok(machine.reg_a())
 }
 
 fn part2(program: &[String]) -> Result<i32> {
-    let mut machine = Machine::with_lines(program);
+    let mut machine = Machine::with_lines(program)?;
     machine.set_reg_a(12);
     machine.run();
     Ok(machine.reg_a())

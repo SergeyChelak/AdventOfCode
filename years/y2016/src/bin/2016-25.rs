@@ -10,7 +10,7 @@ fn parse(input: &str) -> Result<Vec<String>> {
 }
 
 fn part1(program: &[String]) -> Result<i32> {
-    let mut machine = Machine::with_lines(program);
+    let mut machine = Machine::with_lines(program)?;
     let size = 10;
     let mut reg_a = 0;
     'outer: loop {
