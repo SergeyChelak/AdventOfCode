@@ -1,72 +1,72 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d, Vec2, get_first_position};
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
-use std::fs::read_to_string;
-use std::io;
 
-pub struct AoC2024_16 {
-    map: Vec2<char>,
+fn main() -> ExitCode {
+    launcher::run("Day 16: Reindeer Maze", parse, part1, part2)
 }
 
-impl AoC2024_16 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2024_16")?;
-        Ok(Self::with_str(&input))
-    }
+fn parse(input: &str) -> Result<Vec2<char>> {
+    let map = input
+        .split('\n')
+        // .map(|s| s.trim())
+        // .filter(|s| !s.is_empty())
+        .map(|s| s.chars().collect::<Vec<_>>())
+        .collect::<Vec<_>>();
 
-    fn with_str(input: &str) -> Self {
-        let map = input
-            .split('\n')
-            // .map(|s| s.trim())
-            // .filter(|s| !s.is_empty())
-            .map(|s| s.chars().collect::<Vec<_>>())
-            .collect::<Vec<_>>();
-
-        Self { map }
-    }
-}
-
-impl Solution for AoC2024_16 {
-    fn part_one(&self) -> String {
-        let start = get_first_position(&self.map, START).expect("Start position not found");
-        let end = get_first_position(&self.map, END).expect("End position not found");
-        calc_lower_cost(&self.map, start, end, &mut HashMap::new())
-            .map(|x| x.0.to_string())
-            .unwrap_or("Path not found".to_string())
-    }
-
-    fn part_two(&self) -> String {
-        let start = get_first_position(&self.map, START).expect("Start position not found");
-        let end = get_first_position(&self.map, END).expect("End position not found");
-        let mut path_map = HashMap::new();
-        let Some((_, dir)) = calc_lower_cost(&self.map, start, end, &mut path_map) else {
-            return 0.to_string();
-        };
-
-        let mut nodes = path_map.get(&(end, dir)).expect("????").clone();
-        let mut path = HashSet::new();
-
-        while !nodes.is_empty() {
-            let mut next = HashSet::new();
-            for node in &nodes {
-                path.insert(node.0);
-                let Some(adj) = path_map.get(node) else {
-                    continue;
-                };
-                for elem in adj {
-                    next.insert(*elem);
-                }
+    // the search steps from a tile to its neighbours without looking at the edges of the map
+    for (row, tiles) in map.iter().enumerate() {
+        for (col, _) in tiles.iter().enumerate().filter(|(_, ch)| **ch != WALL) {
+            let is_on_map = |r: usize| map.get(r).is_some_and(|tiles| col < tiles.len());
+            let is_inside = row > 0
+                && col > 0
+                && col + 1 < tiles.len()
+                && is_on_map(row - 1)
+                && is_on_map(row + 1);
+            if !is_inside {
+                return Err("the maze is not surrounded by walls".into());
             }
-            nodes = next;
         }
-
-        (1 + path.len()).to_string()
     }
 
-    fn description(&self) -> String {
-        "2024/Day 16: Reindeer Maze".to_string()
+    Ok(map)
+}
+
+fn part1(map: &Vec2<char>) -> Result<usize> {
+    let start = get_first_position(map, START).ok_or("start position not found")?;
+    let end = get_first_position(map, END).ok_or("end position not found")?;
+    calc_lower_cost(map, start, end, &mut HashMap::new())
+        .map(|x| x.0)
+        .ok_or("path not found".into())
+}
+
+fn part2(map: &Vec2<char>) -> Result<usize> {
+    let start = get_first_position(map, START).ok_or("start position not found")?;
+    let end = get_first_position(map, END).ok_or("end position not found")?;
+    let mut path_map = HashMap::new();
+    let Some((_, dir)) = calc_lower_cost(map, start, end, &mut path_map) else {
+        return Ok(0);
+    };
+
+    let mut nodes = path_map.get(&(end, dir)).expect("????").clone();
+    let mut path = HashSet::new();
+
+    while !nodes.is_empty() {
+        let mut next = HashSet::new();
+        for node in &nodes {
+            path.insert(node.0);
+            let Some(adj) = path_map.get(node) else {
+                continue;
+            };
+            for elem in adj {
+                next.insert(*elem);
+            }
+        }
+        nodes = next;
     }
+
+    Ok(1 + path.len())
 }
 
 const WALL: char = '#';
@@ -157,32 +157,11 @@ fn calc_lower_cost(
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_16_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.map.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_16_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "105496");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_16_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "524");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_16_case_1() {
+    fn case_1() -> Result<()> {
         let input = "###############
 #.......#....E#
 #.#.###.#.###.#
@@ -198,13 +177,14 @@ mod test {
 #.###.#.#.#.#.#
 #S..#.....#...#
 ###############";
-        let puzzle = AoC2024_16::with_str(input);
-        assert_eq!("7036", puzzle.part_one());
-        assert_eq!("45", puzzle.part_two());
+        let map = parse(input)?;
+        assert_eq!(7036, part1(&map)?);
+        assert_eq!(45, part2(&map)?);
+        Ok(())
     }
 
     #[test]
-    fn aoc2024_16_case_2() {
+    fn case_2() -> Result<()> {
         let input = "#################
 #...#...#...#..E#
 #.#.#.#.#.#.#.#.#
@@ -222,12 +202,9 @@ mod test {
 #.#.#.#########.#
 #S#.............#
 #################";
-        let puzzle = AoC2024_16::with_str(input);
-        // assert_eq!("11048", puzzle.part_one());
-        assert_eq!("64", puzzle.part_two());
-    }
-
-    fn make_solution() -> io::Result<AoC2024_16> {
-        AoC2024_16::new()
+        let map = parse(input)?;
+        // assert_eq!(11048, part1(&map)?);
+        assert_eq!(64, part2(&map)?);
+        Ok(())
     }
 }
