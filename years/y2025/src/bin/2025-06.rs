@@ -1,4 +1,3 @@
-use algo::Vec2;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -7,7 +6,7 @@ fn main() -> ExitCode {
 
 type Int = usize;
 
-fn parse(input: &str) -> Result<Vec2<String>> {
+fn parse(input: &str) -> Result<Vec<Vec<String>>> {
     let lines = input.lines().collect::<Vec<_>>();
     let [_, .., operations] = lines.as_slice() else {
         return Err("lines of numbers and a line of operations are expected".into());
@@ -27,7 +26,7 @@ fn parse(input: &str) -> Result<Vec2<String>> {
     Ok(columns)
 }
 
-fn compute(columns: &Vec2<String>, transform: impl Fn(usize) -> Result<Vec<Int>>) -> Result<Int> {
+fn compute(columns: &[Vec<String>], transform: impl Fn(usize) -> Result<Vec<Int>>) -> Result<Int> {
     let add: Block = |a, b| a + b;
     let mul: Block = |a, b| a * b;
     let mut result = 0;
@@ -46,7 +45,7 @@ fn compute(columns: &Vec2<String>, transform: impl Fn(usize) -> Result<Vec<Int>>
 
 type Block = fn(Int, Int) -> Int;
 
-fn part1(columns: &Vec2<String>) -> Result<Int> {
+fn part1(columns: &[Vec<String>]) -> Result<Int> {
     compute(columns, |col| {
         columns[col]
             .iter()
@@ -60,7 +59,7 @@ fn part1(columns: &Vec2<String>) -> Result<Int> {
     })
 }
 
-fn part2(columns: &Vec2<String>) -> Result<Int> {
+fn part2(columns: &[Vec<String>]) -> Result<Int> {
     compute(columns, |col| {
         let items = columns[col]
             .iter()
