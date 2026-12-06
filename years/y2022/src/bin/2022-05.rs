@@ -1,6 +1,5 @@
 use algo::{Transformable2d, Vec2};
 use launcher::{ExitCode, Result};
-use regex::Regex;
 
 fn main() -> ExitCode {
     launcher::run("Day 5: Supply Stacks", parse, part1, part2)
@@ -62,29 +61,15 @@ fn parse_stacks(data: &str) -> Result<Vec2<char>> {
 }
 
 fn parse_commands(data: &str) -> Result<Vec<Command>> {
-    let Ok(regex) = Regex::new(r"move (\d+) from (\d+) to (\d+)") else {
-        panic!("Invalid regexp")
-    };
-    let mut commands = Vec::new();
-    for line in data.split('\n').map(|x| x.trim()).filter(|x| !x.is_empty()) {
-        let unknown = || format!("unknown command `{line}`");
-        let captures = regex.captures(line).ok_or_else(unknown)?;
-        let values = (1..=3)
-            .map(|i| {
-                captures
-                    .get(i)
-                    .and_then(|x| x.as_str().parse::<usize>().ok())
-                    .ok_or_else(unknown)
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-
-        let command = Command {
-            count: values[0],
-            from: values[1].checked_sub(1).ok_or_else(unknown)?,
-            to: values[2].checked_sub(1).ok_or_else(unknown)?,
-        };
-        commands.push(command)
-    }
+    let commands = parsing::lines_with(data, |line| -> Result<Command> {
+        let [count, from, to]: [usize; 3] = parsing::exact_numbers(line)?;
+        let index = |stack: usize| stack.checked_sub(1).ok_or("stacks are numbered from 1");
+        Ok(Command {
+            count,
+            from: index(from)?,
+            to: index(to)?,
+        })
+    })?;
     Ok(commands)
 }
 
