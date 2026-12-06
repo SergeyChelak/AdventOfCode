@@ -32,20 +32,13 @@ impl FromStr for Region {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown region `{value}`");
-        let (size, amount) = value.split_once(':').ok_or_else(unknown)?;
-
-        let (width, height) = size.split_once('x').ok_or_else(unknown)?;
-
-        let amount = amount
-            .split_whitespace()
-            .map(|x| x.parse::<usize>().map_err(|_| unknown()))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let (size, amount) = parsing::pair(value, ": ")?;
+        let (width, height) = parsing::pair(size, 'x')?;
 
         Ok(Self {
-            width: width.parse::<usize>().map_err(|_| unknown())?,
-            height: height.parse::<usize>().map_err(|_| unknown())?,
-            amount,
+            width: parsing::value(width)?,
+            height: parsing::value(height)?,
+            amount: parsing::list(amount, ' ')?,
         })
     }
 }
@@ -79,7 +72,7 @@ fn part2(_: &Farm) -> Result<NoAnswer> {
 }
 
 fn parse_regions(data: &str) -> Result<Vec<Region>> {
-    data.trim().split('\n').map(str::parse).collect()
+    Ok(parsing::lines(data.trim())?)
 }
 
 fn shape_square(data: &str) -> usize {
