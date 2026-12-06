@@ -12,31 +12,20 @@ struct RoomCode {
 
 impl RoomCode {
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown room `{s}`");
-        let components = s.split('-').collect::<Vec<&str>>();
-        let last_idx = components.len() - 1;
-        let name = components[..last_idx]
-            .iter()
-            .map(|s| s.to_string())
-            .collect::<Vec<String>>()
-            .join("-");
+        let (room, checksum) = parsing::pair(s, '[')?;
+        let checksum = checksum.strip_suffix(']').ok_or("there is no ']'")?;
+        let (name, sector_id) = room.rsplit_once('-').ok_or("there is no '-'")?;
         // the checksum counts letters by their distance from `a`
         if name
             .chars()
             .any(|ch| ch.is_alphabetic() && !ch.is_ascii_lowercase())
         {
-            return Err(unknown().into());
+            return Err("only letters from a to z are expected in the name".into());
         }
-        let checksum_compound = components[last_idx];
-        let split_index = checksum_compound.find('[').ok_or_else(unknown)?;
-        let (sector_id, checksum) = checksum_compound.split_at(split_index);
         Ok(Self {
-            encrypted_name: name,
-            sector_id: sector_id.parse::<i32>().map_err(|_| unknown())?,
-            stored_checksum: checksum
-                .get(1..checksum.len() - 1)
-                .ok_or_else(unknown)?
-                .to_string(),
+            encrypted_name: name.to_string(),
+            sector_id: parsing::value(sector_id)?,
+            stored_checksum: checksum.to_string(),
         })
     }
 
@@ -90,7 +79,7 @@ impl RoomCode {
 }
 
 fn parse(input: &str) -> Result<Vec<RoomCode>> {
-    input.lines().map(RoomCode::from_str).collect()
+    Ok(parsing::lines_with(input, RoomCode::from_str)?)
 }
 
 fn part1(rooms: &[RoomCode]) -> Result<i32> {
