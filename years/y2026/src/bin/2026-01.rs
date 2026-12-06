@@ -10,7 +10,7 @@ type Int = u32;
 type FreqMap = HashMap<Int, usize>;
 
 fn parse(input: &str) -> Result<Vec<Int>> {
-    input.lines().map(|line| Ok(line.parse()?)).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(numbers: &[Int]) -> Result<Int> {
