@@ -42,4 +42,6 @@ pub mod cartesian;
 
 pub mod hyper_point;
 
+pub mod search;
+
 pub mod simplex;
