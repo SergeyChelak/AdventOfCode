@@ -1,49 +1,32 @@
-use crate::solution::Solution;
-use crate::utils::{not_found, Direction, Point2d};
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
+use y2019::intcode_computer::{ExecutionStatus, Int, IntcodeComputer, Memory, parse_program};
 
 use std::collections::{HashMap, HashSet};
-use std::fs::read_to_string;
-use std::io;
 
-use super::intcode_computer::*;
-
-pub struct AoC2019_15 {
-    input: Memory,
+fn main() -> ExitCode {
+    launcher::run("Day 15: Oxygen System", parse, part1, part2)
 }
 
-impl AoC2019_15 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2019_15")?;
-        Ok(Self::with_str(&input))
-    }
-
-    fn with_str(input: &str) -> Self {
-        Self {
-            input: parse_program(input),
-        }
-    }
+fn parse(input: &str) -> Result<Memory> {
+    Ok(parse_program(input))
 }
 
-impl Solution for AoC2019_15 {
-    fn part_one(&self) -> String {
-        let data = traverse_environment(&self.input);
-        let Some(distance) = data.oxygen_position.and_then(|p| data.distance_map.get(&p)) else {
-            return not_found();
-        };
-        distance.to_string()
-    }
+fn part1(program: &[Int]) -> Result<Int> {
+    let data = traverse_environment(program)?;
+    let distance = data
+        .oxygen_position
+        .and_then(|p| data.distance_map.get(&p))
+        .ok_or("the oxygen system is not found")?;
+    Ok(*distance)
+}
 
-    fn part_two(&self) -> String {
-        let mut data = traverse_environment(&self.input);
-        let Some(start) = data.oxygen_position else {
-            return not_found();
-        };
-        fill(&mut data.map, start).to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 15: Oxygen System".to_string()
-    }
+fn part2(program: &[Int]) -> Result<usize> {
+    let mut data = traverse_environment(program)?;
+    let start = data
+        .oxygen_position
+        .ok_or("the oxygen system is not found")?;
+    Ok(fill(&mut data.map, start))
 }
 
 type Position = Point2d<isize>;
@@ -53,14 +36,12 @@ const DIRECTION_SOUTH: Int = 2;
 const DIRECTION_WEST: Int = 3;
 const DIRECTION_EAST: Int = 4;
 
-impl From<Direction> for Int {
-    fn from(value: Direction) -> Self {
-        match value {
-            Direction::Up => DIRECTION_NORTH,
-            Direction::Down => DIRECTION_SOUTH,
-            Direction::Left => DIRECTION_WEST,
-            Direction::Right => DIRECTION_EAST,
-        }
+fn movement_command(direction: Direction) -> Int {
+    match direction {
+        Direction::Up => DIRECTION_NORTH,
+        Direction::Down => DIRECTION_SOUTH,
+        Direction::Left => DIRECTION_WEST,
+        Direction::Right => DIRECTION_EAST,
     }
 }
 
@@ -78,7 +59,7 @@ struct Environment {
     oxygen_position: Option<Position>,
 }
 
-fn traverse_environment(input: &[Int]) -> Environment {
+fn traverse_environment(input: &[Int]) -> Result<Environment> {
     let mut computer = IntcodeComputer::with_size(10 * 1024);
     computer.load_program(input);
 
@@ -108,11 +89,13 @@ fn traverse_environment(input: &[Int]) -> Environment {
         let Some(dir) = path.pop() else {
             break;
         };
-        computer.push_input(dir.into());
+        computer.push_input(movement_command(dir));
         let status = computer.run();
-        assert!(matches!(status, ExecutionStatus::WaitForInput));
+        if !matches!(status, ExecutionStatus::WaitForInput) {
+            return Err(format!("unexpected execution status: {status:?}").into());
+        }
         let Some(output) = computer.pop_output() else {
-            panic!("Empty output")
+            return Err("empty output".into());
         };
 
         let next = position.moved_by(&dir);
@@ -129,11 +112,11 @@ fn traverse_environment(input: &[Int]) -> Environment {
             oxygen_position = Some(next)
         }
     }
-    Environment {
+    Ok(Environment {
         map,
         distance_map,
         oxygen_position,
-    }
+    })
 }
 
 fn fill(map: &mut TileMap, start: Position) -> usize {
@@ -164,34 +147,4 @@ fn fill(map: &mut TileMap, start: Position) -> usize {
         }
     }
     steps
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2019_15_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_15_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "222");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_15_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "394");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_15> {
-        AoC2019_15::new()
-    }
 }
