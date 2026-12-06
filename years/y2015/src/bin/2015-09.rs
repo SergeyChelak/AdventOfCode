@@ -1,4 +1,5 @@
-use algo::{Permutable, String2IdMapper, bigger_option, less_option};
+use algo::{String2IdMapper, bigger_option, less_option};
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -51,14 +52,10 @@ fn calc_distance(graph: &Graph, nums: &[usize]) -> Option<usize> {
     Some(sum)
 }
 
-#[allow(clippy::needless_range_loop)]
 fn find_path(locations: &Locations, criteria: &Criteria) -> Result<usize> {
-    let mut order = vec![0usize; locations.cities_count];
-    for i in 0..locations.cities_count {
-        order[i] = i;
-    }
-    let distance = order
-        .permut_iter()
+    let cities = locations.cities_count;
+    let distance = (0..cities)
+        .permutations(cities)
         .map(|v| calc_distance(&locations.graph, &v))
         .fold(None, |acc, val| criteria(&acc, &val));
 
