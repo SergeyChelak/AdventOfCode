@@ -1,7 +1,7 @@
-use algo::{Direction, Point2d};
+use algo::{Direction, Point2d, search};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 20: Donut Maze", parse, part1, part2)
@@ -144,18 +144,10 @@ impl Maze {
         LC: Fn(&Point, usize) -> usize,
     {
         let target = *self.portal_to_position(PORTAL_OUT)?;
-        let start = self.portal_to_position(PORTAL_IN)?;
+        let start = *self.portal_to_position(PORTAL_IN)?;
 
-        let mut queue = VecDeque::new();
-        queue.push_back((*start, 0, 0));
-
-        let mut seen = HashSet::new();
-
-        while let Some((pos, level, steps)) = queue.pop_front() {
-            seen.insert((pos, level));
-
-            let next_steps = steps + 1;
-            for p in Direction::ALL
+        let moves = |&(pos, level): &(Point, usize)| {
+            let mut next = Direction::ALL
                 .iter()
                 .map(|dir| pos.step(*dir))
                 .filter(|p| {
@@ -164,25 +156,13 @@ impl Maze {
                     };
                     element_filter(p, elem, level)
                 })
-                .filter(|p| !seen.contains(&(*p, level)))
-            {
-                if p == target {
-                    return Some(next_steps);
-                }
-                queue.push_back((p, level, next_steps));
-            }
+                .map(|p| (p, level))
+                .collect::<Vec<_>>();
 
             match self.points.get(&pos).expect("Unreachable (1)") {
-                MazeElement::Open => {
-                    continue;
-                }
-                MazeElement::Portal(name) if name == PORTAL_IN => {
-                    continue;
-                }
-                MazeElement::Portal(name) if name == PORTAL_OUT => {
-                    assert!(level > 0);
-                    continue;
-                }
+                MazeElement::Open => {}
+                MazeElement::Portal(name) if name == PORTAL_IN => {}
+                MazeElement::Portal(name) if name == PORTAL_OUT => {}
                 MazeElement::Portal(name) => {
                     let next_pos = self
                         .portals
@@ -192,14 +172,12 @@ impl Maze {
                         .rfind(|val| **val != pos)
                         .expect("Unreachable (3)");
                     let next_level = level_calculator(next_pos, level);
-                    if seen.contains(&(*next_pos, next_level)) {
-                        continue;
-                    }
-                    queue.push_back((*next_pos, next_level, next_steps));
+                    next.push((*next_pos, next_level));
                 }
             }
-        }
-        None
+            next
+        };
+        search::bfs((start, 0), moves, |(pos, _)| *pos == target)
     }
 
     fn is_inner(&self, point: &Point) -> bool {
