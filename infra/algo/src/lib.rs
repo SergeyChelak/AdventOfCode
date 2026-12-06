@@ -1,8 +1,5 @@
 //! Types and algorithms the days share.
 
-pub mod string2id;
-pub use string2id::*;
-
 pub mod strings;
 pub use strings::*;
 
