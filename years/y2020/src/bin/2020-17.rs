@@ -1,5 +1,5 @@
-use algo::cartesian::RepeativeCartesianIter;
 use algo::hyper_point::HyperPoint;
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -21,8 +21,8 @@ fn adjacent(point: &Point, deltas: &[Point]) -> Vec<Point> {
 }
 
 fn adjacent_deltas(dimension: usize) -> Vec<Point> {
-    [-1, 0, 1]
-        .cartesian_iter(dimension)
+    itertools::repeat_n([-1, 0, 1], dimension)
+        .multi_cartesian_product()
         .map(Point::from)
         .filter(|p| !is_zero(p))
         .collect::<Vec<_>>()
