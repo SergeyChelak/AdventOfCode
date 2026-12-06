@@ -1,5 +1,6 @@
 use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 
+#[path = "../../years/y2017/src/knot_hash.rs"]
 mod knot_hash;
 mod vm_utils;
 
