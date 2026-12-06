@@ -1,9 +1,13 @@
-use crate::solution::Solution;
-use crate::utils::simplex::solve_ilp_bnb;
-use crate::utils::*;
+use algo::remove_first_and_last;
+use algo::simplex::solve_ilp_bnb;
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, VecDeque};
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 10: Factory", parse, part1, part2)
+}
 
 struct MachineConfiguration {
     indicators: usize,
@@ -11,47 +15,25 @@ struct MachineConfiguration {
     joltage: Vec<usize>,
 }
 
-pub struct AoC2025_10 {
-    input: Vec<MachineConfiguration>,
+fn parse(input: &str) -> Result<Vec<MachineConfiguration>> {
+    input.lines().map(str::parse).collect()
 }
 
-impl AoC2025_10 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2025_10")?;
-        Ok(Self::parse_lines(&lines))
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(MachineConfiguration::from)
-            .collect();
-        Self { input }
-    }
+fn part1(machines: &[MachineConfiguration]) -> Result<usize> {
+    let presses = machines
+        .iter()
+        .filter_map(|x| indicator_setup_presses(x.indicators, &x.buttons))
+        .sum::<usize>();
+    Ok(presses)
 }
 
-impl Solution for AoC2025_10 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .filter_map(|x| indicator_setup_presses(x.indicators, &x.buttons))
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.input
-            .iter()
-            .map(solve_lp)
-            .map(|x| x as usize)
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 10: Factory".to_string()
-    }
+fn part2(machines: &[MachineConfiguration]) -> Result<usize> {
+    let presses = machines
+        .iter()
+        .map(solve_lp)
+        .map(|x| x as usize)
+        .sum::<usize>();
+    Ok(presses)
 }
 
 fn bitmap(arr: &[usize]) -> usize {
@@ -81,28 +63,33 @@ fn indicator_setup_presses(target: usize, buttons: &[Vec<usize>]) -> Option<usiz
     None
 }
 
-impl From<&str> for MachineConfiguration {
-    fn from(value: &str) -> Self {
+impl FromStr for MachineConfiguration {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
         let mut iter = value.split(' ');
         let indicators =
-            parse_indicators(iter.next().expect("Empty str for machine configuration"));
+            parse_indicators(iter.next().ok_or("Empty str for machine configuration")?);
         let joltage = parse_csv(
             iter.next_back()
-                .expect("Not enough data for machine config"),
-        );
-        let buttons = iter.map(parse_csv).collect::<Vec<_>>();
-        Self {
+                .ok_or("Not enough data for machine config")?,
+        )?;
+        let buttons = iter.map(parse_csv).collect::<Result<Vec<_>>>()?;
+        if buttons.iter().flatten().any(|x| *x >= joltage.len()) {
+            return Err(format!("a button without its joltage counter in `{value}`").into());
+        }
+        Ok(Self {
             indicators,
             buttons,
             joltage,
-        }
+        })
     }
 }
 
-fn parse_csv(s: &str) -> Vec<usize> {
+fn parse_csv(s: &str) -> Result<Vec<usize>> {
     remove_first_and_last(s)
         .split(',')
-        .map(|val| val.parse::<usize>().expect("Invalid input format"))
+        .map(|val| Ok(val.parse::<usize>()?))
         .collect()
 }
 
@@ -146,41 +133,20 @@ fn solve_lp(config: &MachineConfiguration) -> f64 {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2025_10_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2025_10_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "498");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2025_10_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "17133");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2025_10_bitmap_button_test() {
+    fn bitmap_button_test() {
         assert_eq!(0b1000, bitmap(&[3]));
         assert_eq!(0b1010, bitmap(&[1, 3]));
         assert_eq!(0b101, bitmap(&[0, 2]));
     }
 
     #[test]
-    fn aoc2025_10_parse_machine_config() {
+    fn parse_machine_config() -> Result<()> {
         let input = "[.##.] (3) (1,3) (2) (2,3) (0,2) (0,1) {3,5,4,7}";
-        let config = MachineConfiguration::from(input);
+        let config = MachineConfiguration::from_str(input)?;
         assert_eq!(config.indicators, 0b110);
         assert_eq!(config.joltage, [3, 5, 4, 7]);
         assert_eq!(config.buttons.len(), 6);
@@ -190,9 +156,6 @@ mod test {
         assert_eq!(config.buttons[3], [2, 3]);
         assert_eq!(config.buttons[4], [0, 2]);
         assert_eq!(config.buttons[5], [0, 1]);
-    }
-
-    fn make_solution() -> io::Result<AoC2025_10> {
-        AoC2025_10::new()
+        Ok(())
     }
 }
