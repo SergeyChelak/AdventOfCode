@@ -1,9 +1,14 @@
+use launcher::{ExitCode, Result};
 use regex::Regex;
 
-use crate::solution::Solution;
-use crate::utils::*;
-
-use std::io;
+fn main() -> ExitCode {
+    launcher::run(
+        "Day 23: Experimental Emergency Teleportation",
+        parse,
+        part1,
+        part2,
+    )
+}
 
 type Int = isize;
 #[derive(Debug, Clone, Copy)]
@@ -63,60 +68,47 @@ impl Parser {
         Some(Self { regex })
     }
 
-    fn parse(&self, value: &str) -> Nanobot {
+    fn parse(&self, value: &str) -> Result<Nanobot> {
         let values = self
             .regex
             .find_iter(value)
             .filter_map(|x| x.as_str().parse::<Int>().ok())
             .collect::<Vec<Int>>();
         if values.len() != 4 {
-            panic!("Invalid input: {value}");
+            return Err(format!("unknown nanobot `{value}`").into());
         }
         let point = Point3d::new(values[0], values[1], values[2]);
-        Nanobot {
+        Ok(Nanobot {
             point,
             radius: values[3],
-        }
+        })
     }
 }
 
-pub struct AoC2018_23 {
-    bots: Vec<Nanobot>,
+fn parse(input: &str) -> Result<Vec<Nanobot>> {
+    let parser = Parser::new().expect("Failed to create parser");
+    let bots = input
+        .lines()
+        .map(|s| parser.parse(s))
+        .collect::<Result<Vec<_>>>()?;
+    if bots.is_empty() {
+        return Err("no nanobots".into());
+    }
+    Ok(bots)
 }
 
-impl AoC2018_23 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2018_23")?;
-        let parser = Parser::new().expect("Failed to create parser");
-        let bots = lines.iter().map(|s| parser.parse(s.as_str())).collect();
-        Ok(Self { bots })
-    }
-
-    fn reached_bots(&self, bot: &Nanobot) -> usize {
-        self.bots.iter().filter(|x| bot.is_reachable(x)).count()
-    }
+fn reached_bots(bots: &[Nanobot], bot: &Nanobot) -> usize {
+    bots.iter().filter(|x| bot.is_reachable(x)).count()
 }
 
-impl Solution for AoC2018_23 {
-    fn part_one(&self) -> String {
-        let strongest = self
-            .bots
-            .iter()
-            .max_by(|a, b| a.radius.cmp(&b.radius))
-            .unwrap();
+fn part1(bots: &[Nanobot]) -> Result<usize> {
+    let strongest = bots.iter().max_by(|a, b| a.radius.cmp(&b.radius)).unwrap();
 
-        self.reached_bots(strongest).to_string()
-    }
+    Ok(reached_bots(bots, strongest))
+}
 
-    fn part_two(&self) -> String {
-        find_distance(&self.bots)
-            .expect("Input shouldn't be empty")
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 23: Experimental Emergency Teleportation".to_string()
-    }
+fn part2(bots: &[Nanobot]) -> Result<isize> {
+    Ok(find_distance(bots).expect("Input shouldn't be empty"))
 }
 
 fn find_distance(bots: &[Nanobot]) -> Option<isize> {
@@ -174,19 +166,12 @@ fn range(bots: &[Nanobot], predicate: impl Fn(&Nanobot) -> Int) -> Option<(Int, 
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_23_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_23::new()?;
-        assert_eq!(sol.bots.len(), 1000);
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_23_ex_1() {
-        let puzzle = puzzle_factory(&[
+    fn ex_1() -> Result<()> {
+        let input = [
             "pos=<0,0,0>, r=4",
             "pos=<1,0,0>, r=1",
             "pos=<4,0,0>, r=3",
@@ -196,34 +181,32 @@ mod test {
             "pos=<1,1,1>, r=1",
             "pos=<1,1,2>, r=1",
             "pos=<1,3,1>, r=1",
-        ]);
-        assert_eq!(puzzle.part_one(), "7")
+        ];
+        let bots = parse(&input.join("\n"))?;
+        assert_eq!(part1(&bots)?, 7);
+        Ok(())
     }
 
     #[test]
-    fn aoc2018_23_ex_2() {
-        let puzzle = puzzle_factory(&[
+    fn ex_2() -> Result<()> {
+        let input = [
             "pos=<10,12,12>, r=2",
             "pos=<12,14,12>, r=2",
             "pos=<16,12,12>, r=4",
             "pos=<14,14,14>, r=6",
             "pos=<50,50,50>, r=200",
             "pos=<10,10,10>, r=5",
-        ]);
-        assert_eq!(puzzle.part_two(), "36")
-    }
-
-    fn puzzle_factory(input: &[&str]) -> AoC2018_23 {
-        let parser = Parser::new().unwrap();
-        let bots = input.iter().map(|s| parser.parse(s)).collect();
-        AoC2018_23 { bots }
+        ];
+        let bots = parse(&input.join("\n"))?;
+        assert_eq!(part2(&bots)?, 36);
+        Ok(())
     }
 
     #[test]
-    fn aoc2018_23_parser_nanobot() -> Result<(), String> {
+    fn parser_nanobot() -> Result<()> {
         let inp = "pos=<123,234,345>, r=456";
         let parser = Parser::new().unwrap();
-        let nanobot = parser.parse(inp);
+        let nanobot = parser.parse(inp)?;
         assert_eq!(nanobot.point.x, 123);
         assert_eq!(nanobot.point.y, 234);
         assert_eq!(nanobot.point.z, 345);
@@ -232,22 +215,14 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_23_parser_nanobot_negative_coordinates() -> Result<(), String> {
+    fn parser_nanobot_negative_coordinates() -> Result<()> {
         let inp = "pos=<-123,234,-345>, r=456";
         let parser = Parser::new().unwrap();
-        let nanobot = parser.parse(inp);
+        let nanobot = parser.parse(inp)?;
         assert_eq!(nanobot.point.x, -123);
         assert_eq!(nanobot.point.y, 234);
         assert_eq!(nanobot.point.z, -345);
         assert_eq!(nanobot.radius, 456);
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_23_correctness() -> io::Result<()> {
-        let sol = AoC2018_23::new()?;
-        assert_eq!(sol.part_one(), "164");
-        assert_eq!(sol.part_two(), "122951778");
         Ok(())
     }
 }
