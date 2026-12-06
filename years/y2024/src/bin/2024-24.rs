@@ -30,12 +30,13 @@ struct Device {
 }
 
 fn parse(input: &str) -> Result<Device> {
-    let (values, gates) = input
-        .split_once("\n\n")
-        .ok_or("no empty line between values and gates")?;
-    let gates = parse_section(gates, parse_gate)?;
-    let values = parse_section(values, parse_value)?;
-    Ok(Device { gates, values })
+    let [values, gates] = parsing::sections(input)?;
+    let gates = parsing::lines_with(gates, parse_gate)?;
+    let values = parsing::lines_with(values, parse_value)?;
+    Ok(Device {
+        gates: gates.into_iter().collect(),
+        values: values.into_iter().collect(),
+    })
 }
 
 fn part1(device: &Device) -> Result<usize> {
@@ -206,9 +207,7 @@ fn calculate_output(gates: &Gates, values: &Values) -> Result<Values> {
 }
 
 fn parse_gate(s: &str) -> Result<(String, Gate)> {
-    let (gate, name) = s
-        .split_once(" -> ")
-        .ok_or_else(|| format!("invalid gate format `{s}`"))?;
+    let (gate, name) = parsing::pair(s, " -> ")?;
     let tokens = gate.split_whitespace().collect::<Vec<_>>();
     if tokens.len() != 3 {
         return Err(format!("invalid gate parameters `{gate}`").into());
@@ -237,21 +236,8 @@ fn parse_gate(s: &str) -> Result<(String, Gate)> {
 }
 
 fn parse_value(s: &str) -> Result<(String, Value)> {
-    let (name, value) = s
-        .split_once(": ")
-        .ok_or_else(|| format!("invalid value format `{s}`"))?;
+    let (name, value) = parsing::pair(s, ": ")?;
     Ok((name.to_string(), value == "1"))
-}
-
-fn parse_section<T, P>(data: &str, parser: P) -> Result<HashMap<String, T>>
-where
-    P: Fn(&str) -> Result<(String, T)>,
-{
-    data.split("\n")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(parser)
-        .collect()
 }
 
 #[cfg(test)]
