@@ -1,9 +1,12 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::Point2d;
+use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 13: Mine Cart Madness", parse, part1, part2)
+}
 
 enum TrackError {
     UnexpectedValue(char),
@@ -30,7 +33,7 @@ enum TrackElement {
 impl TryFrom<char> for TrackElement {
     type Error = TrackError;
 
-    fn try_from(value: char) -> Result<Self, Self::Error> {
+    fn try_from(value: char) -> std::result::Result<Self, Self::Error> {
         match value {
             '/' => Ok(Self::CurveRight),
             '\\' => Ok(Self::CurveLeft),
@@ -54,7 +57,7 @@ enum Direction {
 impl TryFrom<char> for Direction {
     type Error = TrackError;
 
-    fn try_from(value: char) -> Result<Self, Self::Error> {
+    fn try_from(value: char) -> std::result::Result<Self, Self::Error> {
         match value {
             '<' => Ok(Self::Left),
             '>' => Ok(Self::Right),
@@ -98,7 +101,7 @@ impl Cart {
         }
     }
 
-    fn teak(&mut self, element: &TrackElement) {
+    fn teak(&mut self, element: &TrackElement) -> Result<()> {
         let prev_direction = self.direction.clone();
         let mut is_step_needed = false;
         match (element, &self.direction) {
@@ -165,151 +168,117 @@ impl Cart {
                 }
                 self.phase += 1;
             }
-            _ => panic!(
-                "Invalid state: direction = {:?}, elem = {:?}",
-                self.direction, element
-            ),
+            _ => {
+                return Err(format!(
+                    "invalid state: direction = {:?}, elem = {:?}",
+                    self.direction, element
+                )
+                .into());
+            }
         }
         is_step_needed |= prev_direction != self.direction;
         if is_step_needed {
-            self.teak(&self.direction.clone().into());
+            self.teak(&self.direction.clone().into())?;
         }
+        Ok(())
     }
 }
 
-pub struct AoC2018_13 {
+struct Mine {
     track: Track,
     carts: Vec<Cart>,
 }
 
-impl AoC2018_13 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_lines("input/aoc2018_13")?;
-        let (track, carts) =
-            Self::parse(&input).map_err(|err| io::Error::other(String::from(err)))?;
-        Ok(Self { track, carts })
-    }
-
-    fn parse(input: &[String]) -> Result<(Track, Vec<Cart>), TrackError> {
-        let mut carts: Vec<Cart> = Vec::new();
-        let mut track: Track = Vec::new();
-        for s in input {
-            let mut row: Vec<TrackElement> = Vec::new();
-            for ch in s.chars() {
-                if let Ok(direction) = Direction::try_from(ch) {
-                    let x = track.len();
-                    let y = row.len();
-                    let coordinate = Coordinate { x, y };
-                    row.push(TrackElement::from(direction.clone()));
-                    let cart = Cart::new(direction, coordinate);
-                    carts.push(cart);
-                } else {
-                    let elem = TrackElement::try_from(ch)?;
-                    row.push(elem);
-                }
+fn parse(input: &str) -> Result<Mine> {
+    let mut carts: Vec<Cart> = Vec::new();
+    let mut track: Track = Vec::new();
+    for s in input.lines() {
+        let mut row: Vec<TrackElement> = Vec::new();
+        for ch in s.chars() {
+            if let Ok(direction) = Direction::try_from(ch) {
+                let x = track.len();
+                let y = row.len();
+                let coordinate = Coordinate { x, y };
+                row.push(TrackElement::from(direction.clone()));
+                let cart = Cart::new(direction, coordinate);
+                carts.push(cart);
+            } else {
+                let elem = TrackElement::try_from(ch).map_err(String::from)?;
+                row.push(elem);
             }
-            track.push(row);
         }
-        Ok((track, carts))
+        track.push(row);
+    }
+    Ok(Mine { track, carts })
+}
+
+fn part1(mine: &Mine) -> Result<String> {
+    let mut carts = mine.carts.clone();
+    let mut coordinates = carts
+        .iter()
+        .map(|elem| elem.coordinate)
+        .collect::<HashSet<Coordinate>>();
+    'outer: loop {
+        carts.sort_by(|a, b| coordinate_cmp(&a.coordinate, &b.coordinate));
+        for cart in carts.iter_mut() {
+            let coordinate = &cart.coordinate;
+            coordinates.remove(coordinate);
+            let elem = &mine.track[coordinate.x][coordinate.y];
+            cart.teak(elem)?;
+            let coordinate = &cart.coordinate;
+            if coordinates.contains(coordinate) {
+                break 'outer Ok(format!("{},{}", coordinate.y, coordinate.x));
+            }
+            coordinates.insert(*coordinate);
+        }
     }
 }
 
-impl Solution for AoC2018_13 {
-    fn part_one(&self) -> String {
-        let mut carts = self.carts.clone();
-        let mut coordinates = carts
+fn part2(mine: &Mine) -> Result<String> {
+    let mut carts = mine.carts.clone();
+    while carts.len() > 1 {
+        carts.sort_by(|a, b| coordinate_cmp(&a.coordinate, &b.coordinate));
+        let mut map: HashMap<Coordinate, usize> = HashMap::new();
+        carts.iter().enumerate().for_each(|(idx, cart)| {
+            map.insert(cart.coordinate, idx);
+        });
+
+        let mut remove_idx: HashSet<usize> = HashSet::new();
+        for (i, cart) in carts.iter_mut().enumerate() {
+            if remove_idx.contains(&i) {
+                continue;
+            }
+            let coordinate = &cart.coordinate;
+            map.remove(&cart.coordinate);
+            let elem = &mine.track[coordinate.x][coordinate.y];
+            cart.teak(elem)?;
+
+            if let Some(j) = map.get(&cart.coordinate) {
+                remove_idx.insert(i);
+                remove_idx.insert(*j);
+            } else {
+                map.insert(cart.coordinate, i);
+            }
+        }
+        carts = carts
             .iter()
-            .map(|elem| elem.coordinate)
-            .collect::<HashSet<Coordinate>>();
-        'outer: loop {
-            carts.sort_by(|a, b| coordinate_cmp(&a.coordinate, &b.coordinate));
-            for cart in carts.iter_mut() {
-                let coordinate = &cart.coordinate;
-                coordinates.remove(coordinate);
-                let elem = &self.track[coordinate.x][coordinate.y];
-                cart.teak(elem);
-                let coordinate = &cart.coordinate;
-                if coordinates.contains(coordinate) {
-                    break 'outer format!("{},{}", coordinate.y, coordinate.x);
-                }
-                coordinates.insert(*coordinate);
-            }
-        }
+            .enumerate()
+            .filter(|(idx, _)| !remove_idx.contains(idx))
+            .map(|(_, cart)| cart)
+            .cloned()
+            .collect();
     }
-
-    fn part_two(&self) -> String {
-        let mut carts = self.carts.clone();
-        while carts.len() > 1 {
-            carts.sort_by(|a, b| coordinate_cmp(&a.coordinate, &b.coordinate));
-            let mut map: HashMap<Coordinate, usize> = HashMap::new();
-            carts.iter().enumerate().for_each(|(idx, cart)| {
-                map.insert(cart.coordinate, idx);
-            });
-
-            let mut remove_idx: HashSet<usize> = HashSet::new();
-            for (i, cart) in carts.iter_mut().enumerate() {
-                if remove_idx.contains(&i) {
-                    continue;
-                }
-                let coordinate = &cart.coordinate;
-                map.remove(&cart.coordinate);
-                let elem = &self.track[coordinate.x][coordinate.y];
-                cart.teak(elem);
-
-                if let Some(j) = map.get(&cart.coordinate) {
-                    remove_idx.insert(i);
-                    remove_idx.insert(*j);
-                } else {
-                    map.insert(cart.coordinate, i);
-                }
-            }
-            carts = carts
-                .iter()
-                .enumerate()
-                .filter(|(idx, _)| !remove_idx.contains(idx))
-                .map(|(_, cart)| cart)
-                .cloned()
-                .collect();
-        }
-        let Some(cart) = carts.first() else {
-            return "Solution not found".to_string();
-        };
-        let coord = cart.coordinate;
-        format!("{},{}", coord.y, coord.x)
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 13: Mine Cart Madness".to_string()
-    }
+    let cart = carts.first().ok_or("no cart is left")?;
+    let coord = cart.coordinate;
+    Ok(format!("{},{}", coord.y, coord.x))
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_13_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_13::new()?;
-        assert!(!sol.track.is_empty());
-        assert!(!sol.carts.is_empty());
-
-        sol.carts
-            .iter()
-            .map(|cart| cart.coordinate)
-            .for_each(|coord| {
-                assert_ne!(
-                    sol.track[coord.x][coord.y],
-                    TrackElement::None,
-                    "x: {}, y: {}",
-                    coord.x,
-                    coord.y
-                );
-            });
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_13_example1() -> io::Result<()> {
+    fn example1() -> Result<()> {
         let input = [
             "/->-\\        ",
             "|   |  /----\\",
@@ -317,37 +286,19 @@ mod test {
             "| | |  | v  |",
             "\\-+-/  \\-+--/",
             "  \\------/   ",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<String>>();
-        let (track, carts) =
-            AoC2018_13::parse(&input).map_err(|err| io::Error::other(String::from(err)))?;
-        let sol = AoC2018_13 { track, carts };
-        assert_eq!(sol.part_one(), "7,3");
+        ];
+        let mine = parse(&input.join("\n"))?;
+        assert_eq!(part1(&mine)?, "7,3");
         Ok(())
     }
 
     #[test]
-    fn aoc2018_13_example2() -> io::Result<()> {
+    fn example2() -> Result<()> {
         let input = [
             "/>-<\\  ", "|   |  ", "| /<+-\\", "| | | v", "\\>+</ |", "  |   ^", "  \\<->/",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<String>>();
-        let (track, carts) =
-            AoC2018_13::parse(&input).map_err(|err| io::Error::other(String::from(err)))?;
-        let sol = AoC2018_13 { track, carts };
-        assert_eq!(sol.part_two(), "6,4");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_13_correctness() -> io::Result<()> {
-        let sol = AoC2018_13::new()?;
-        assert_eq!(sol.part_one(), "58,93");
-        assert_eq!(sol.part_two(), "91,72");
+        ];
+        let mine = parse(&input.join("\n"))?;
+        assert_eq!(part2(&mine)?, "6,4");
         Ok(())
     }
 }
