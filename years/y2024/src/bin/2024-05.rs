@@ -1,4 +1,4 @@
-use algo::{UnweightedGraph, Vec2};
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ fn main() -> ExitCode {
 
 struct PrintQueue {
     ordering_rules: Vec<(usize, usize)>,
-    updates: Vec2<usize>,
+    updates: Vec<Vec<usize>>,
 }
 
 fn parse(s: &str) -> Result<PrintQueue> {
