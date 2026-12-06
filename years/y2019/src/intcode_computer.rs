@@ -74,7 +74,6 @@ impl TryFrom<Int> for Instruction {
     type Error = String;
 
     fn try_from(value: Int) -> Result<Self, Self::Error> {
-        assert!(value >= 0);
         let mut code = value;
         let op_code = OpCode::try_from(value % 100)?;
         code /= 100;
@@ -305,10 +304,16 @@ impl IntcodeComputer {
     }
 }
 
-pub fn parse_program(input: &str) -> Memory {
+pub fn parse_program(input: &str) -> launcher::Result<Memory> {
+    let input = input.trim();
+    if input.is_empty() {
+        return Err("empty intcode program".into());
+    }
     input
-        .trim()
         .split(',')
-        .map(|x| x.parse::<Int>().expect("Invalid input"))
+        .map(|x| {
+            x.parse::<Int>()
+                .map_err(|_| format!("invalid intcode value `{x}`").into())
+        })
         .collect()
 }

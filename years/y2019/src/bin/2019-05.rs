@@ -11,7 +11,7 @@ fn main() -> ExitCode {
 }
 
 fn parse(input: &str) -> Result<intcode_computer::Memory> {
-    Ok(intcode_computer::parse_program(input))
+    intcode_computer::parse_program(input)
 }
 
 fn part1(program: &[Int]) -> Result<Int> {

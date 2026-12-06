@@ -14,7 +14,7 @@ const COLOR_BLACK: Int = 0;
 const COLOR_WHITE: Int = 1;
 
 fn parse(input: &str) -> Result<Memory> {
-    Ok(parse_program(input))
+    parse_program(input)
 }
 
 fn paint(program: &[Int], initial_color: Option<Int>) -> Result<HashMap<Position, Int>> {

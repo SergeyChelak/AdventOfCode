@@ -10,7 +10,7 @@ fn main() -> ExitCode {
 const IDLE_THRESHOLD: usize = 5_000;
 
 fn parse(input: &str) -> Result<Memory> {
-    Ok(parse_program(input))
+    parse_program(input)
 }
 
 fn part1(program: &[Int]) -> Result<Int> {

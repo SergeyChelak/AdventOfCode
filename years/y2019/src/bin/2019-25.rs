@@ -6,7 +6,7 @@ fn main() -> ExitCode {
 }
 
 fn parse(input: &str) -> Result<Memory> {
-    Ok(parse_program(input))
+    parse_program(input)
 }
 
 fn part1(program: &[Int], ctx: &mut Context) -> Result<u64> {

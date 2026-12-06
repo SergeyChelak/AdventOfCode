@@ -19,7 +19,7 @@ const IS_ANIMATION_ENABLED: bool = false;
 type Pixel = Point2d<Int>;
 
 fn parse(input: &str) -> Result<Memory> {
-    Ok(parse_program(input))
+    parse_program(input)
 }
 
 fn part1(program: &[Int]) -> Result<usize> {
