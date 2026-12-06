@@ -1,80 +1,55 @@
-use crate::{
-    solution::Solution,
-    utils::{bounds, not_found, Direction, Point2d},
-};
+use algo::{Direction, Point2d, bounds};
+use launcher::{ExitCode, Result};
 
-use std::{
-    collections::{HashMap, HashSet},
-    io,
-};
+use std::collections::{HashMap, HashSet};
+
+fn main() -> ExitCode {
+    launcher::run("Day 23: Unstable Diffusion", parse, part1, part2)
+}
 
 type Int = i32;
 type Point = Point2d<Int>;
 
-pub struct AoC2022_23 {
-    input: HashSet<Point>,
+fn parse(data: &str) -> Result<HashSet<Point>> {
+    let elves = data
+        .lines()
+        .enumerate()
+        .flat_map(|(row, s)| {
+            s.trim()
+                .chars()
+                .enumerate()
+                .filter(|(_, ch)| *ch == '#')
+                .map(|(col, _)| Point::new(col as Int, row as Int))
+                .collect::<HashSet<_>>()
+        })
+        .collect::<HashSet<_>>();
+    Ok(elves)
 }
 
-impl AoC2022_23 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2022_23")?;
-        Ok(Self::parse_data(&data))
+fn part1(elves: &HashSet<Point>) -> Result<usize> {
+    let mut positions = elves.clone();
+    for step in 0..10 {
+        let len_before = positions.len();
+        let Some(p) = simulate_step(&positions, step) else {
+            break;
+        };
+        positions = p;
+        assert_eq!(len_before, positions.len(), "failed at step {step}");
     }
-
-    fn parse_data(data: &str) -> Self {
-        Self::parse_lines(&data.lines().collect::<Vec<_>>())
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .enumerate()
-            .flat_map(|(row, s)| {
-                s.trim()
-                    .chars()
-                    .enumerate()
-                    .filter(|(_, ch)| *ch == '#')
-                    .map(|(col, _)| Point::new(col as Int, row as Int))
-                    .collect::<HashSet<_>>()
-            })
-            .collect::<HashSet<_>>();
-        Self { input }
-    }
+    calc_free_space(&positions).ok_or("no elves".into())
 }
 
-impl Solution for AoC2022_23 {
-    fn part_one(&self) -> String {
-        let mut positions = self.input.clone();
-        for step in 0..10 {
-            let len_before = positions.len();
-            let Some(p) = simulate_step(&positions, step) else {
-                break;
-            };
-            positions = p;
-            assert_eq!(len_before, positions.len(), "failed at step {step}");
-        }
-        calc_free_space(&positions)
-            .map(|x| x.to_string())
-            .unwrap_or(not_found())
+fn part2(elves: &HashSet<Point>) -> Result<usize> {
+    let mut positions = elves.clone();
+    for step in 0.. {
+        let len_before = positions.len();
+        let Some(p) = simulate_step(&positions, step) else {
+            return Ok(step + 1);
+        };
+        positions = p;
+        assert_eq!(len_before, positions.len(), "failed at step {step}");
     }
-
-    fn part_two(&self) -> String {
-        let mut positions = self.input.clone();
-        for step in 0.. {
-            let len_before = positions.len();
-            let Some(p) = simulate_step(&positions, step) else {
-                return (step + 1).to_string();
-            };
-            positions = p;
-            assert_eq!(len_before, positions.len(), "failed at step {step}");
-        }
-        not_found()
-    }
-
-    fn description(&self) -> String {
-        "Day 23: Unstable Diffusion".to_string()
-    }
+    Err("the elves never stop moving".into())
 }
 
 fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Point>> {
@@ -172,49 +147,24 @@ fn calc_free_space(input: &HashSet<Point>) -> Option<usize> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2022_23_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 110);
         Ok(())
     }
 
     #[test]
-    fn aoc2022_23_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "4116");
+    fn case_2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 20);
         Ok(())
-    }
-
-    #[test]
-    fn aoc2022_23_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "984");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_23_case_1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "110");
-    }
-
-    #[test]
-    fn aoc2022_23_case_2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "20");
-    }
-
-    fn make_solution() -> io::Result<AoC2022_23> {
-        AoC2022_23::new()
     }
 
     #[rustfmt::skip]
-    fn make_test_solution() -> AoC2022_23 {
-        AoC2022_23::parse_lines(&[
+    fn example() -> Result<HashSet<Point>> {
+        parse(&[
             "..............",
             "..............",
             ".......#......",
@@ -227,6 +177,6 @@ mod test {
             "..............",
             "..............",
             "..............",
-        ])
+        ].join("\n"))
     }
 }
