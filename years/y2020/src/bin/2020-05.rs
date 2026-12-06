@@ -6,7 +6,7 @@ fn main() -> ExitCode {
 }
 
 fn parse(input: &str) -> Result<Vec<Position>> {
-    input.lines().map(position).collect()
+    Ok(parsing::lines_with(input, position)?)
 }
 
 fn part1(positions: &[Position]) -> Result<usize> {
@@ -39,10 +39,6 @@ fn seat(position: &Position) -> usize {
 }
 
 fn position(value: &str) -> Result<Position> {
-    let unknown = || format!("unknown boarding pass `{value}`");
-    if value.len() != 10 {
-        return Err(unknown().into());
-    }
     let convert = |s: &str| -> Result<usize> {
         let mut result = 0;
         for ch in s.chars() {
@@ -50,12 +46,15 @@ fn position(value: &str) -> Result<Position> {
             match ch {
                 'F' | 'L' => continue,
                 'B' | 'R' => result |= 1,
-                _ => return Err(unknown().into()),
+                _ => return Err(format!("unknown letter `{ch}`").into()),
             }
         }
         Ok(result)
     };
-    let (row, col) = value.split_at_checked(7).ok_or_else(unknown)?;
+    let (row, col) = value
+        .split_at_checked(7)
+        .filter(|_| value.len() == 10)
+        .ok_or("a boarding pass is 7 letters of a row and 3 letters of a column")?;
     Ok(Position {
         x: convert(col)?,
         y: convert(row)?,
