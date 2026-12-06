@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -7,28 +7,17 @@ fn main() -> ExitCode {
     launcher::run("Day 10: Hoof It", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec2<u8>> {
-    let map = input
-        .lines()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            s.chars()
-                .map(|ch| {
-                    ch.to_digit(10)
-                        .map(|x| x as u8)
-                        .ok_or_else(|| format!("non digit character `{ch}` found").into())
-                })
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect::<Result<Vec<_>>>()?;
-    if map.iter().any(|row| row.len() != map[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(map)
+type TopographicMap = Grid<u8, usize>;
+
+fn parse(input: &str) -> Result<TopographicMap> {
+    input.parse::<Grid<char, usize>>()?.try_map(|ch| {
+        ch.to_digit(10)
+            .map(|x| x as u8)
+            .ok_or_else(|| format!("non digit character `{ch}` found").into())
+    })
 }
 
-fn part1(map: &Vec2<u8>) -> Result<usize> {
+fn part1(map: &TopographicMap) -> Result<usize> {
     let sum = find_trailheads(map)
         .iter()
         .map(|coord| trailhead_value(map, *coord, SearchMode::Score))
@@ -36,7 +25,7 @@ fn part1(map: &Vec2<u8>) -> Result<usize> {
     Ok(sum)
 }
 
-fn part2(map: &Vec2<u8>) -> Result<usize> {
+fn part2(map: &TopographicMap) -> Result<usize> {
     let sum = find_trailheads(map)
         .iter()
         .map(|coord| trailhead_value(map, *coord, SearchMode::Rate))
@@ -46,16 +35,11 @@ fn part2(map: &Vec2<u8>) -> Result<usize> {
 
 type Coordinate = Point2d<usize>;
 
-fn find_trailheads(map: &[Vec<u8>]) -> Vec<Coordinate> {
-    let mut result = Vec::new();
-    for (row, arr) in map.iter().enumerate() {
-        for (col, val) in arr.iter().enumerate() {
-            if *val == 0 {
-                result.push(Coordinate::new(col, row));
-            }
-        }
-    }
-    result
+fn find_trailheads(map: &TopographicMap) -> Vec<Coordinate> {
+    map.iter()
+        .filter(|(_, val)| **val == 0)
+        .map(|(coordinate, _)| coordinate)
+        .collect()
 }
 
 enum SearchMode {
@@ -63,8 +47,8 @@ enum SearchMode {
     Rate,
 }
 
-fn trailhead_value(map: &[Vec<u8>], start: Coordinate, mode: SearchMode) -> usize {
-    assert!(map[start.y][start.x] == 0);
+fn trailhead_value(map: &TopographicMap, start: Coordinate, mode: SearchMode) -> usize {
+    assert!(map[start] == 0);
     let mut stack = vec![start];
     let mut visited: HashSet<Coordinate> = HashSet::new();
     let mut count = 0;
@@ -72,8 +56,7 @@ fn trailhead_value(map: &[Vec<u8>], start: Coordinate, mode: SearchMode) -> usiz
         if matches!(mode, SearchMode::Score) {
             visited.insert(coordinate);
         }
-        let Coordinate { y: row, x: col } = coordinate;
-        if map[row][col] == 9 {
+        if map[coordinate] == 9 {
             count += 1;
             continue;
         }
@@ -90,17 +73,12 @@ fn trailhead_value(map: &[Vec<u8>], start: Coordinate, mode: SearchMode) -> usiz
     count
 }
 
-fn get_adjacent(map: &[Vec<u8>], coordinate: Coordinate) -> Vec<Coordinate> {
-    let Coordinate { y: row, x: col } = coordinate;
-    let rows = map.len();
-    let cols = map[row].len();
-    let expected_value = map[row][col] + 1;
-    Direction::ALL
-        .iter()
-        .filter_map(|dir| coordinate.checked_step(*dir))
-        .filter(|p| p.x < cols && p.y < rows)
-        .filter(|c| map[c.y][c.x] == expected_value)
-        .collect::<Vec<_>>()
+fn get_adjacent(map: &TopographicMap, coordinate: Coordinate) -> Vec<Coordinate> {
+    let expected_value = map[coordinate] + 1;
+    map.neighbors(coordinate)
+        .filter(|(_, val)| **val == expected_value)
+        .map(|(adjacent, _)| adjacent)
+        .collect()
 }
 
 #[cfg(test)]
@@ -121,7 +99,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<u8>> {
+    fn example() -> Result<TopographicMap> {
         #[rustfmt::skip]
         let input = [
             "89010123",
