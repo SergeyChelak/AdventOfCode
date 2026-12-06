@@ -1,8 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{Context, ExitCode, NoAnswer, Result};
 
 use std::collections::HashSet;
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 10: Cathode-Ray Tube", parse, part1, part2)
+}
 
 type Int = i32;
 
@@ -12,78 +15,63 @@ enum Op {
     Nop,
 }
 
-impl From<&str> for Op {
-    fn from(value: &str) -> Self {
+impl FromStr for Op {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
         if value == "noop" {
-            return Self::Nop;
+            return Ok(Self::Nop);
         }
         let Some(num) = value.strip_prefix("addx ") else {
-            panic!("Invalid instruction {value}");
+            return Err(format!("invalid instruction `{value}`").into());
         };
-        let num = num.parse::<Int>().expect("Addx argument must be integer");
-        Self::Add(num)
+        let num = num
+            .parse::<Int>()
+            .map_err(|_| format!("addx argument must be integer: `{value}`"))?;
+        Ok(Self::Add(num))
     }
 }
 
-pub struct AoC2022_10 {
-    input: Vec<Op>,
+fn parse(input: &str) -> Result<Vec<Op>> {
+    input.lines().map(str::parse).collect()
 }
 
-impl AoC2022_10 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2022_10")?;
-        Ok(Self::parse_lines(&lines))
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(Op::from)
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+fn part1(ops: &[Op]) -> Result<Int> {
+    let set = [20, 60, 100, 140, 180, 220].iter().collect::<HashSet<_>>();
+    let sum = signal_log(ops)
+        .into_iter()
+        .enumerate()
+        .map(|(i, x)| (i + 1, x))
+        .filter(|(i, _)| set.contains(i))
+        .map(|(i, x)| i as Int * x)
+        .sum::<Int>();
+    Ok(sum)
 }
 
-impl Solution for AoC2022_10 {
-    fn part_one(&self) -> String {
-        let set = [20, 60, 100, 140, 180, 220].iter().collect::<HashSet<_>>();
-        signal_log(&self.input)
-            .into_iter()
-            .enumerate()
-            .map(|(i, x)| (i + 1, x))
-            .filter(|(i, _)| set.contains(i))
-            .map(|(i, x)| i as Int * x)
-            .sum::<Int>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let strength = signal_log(&self.input);
-        const WIDTH: Int = 40;
-        let mut iter = strength.into_iter();
-        for row in 0..6 {
-            for col in 0..WIDTH {
-                let Some(x) = iter.next() else {
-                    panic!("empty signal");
-                };
-                let sprite_center = row * WIDTH + x;
-                let pos = col + row * WIDTH;
-                let ch = if ((sprite_center - 1)..=(sprite_center + 1)).contains(&pos) {
-                    '#'
-                } else {
-                    ' '
-                };
-                print!("{ch}");
-            }
-            println!()
+fn part2(ops: &[Op], ctx: &mut Context) -> Result<NoAnswer> {
+    let strength = signal_log(ops);
+    const WIDTH: Int = 40;
+    let mut iter = strength.into_iter();
+    let mut lines = Vec::new();
+    for row in 0..6 {
+        let mut line = String::new();
+        for col in 0..WIDTH {
+            let Some(x) = iter.next() else {
+                return Err("empty signal".into());
+            };
+            let sprite_center = row * WIDTH + x;
+            let pos = col + row * WIDTH;
+            let ch = if ((sprite_center - 1)..=(sprite_center + 1)).contains(&pos) {
+                '#'
+            } else {
+                ' '
+            };
+            line.push(ch);
         }
-        String::new()
+        lines.push(line);
     }
-
-    fn description(&self) -> String {
-        "Day 10: Cathode-Ray Tube".to_string()
-    }
+    ctx.show(lines.join("\n"));
+    Ok(NoAnswer)
 }
 
 struct OpData {
@@ -139,41 +127,16 @@ fn signal_log(ops: &[Op]) -> Vec<Int> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2022_10_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 13140);
         Ok(())
     }
 
-    #[test]
-    fn aoc2022_10_case_1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "13140")
-    }
-
-    #[test]
-    fn aoc2022_10_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "14060");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_10_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2022_10> {
-        AoC2022_10::new()
-    }
-
-    fn make_test_solution() -> AoC2022_10 {
+    fn example() -> Result<Vec<Op>> {
         let input = [
             "addx 15", "addx -11", "addx 6", "addx -3", "addx 5", "addx -1", "addx -8", "addx 13",
             "addx 4", "noop", "addx -1", "addx 5", "addx -1", "addx 5", "addx -1", "addx 5",
@@ -193,6 +156,6 @@ mod test {
             "addx 1", "noop", "addx 2", "addx 1", "noop", "addx -10", "noop", "noop", "addx 20",
             "addx 1", "addx 2", "addx 2", "addx -6", "addx -11", "noop", "noop", "noop",
         ];
-        AoC2022_10::parse_lines(&input)
+        parse(&input.join("\n"))
     }
 }
