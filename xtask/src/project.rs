@@ -103,6 +103,12 @@ impl Project {
             .join(format!("{}_{part}", puzzle.file_name()))
     }
 
+    /// What a person would type while the day runs, kept so that the day can be checked
+    /// with nobody at the keyboard. Only a day that asks for text has such a file.
+    pub fn typed(&self, puzzle: Puzzle) -> PathBuf {
+        self.root.join("etc/typed").join(puzzle.file_name())
+    }
+
     /// Where a run leaves the answer of a part, to be compared or kept.
     pub fn produced(&self, puzzle: Puzzle, part: usize) -> PathBuf {
         self.scratch()
@@ -169,6 +175,10 @@ mod tests {
         assert_eq!(
             project.accepted(puzzle, 2),
             Path::new("/aoc/output/aoc2021_05_2")
+        );
+        assert_eq!(
+            project.typed(puzzle),
+            Path::new("/aoc/etc/typed/aoc2021_05")
         );
         assert_eq!(
             project.source(puzzle),

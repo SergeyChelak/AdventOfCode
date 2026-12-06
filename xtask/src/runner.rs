@@ -238,7 +238,8 @@ fn build(project: &Project, packages: &[String], only: Option<Puzzle>) -> Result
 }
 
 /// Starts the program of a day and waits for it. It prints to the console, or to the
-/// log file if one is given; then it is also stopped at the time limit.
+/// log file if one is given; then it is also stopped at the time limit, and what it asks
+/// for comes from the day's file of typed text instead of the keyboard.
 ///
 /// Gives the exit code; `None` if the program was stopped or killed.
 fn start(project: &Project, puzzle: Puzzle, log: Option<&Path>) -> Result<Option<i32>> {
@@ -254,11 +255,12 @@ fn start(project: &Project, puzzle: Puzzle, log: Option<&Path>) -> Result<Option
         command.arg(format!("--answer-{part}")).arg(file);
     }
     if let Some(log) = log {
+        let typed = match File::open(project.typed(puzzle)) {
+            Ok(file) => Stdio::from(file),
+            Err(_) => Stdio::null(),
+        };
         let file = File::create(log)?;
-        command
-            .stdin(Stdio::null())
-            .stdout(file.try_clone()?)
-            .stderr(file);
+        command.stdin(typed).stdout(file.try_clone()?).stderr(file);
     }
     let mut child = command
         .spawn()
