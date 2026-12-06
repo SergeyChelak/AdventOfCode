@@ -71,21 +71,20 @@ impl FromStr for Instruction {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown instruction `{value}`");
-        let (name, value) = value.split_once(" ").ok_or_else(unknown)?;
-        let value = value.parse::<VmInt>().map_err(|_| unknown())?;
+        let (name, value) = parsing::pair(value, ' ')?;
+        let value = parsing::value::<VmInt>(value)?;
 
         match name {
             "nop" => Ok(Self::Nop(value)),
             "acc" => Ok(Self::Acc(value)),
             "jmp" => Ok(Self::Jmp(value)),
-            _ => Err(unknown().into()),
+            _ => Err(format!("unknown instruction `{name}`").into()),
         }
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Instruction>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(instructions: &[Instruction]) -> Result<VmInt> {
