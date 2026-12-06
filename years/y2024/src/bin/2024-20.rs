@@ -72,7 +72,7 @@ fn part2(map: &Vec2<char>) -> Result<usize> {
             if pos1 == pos2 {
                 continue;
             }
-            let val = pos1.y.abs_diff(pos2.y) + pos1.x.abs_diff(pos2.x);
+            let val = pos1.manhattan_distance(*pos2);
             if val > 20 {
                 continue;
             }

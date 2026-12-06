@@ -19,16 +19,12 @@ impl Element {
         if *point == self.beacon {
             return false;
         }
-        manhattan(&self.sensor, point) <= self.distance()
+        self.sensor.manhattan_distance(*point) <= self.distance()
     }
 
-    fn distance(&self) -> usize {
-        manhattan(&self.sensor, &self.beacon)
+    fn distance(&self) -> Int {
+        self.sensor.manhattan_distance(self.beacon)
     }
-}
-
-fn manhattan(a: &Point, b: &Point) -> usize {
-    a.x.abs_diff(b.x) + a.y.abs_diff(b.y)
 }
 
 fn parse(data: &str) -> Result<Vec<Element>> {
@@ -95,7 +91,7 @@ fn part2(elements: &[Element]) -> Result<Int> {
     };
     for element in elements.iter() {
         let sensor = element.sensor;
-        let r = element.distance() as Int;
+        let r = element.distance();
         for i in 0..=r + 1 {
             let moves = {
                 let dx = i;

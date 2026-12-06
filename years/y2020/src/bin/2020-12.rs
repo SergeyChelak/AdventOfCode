@@ -164,10 +164,6 @@ fn rotate_left(position: &Position) -> Position {
     Position::new(position.y, -position.x)
 }
 
-fn manhattan_distance(position: &Position) -> Int {
-    position.x.abs() + position.y.abs()
-}
-
 fn parse(input: &str) -> Result<Vec<Instruction>> {
     input.lines().map(str::parse).collect()
 }
@@ -176,7 +172,7 @@ fn distance(instructions: &[Instruction], mut navigation: impl Navigation) -> In
     instructions
         .iter()
         .for_each(|instr| navigation.movement(instr));
-    manhattan_distance(&navigation.position())
+    navigation.position().manhattan_distance(Position::zero())
 }
 
 fn part1(instructions: &[Instruction]) -> Result<Int> {

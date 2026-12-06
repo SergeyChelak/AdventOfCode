@@ -57,6 +57,17 @@ impl<T: SubAssign> SubAssign for Point2d<T> {
 
 impl<T> Point2d<T>
 where
+    T: Copy + PartialOrd + Add<Output = T> + Sub<Output = T>,
+{
+    /// The length of the shortest way to another point that goes along the axes only.
+    pub fn manhattan_distance(self, other: Self) -> T {
+        let span = |a: T, b: T| if a < b { b - a } else { a - b };
+        span(self.x, other.x) + span(self.y, other.y)
+    }
+}
+
+impl<T> Point2d<T>
+where
     T: Add<Output = T> + Sub<Output = T> + From<u8>,
 {
     /// The neighbouring point in a direction.
@@ -175,6 +186,18 @@ mod tests {
         );
         assert_eq!(corner.checked_step(Direction::Down), None);
         assert_eq!(corner.checked_step(Direction::Left), None);
+    }
+
+    #[test]
+    fn manhattan_distance_does_not_depend_on_the_order() {
+        let a = Point2d::<usize>::new(1, 7);
+        let b = Point2d::<usize>::new(4, 2);
+        assert_eq!(a.manhattan_distance(b), 8);
+        assert_eq!(b.manhattan_distance(a), 8);
+        assert_eq!(
+            Point2d::new(-3, 2).manhattan_distance(Point2d::new(1, -1)),
+            7
+        );
     }
 
     #[test]
