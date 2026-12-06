@@ -1,43 +1,15 @@
+//! What the days not moved to their own programs yet take from here.
+
+// The shared code is compiled in as a module, not used as the `algo` crate: some of
+// these days add methods of their own to its types, and only the crate that defines a
+// type may do that.
+#[path = "../../infra/algo/src/lib.rs"]
+mod algo;
+pub use algo::*;
+
 pub mod files;
 pub use files::*;
 
-pub mod options;
-pub use options::*;
-
-pub mod string2id;
-pub use string2id::*;
-
-pub mod permutations;
-pub use permutations::*;
-
-pub mod combinations;
-pub use combinations::*;
-
-pub mod arrays;
-pub use arrays::*;
-
-pub mod strings;
-pub use strings::*;
-
-pub mod coordinate;
-pub use coordinate::*;
-
-pub mod math;
-pub use math::*;
-
-pub mod directions;
-pub use directions::*;
-
-pub mod plain_interval;
-pub use plain_interval::*;
-
-pub mod bounds;
-pub use bounds::*;
-
-pub mod checked_ops;
-
-pub mod cartesian;
-
-pub mod hyper_point;
-
-pub mod simplex;
+pub fn not_found() -> String {
+    "Not found".to_string()
+}

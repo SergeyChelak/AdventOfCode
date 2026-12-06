@@ -77,11 +77,11 @@ where
 }
 
 pub struct OwnedVecStore<T> {
-    options: crate::utils::Vec2<T>,
+    options: super::Vec2<T>,
 }
 
 impl<T> OwnedVecStore<T> {
-    fn new(options: crate::utils::Vec2<T>) -> Self {
+    fn new(options: super::Vec2<T>) -> Self {
         Self { options }
     }
 }
