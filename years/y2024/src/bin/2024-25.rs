@@ -13,15 +13,9 @@ struct Schematics {
 }
 
 fn parse(input: &str) -> Result<Schematics> {
-    let tokens = input
-        .split("\n\n")
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>();
     let mut locks = Heights::new();
     let mut keys = Heights::new();
-    for token in tokens {
-        let (id, pins) = parse_pins(token)?;
+    for (id, pins) in parsing::blocks_with(input, parse_pins)? {
         if id == '#' {
             locks.push(pins);
         } else {
