@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::fmt;
 
 pub const REGISTERS_COUNT: usize = 6;
 pub type MachineInt = isize;
@@ -9,11 +10,28 @@ type MachineInstruction = dyn Fn(&mut Machine);
 
 #[derive(Debug)]
 pub enum MachineError {
-    UnexpectedInstructionFormat,
-    UnknownInstruction,
-    NonIntegerArgumentValue,
+    UnexpectedInstructionFormat(String),
+    UnknownInstruction(String),
+    NonIntegerArgumentValue(String),
+    RegisterOutOfRange(String),
     IpNotBound,
 }
+
+impl fmt::Display for MachineError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Self::UnexpectedInstructionFormat(line) => {
+                write!(f, "instruction `{line}` should have three arguments")
+            }
+            Self::UnknownInstruction(name) => write!(f, "unknown instruction `{name}`"),
+            Self::NonIntegerArgumentValue(arg) => write!(f, "argument `{arg}` is not an integer"),
+            Self::RegisterOutOfRange(line) => write!(f, "register out of range in `{line}`"),
+            Self::IpNotBound => write!(f, "instruction pointer is not bound to a register"),
+        }
+    }
+}
+
+impl std::error::Error for MachineError {}
 
 pub struct Machine {
     ip: usize,
@@ -497,6 +515,19 @@ impl TryFrom<&str> for Operation {
     }
 }
 
+impl Operation {
+    /// Which of the arguments A, B and C are registers.
+    fn register_args(&self) -> [bool; 3] {
+        use Operation::*;
+        match self {
+            Addr | Mulr | Banr | Borr | Gtrr | Eqrr => [true, true, true],
+            Addi | Muli | Bani | Bori | Setr | Gtri | Eqri => [true, false, true],
+            Gtir | Eqir => [false, true, true],
+            Seti => [false, false, true],
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct MachineProgram {
     pub program: Vec<Instruction>,
@@ -529,22 +560,28 @@ impl TryFrom<Vec<String>> for MachineProgram {
 
 fn parse_ip_bound(val: &str) -> Option<usize> {
     let (_, reg_idx) = val.split_once(' ')?;
-    reg_idx.parse::<usize>().ok()
+    let reg_idx = reg_idx.parse::<usize>().ok()?;
+    (reg_idx < REGISTERS_COUNT).then_some(reg_idx)
 }
 
 fn instruction_from(value: &str) -> Result<Instruction, MachineError> {
     let tokens = value.split(' ').collect::<Vec<&str>>();
     if tokens.len() != 4 {
-        return Err(MachineError::UnexpectedInstructionFormat);
+        return Err(MachineError::UnexpectedInstructionFormat(value.to_string()));
     }
     let mut result = [0; 4];
     for (i, val) in tokens[1..].iter().enumerate() {
         result[i + 1] = val
             .parse::<MachineInt>()
-            .map_err(|_| MachineError::NonIntegerArgumentValue)?
+            .map_err(|_| MachineError::NonIntegerArgumentValue(val.to_string()))?
     }
-    let id =
-        Operation::try_from(tokens[0]).map_err(|_| MachineError::UnknownInstruction)? as MachineInt;
-    result[0] = id;
+    let operation = Operation::try_from(tokens[0])
+        .map_err(|_| MachineError::UnknownInstruction(tokens[0].to_string()))?;
+    let registers = 0..REGISTERS_COUNT as MachineInt;
+    let mut args = result[1..].iter().zip(operation.register_args());
+    if args.any(|(arg, is_register)| is_register && !registers.contains(arg)) {
+        return Err(MachineError::RegisterOutOfRange(value.to_string()));
+    }
+    result[0] = operation as MachineInt;
     Ok(result)
 }

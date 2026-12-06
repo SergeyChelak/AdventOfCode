@@ -7,7 +7,7 @@ fn main() -> ExitCode {
 
 fn parse(input: &str) -> Result<MachineProgram> {
     let lines = input.lines().map(str::to_string).collect::<Vec<_>>();
-    MachineProgram::try_from(lines).map_err(|err| format!("invalid program: {err:?}").into())
+    Ok(MachineProgram::try_from(lines)?)
 }
 
 fn exec(machine: &mut Machine, breakpoint: Option<usize>) {

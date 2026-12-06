@@ -9,7 +9,7 @@ fn main() -> ExitCode {
 
 fn parse(input: &str) -> Result<MachineProgram> {
     let lines = input.lines().map(str::to_string).collect::<Vec<_>>();
-    MachineProgram::try_from(lines).map_err(|err| format!("invalid program: {err:?}").into())
+    Ok(MachineProgram::try_from(lines)?)
 }
 
 // Instructions 17..=25 divide R1 by 256 with a loop of increments (see the listing below):
