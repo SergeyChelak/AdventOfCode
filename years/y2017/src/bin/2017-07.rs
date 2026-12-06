@@ -14,28 +14,18 @@ struct Item {
 
 impl Item {
     fn parse(s: &str) -> Result<Self> {
-        let parts = s.split(" -> ").collect::<Vec<&str>>();
-        let (name, weight) = parts[0]
-            .split_once(' ')
-            .ok_or_else(|| format!("node `{s}` should contain name and weight"))?;
-        let name = name.to_string();
+        let (node, children) = match s.split_once(" -> ") {
+            Some((node, children)) => (node, parsing::list(children, ", ")?),
+            None => (s, Vec::new()),
+        };
+        let (name, weight) = parsing::pair(node, ' ')?;
         let weight = weight
             .strip_prefix('(')
             .and_then(|weight| weight.strip_suffix(')'))
-            .ok_or_else(|| format!("node weight `{weight}` should be in parentheses"))?
-            .parse::<u32>()
-            .map_err(|_| format!("node weight `{weight}` should be integer"))?;
-        let children = if parts.len() > 1 {
-            parts[1]
-                .split(", ")
-                .map(|s| s.to_string())
-                .collect::<Vec<String>>()
-        } else {
-            vec![]
-        };
+            .ok_or("node weight should be in parentheses")?;
         Ok(Self {
-            name,
-            weight,
+            name: name.to_string(),
+            weight: parsing::value(weight)?,
             children,
         })
     }
@@ -89,7 +79,7 @@ impl Node {
 }
 
 fn parse(input: &str) -> Result<Vec<Item>> {
-    input.lines().map(Item::parse).collect()
+    Ok(parsing::lines_with(input, Item::parse)?)
 }
 
 fn part1(nodes: &[Item]) -> Result<String> {
