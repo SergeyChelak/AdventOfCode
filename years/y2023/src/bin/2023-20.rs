@@ -1,5 +1,5 @@
-use algo::lcm;
 use launcher::{ExitCode, Result};
+use num_integer::lcm;
 
 use std::collections::{HashMap, VecDeque};
 
