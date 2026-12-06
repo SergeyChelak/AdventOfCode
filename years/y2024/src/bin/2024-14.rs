@@ -21,18 +21,10 @@ impl FromStr for Robot {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown robot `{value}`");
-        let (p, v) = value.split_once(' ').ok_or_else(unknown)?;
-        let parse_point = |s: &str| -> Result<Point> {
-            let (_, data) = s.split_once('=').ok_or_else(unknown)?;
-            let (x, y) = data.split_once(',').ok_or_else(unknown)?;
-            let x = x.parse::<Int>().map_err(|_| unknown())?;
-            let y = y.parse::<Int>().map_err(|_| unknown())?;
-            Ok(Point::new(x, y))
-        };
+        let [x, y, velocity_x, velocity_y]: [Int; 4] = parsing::exact_numbers(value)?;
         Ok(Self {
-            position: parse_point(p)?,
-            velocity: parse_point(v)?,
+            position: Point::new(x, y),
+            velocity: Point::new(velocity_x, velocity_y),
         })
     }
 }
@@ -49,7 +41,7 @@ fn parse(input: &str) -> Result<Space> {
 }
 
 fn parse_space(input: &str, rows: Int, cols: Int) -> Result<Space> {
-    let robots = input.lines().map(str::parse).collect::<Result<Vec<_>>>()?;
+    let robots = parsing::lines(input)?;
     Ok(Space { robots, rows, cols })
 }
 
