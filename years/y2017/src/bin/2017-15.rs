@@ -49,22 +49,12 @@ struct StartValues {
 }
 
 fn parse(input: &str) -> Result<StartValues> {
-    let lines = input.lines().collect::<Vec<_>>();
-    let [line_a, line_b] = lines.as_slice() else {
-        return Err("start values of generators A and B are expected".into());
-    };
-    Ok(StartValues {
-        start_a: start_value(line_a, "Generator A starts with ")?,
-        start_b: start_value(line_b, "Generator B starts with ")?,
-    })
-}
-
-fn start_value(line: &str, prefix: &str) -> Result<Value> {
-    let unknown = || format!("unknown generator `{line}`");
-    let value = line.strip_prefix(prefix).ok_or_else(unknown)?;
     // a start value of 32 bits cannot overflow the first multiplication
-    let value = value.parse::<u32>().map_err(|_| unknown())?;
-    Ok(Value::from(value))
+    let [start_a, start_b]: [u32; 2] = parsing::exact_numbers(input)?;
+    Ok(StartValues {
+        start_a: Value::from(start_a),
+        start_b: Value::from(start_b),
+    })
 }
 
 fn count_matches(values: &StartValues, max_pairs: usize, next: &impl Fn(&mut Generator)) -> i32 {
