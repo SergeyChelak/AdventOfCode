@@ -1,4 +1,4 @@
-use algo::Point2d;
+use algo::{Bounds, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -86,8 +86,9 @@ fn part2(map: &TrenchMap) -> Result<usize> {
 }
 
 fn enhance_image(image: &Image, enhancement: &[u8], infinity: usize) -> Option<Image> {
-    let (min_x, max_x) = bounds(image, &|p| p.x)?;
-    let (min_y, max_y) = bounds(image, &|p| p.y)?;
+    let bounds = Bounds::enclosing(image)?;
+    let (min_x, max_x) = (bounds.low.x, bounds.high.x);
+    let (min_y, max_y) = (bounds.low.y, bounds.high.y);
 
     let mut result = Image::new();
     const OFFSET: Int = 1;
@@ -114,16 +115,6 @@ fn enhance_image(image: &Image, enhancement: &[u8], infinity: usize) -> Option<I
     }
 
     Some(result)
-}
-
-fn bounds(image: &Image, criteria: &impl Fn(&Point) -> Int) -> Option<(Int, Int)> {
-    let (Some(lower), Some(upper)) = (
-        image.iter().map(criteria).min(),
-        image.iter().map(criteria).max(),
-    ) else {
-        return None;
-    };
-    Some((lower, upper))
 }
 
 #[cfg(test)]
