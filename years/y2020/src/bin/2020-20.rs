@@ -1,12 +1,12 @@
-use crate::{
-    solution::Solution,
-    utils::{not_found, Diminishable, Point2d, Transformable2d, Vec2},
-};
+use algo::{Diminishable, Point2d, Transformable2d, Vec2};
+use launcher::{ExitCode, Result};
 
-use std::{
-    collections::{HashMap, HashSet},
-    io,
-};
+use std::collections::{HashMap, HashSet};
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 20: Jurassic Jigsaw", parse, part1, part2)
+}
 
 struct TileRaw {
     id: usize,
@@ -150,31 +150,41 @@ fn reverse_bits(mut number: u16) -> u16 {
     result
 }
 
-impl From<&str> for TileRaw {
-    fn from(value: &str) -> Self {
+impl FromStr for TileRaw {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
         let lines = value.split('\n').map(|s| s.trim()).collect::<Vec<_>>();
 
-        assert!(lines.len() > 1, "value: '{value}'");
+        if lines.len() <= 1 {
+            return Err(format!("a tile without pixels: `{value}`").into());
+        }
 
         let id = {
             let prefix = "Tile ";
             let s = lines[0];
-            assert!(s.starts_with(prefix) && s.ends_with(':'));
-            s[prefix.len()..s.len() - 1]
-                .parse::<usize>()
-                .expect("Invalid id")
+            s.strip_prefix(prefix)
+                .and_then(|id| id.strip_suffix(':'))
+                .and_then(|id| id.parse::<usize>().ok())
+                .ok_or_else(|| format!("unknown tile header `{s}`"))?
         };
 
         let data = lines[1..]
             .iter()
             .map(|s| s.trim().chars().collect::<Vec<_>>())
-            .inspect(|chars| assert!(!chars.is_empty()))
             .collect::<Vec<_>>();
 
-        assert_eq!(data[0].len(), TILE_SIZE);
-        assert_eq!(data.len(), TILE_SIZE);
+        let is_row_of_pixels = |chars: &Vec<char>| {
+            chars.len() == TILE_SIZE && chars.iter().all(|ch| matches!(ch, '#' | '.'))
+        };
+        if data.len() != TILE_SIZE || !data.iter().all(is_row_of_pixels) {
+            return Err(format!(
+                "tile {id} is not {TILE_SIZE} rows of {TILE_SIZE} pixels `#` or `.`"
+            )
+            .into());
+        }
 
-        Self { id, data }
+        Ok(Self { id, data })
     }
 }
 
@@ -398,71 +408,52 @@ fn dfs(
     false
 }
 
-pub struct AoC2020_20 {
-    tiles: Vec<TileRaw>,
+fn parse(input: &str) -> Result<Vec<TileRaw>> {
+    input.trim().split("\n\n").map(str::parse).collect()
 }
 
-impl AoC2020_20 {
-    pub fn new() -> io::Result<Self> {
-        let input = std::fs::read_to_string("input/aoc2020_20")?;
-        Ok(Self::parse(&input))
+fn make_layout(tiles: &[TileRaw]) -> Result<(TileLayout, TileDataStore)> {
+    let dim = tiles.len().isqrt();
+    if dim * dim != tiles.len() {
+        return Err(format!("{} tiles do not make a square", tiles.len()).into());
     }
 
-    fn parse(input: &str) -> Self {
-        let tiles = input
-            .trim()
-            .split("\n\n")
-            .map(TileRaw::from)
-            .collect::<Vec<_>>();
-        Self { tiles }
+    let tile_store = TileDataStore::with(tiles);
+    let mut layout = TileLayout::new(dim);
+    let is_ok = dfs(&tile_store, &mut layout, 0, &mut HashSet::new());
+
+    if !is_ok {
+        return Err("the tiles cannot be arranged into a square".into());
     }
 
-    fn make_layout(&self) -> (TileLayout, TileDataStore) {
-        let dim = self.tiles.len().isqrt();
-        assert_eq!(dim * dim, self.tiles.len());
-
-        let tile_store = TileDataStore::with(&self.tiles);
-        let mut layout = TileLayout::new(dim);
-        let is_ok = dfs(&tile_store, &mut layout, 0, &mut HashSet::new());
-
-        assert!(is_ok);
-
-        (layout, tile_store)
-    }
+    Ok((layout, tile_store))
 }
 
-impl Solution for AoC2020_20 {
-    fn part_one(&self) -> String {
-        self.make_layout()
-            .0
-            .product()
-            .map(|val| val.to_string())
-            .unwrap_or(not_found())
-    }
+fn part1(tiles: &[TileRaw]) -> Result<usize> {
+    make_layout(tiles)?
+        .0
+        .product()
+        .ok_or("a corner of the layout is empty".into())
+}
 
-    fn part_two(&self) -> String {
-        let (layout, tile_store) = self.make_layout();
-        let dim = self.tiles.len().isqrt();
-        let (mut image, pixels) = assemble_image(layout, tile_store, dim);
+fn part2(tiles: &[TileRaw]) -> Result<usize> {
+    let (layout, tile_store) = make_layout(tiles)?;
+    let dim = tiles.len().isqrt();
+    let (mut image, pixels) = assemble_image(layout, tile_store, dim);
 
-        let mut result = pixels;
-        let pattern = build_pattern();
-        let cols = 1 + pattern.iter().map(|p| p.x).max().unwrap_or(0);
-        let rows = 1 + pattern.iter().map(|p| p.y).max().unwrap_or(0);
-        for _ in 0..4 {
-            for _ in 0..2 {
-                image = transform(&image, Transformation::FlipVertical);
-                let val = check_pattern(&image, &pattern, rows, cols);
-                result = result.min(pixels - val);
-            }
-            image = transform(&image, Transformation::Rotate);
+    let mut result = pixels;
+    let pattern = build_pattern();
+    let cols = 1 + pattern.iter().map(|p| p.x).max().unwrap_or(0);
+    let rows = 1 + pattern.iter().map(|p| p.y).max().unwrap_or(0);
+    for _ in 0..4 {
+        for _ in 0..2 {
+            image = transform(&image, Transformation::FlipVertical);
+            let val = check_pattern(&image, &pattern, rows, cols);
+            result = result.min(pixels - val);
         }
-        result.to_string()
+        image = transform(&image, Transformation::Rotate);
     }
-
-    fn description(&self) -> String {
-        "Day 20: Jurassic Jigsaw".to_string()
-    }
+    Ok(result)
 }
 
 fn assemble_image(
@@ -562,36 +553,11 @@ fn build_pattern() -> Vec<Point2d<usize>> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2020_20_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.tiles.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_20_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "60145080587029");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_20_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1901");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2020_20> {
-        AoC2020_20::new()
-    }
-
-    #[test]
-    fn aoc2020_20_bit_manipulation() {
+    fn bit_manipulation() {
         let inp = "..##.#..#.";
         let inp_val = number_from_chars(&inp.chars().collect::<Vec<_>>());
         let rev_val = number_from_chars(&inp.chars().rev().collect::<Vec<_>>());
@@ -601,42 +567,44 @@ mod test {
     }
 
     #[test]
-    fn aoc2020_20_tile_rotate90() {
-        let raw = raw_tile();
+    fn tile_rotate90() -> Result<()> {
+        let raw = raw_tile()?;
         let original = TileEdge::from(&raw);
         let rot90 = original.rotated90();
         let rot180 = rot90.rotated90();
         let rot270 = rot180.rotated90();
         let rot360 = rot270.rotated90();
-        assert_eq!(original, rot360)
+        assert_eq!(original, rot360);
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_20_tile_flip() {
-        let raw = raw_tile();
+    fn tile_flip() -> Result<()> {
+        let raw = raw_tile()?;
         let original = TileEdge::from(&raw);
         let flipped_ud = original.flipped_up_down();
         assert_eq!(original, flipped_ud.flipped_up_down());
 
         // let flipped_lr = original.flipped_left_right();
         // assert_eq!(original, flipped_lr.flipped_left_right());
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_20_case1() {
-        let sol = test_solution();
-        assert_eq!(sol.part_one(), "20899048083289")
+    fn case1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 20899048083289);
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_20_case2() {
-        let sol = test_solution();
-        assert_eq!(sol.part_two(), "273")
+    fn case2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 273);
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_20_transform_match() {
-        let original = raw_tile();
+    fn transform_match() -> Result<()> {
+        let original = raw_tile()?;
 
         let rot = TileRaw {
             id: 0,
@@ -647,10 +615,11 @@ mod test {
         let rot_edges = TileEdge::from(&rot);
 
         assert_eq!(rot_edges, orig_edges.rotated90());
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_20_build_pattern() {
+    fn build_pattern_test() {
         let pattern = build_pattern();
         assert_eq!(15, pattern.len());
         assert!(pattern.contains(&Point2d::new(18usize, 0)));
@@ -662,7 +631,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2020_20_pattern_matching() {
+    fn pattern_matching() {
         let mut inp = ".#.#..#.##...#.##..#####
         ###....#.#....#..#......
         ##.##.###.#.#..######...
@@ -714,7 +683,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2020_20_pattern_at_image_edge() {
+    fn pattern_at_image_edge() {
         let image = [
             "#...................#.",
             "..#....##....##....###",
@@ -727,9 +696,8 @@ mod test {
         assert_eq!(pattern.len(), check_pattern(&image, &pattern, 3, 20));
     }
 
-    fn raw_tile() -> TileRaw {
-        TileRaw::from(
-            "Tile 2311:
+    fn raw_tile() -> Result<TileRaw> {
+        "Tile 2311:
         ..##.#..#.
         ##..#.....
         #...##..#.
@@ -739,11 +707,11 @@ mod test {
         .#.#.#..##
         ..#....#..
         ###...#.#.
-        ..###..###",
-        )
+        ..###..###"
+            .parse()
     }
 
-    fn test_solution() -> AoC2020_20 {
+    fn example() -> Result<Vec<TileRaw>> {
         let inp = "Tile 2311:
         ..##.#..#.
         ##..#.....
@@ -852,6 +820,6 @@ mod test {
         ..#.......
         ..#.###...
 ";
-        AoC2020_20::parse(inp)
+        parse(inp)
     }
 }
