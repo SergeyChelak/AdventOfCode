@@ -1,6 +1,8 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 21: RPG Simulator 20XX", parse, part1, part2)
+}
 
 #[derive(Clone)]
 struct Equipment {
@@ -82,9 +84,9 @@ fn find_battle_cost(initial: i32, fit_cost: &dyn Fn(&[Equipment], i32) -> i32) -
     cost
 }
 
-fn min_win_cost(equip: &[Equipment], current: i32) -> i32 {
+fn min_win_cost(boss: &Player, equip: &[Equipment], current: i32) -> i32 {
     let mut player = Player::with_equipment(equip);
-    let mut boss = Player::boss();
+    let mut boss = boss.clone();
     battle(&mut player, &mut boss);
     if boss.is_alive() {
         current
@@ -93,9 +95,9 @@ fn min_win_cost(equip: &[Equipment], current: i32) -> i32 {
     }
 }
 
-fn max_lose_cost(equip: &[Equipment], current: i32) -> i32 {
+fn max_lose_cost(boss: &Player, equip: &[Equipment], current: i32) -> i32 {
     let mut player = Player::with_equipment(equip);
-    let mut boss = Player::boss();
+    let mut boss = boss.clone();
     battle(&mut player, &mut boss);
     if boss.is_alive() {
         equip_cost(equip).max(current)
@@ -120,6 +122,7 @@ fn equip_cost(equip: &[Equipment]) -> i32 {
     equip.iter().map(|eq| eq.cost).sum::<i32>()
 }
 
+#[derive(Clone)]
 struct Player {
     hit_points: i32,
     damage: i32,
@@ -141,14 +144,6 @@ impl Player {
         }
     }
 
-    fn boss() -> Self {
-        Self {
-            hit_points: 100,
-            damage: 8,
-            armor: 2,
-        }
-    }
-
     fn attack(&self, other: &mut Self) {
         let damage = (self.damage - other.armor).max(1);
         other.hit_points -= damage;
@@ -159,41 +154,43 @@ impl Player {
     }
 }
 
-pub struct AoC2015_21;
-impl AoC2015_21 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self)
+/// Reads the boss.
+fn parse(input: &str) -> Result<Player> {
+    let (mut hit_points, mut damage, mut armor) = (None, None, None);
+    for line in input.lines() {
+        let unknown = || format!("unknown statistic of the boss `{line}`");
+        let (name, value) = line.split_once(": ").ok_or_else(unknown)?;
+        let value = value.parse::<i32>().map_err(|_| unknown())?;
+        match name {
+            "Hit Points" => hit_points = Some(value),
+            "Damage" => damage = Some(value),
+            "Armor" => armor = Some(value),
+            _ => return Err(unknown().into()),
+        }
     }
+    Ok(Player {
+        hit_points: hit_points.ok_or("no hit points of the boss")?,
+        damage: damage.ok_or("no damage of the boss")?,
+        armor: armor.ok_or("no armor of the boss")?,
+    })
 }
 
-impl Solution for AoC2015_21 {
-    fn part_one(&self) -> String {
-        find_battle_cost(i32::MAX, &min_win_cost).to_string()
-    }
+fn part1(boss: &Player) -> Result<i32> {
+    let fit_cost = |equip: &[Equipment], current| min_win_cost(boss, equip, current);
+    Ok(find_battle_cost(i32::MAX, &fit_cost))
+}
 
-    fn part_two(&self) -> String {
-        find_battle_cost(0, &max_lose_cost).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2015/Day 21: RPG Simulator 20XX".to_string()
-    }
+fn part2(boss: &Player) -> Result<i32> {
+    let fit_cost = |equip: &[Equipment], current| max_lose_cost(boss, equip, current);
+    Ok(find_battle_cost(0, &fit_cost))
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2015_21_correctness() -> io::Result<()> {
-        let sol = AoC2015_21::new()?;
-        assert_eq!(sol.part_one(), "91");
-        assert_eq!(sol.part_two(), "158");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2015_21_attack() {
+    fn attack() {
         let mut player = Player {
             hit_points: 8,
             damage: 5,
@@ -229,7 +226,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_21_battle() {
+    fn battle_example() {
         let mut player = Player {
             hit_points: 8,
             damage: 5,
