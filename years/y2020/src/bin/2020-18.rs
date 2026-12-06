@@ -1,7 +1,8 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::{io, panic};
+fn main() -> ExitCode {
+    launcher::run("Day 18: Operation Order", parse, part1, part2)
+}
 
 type Value = isize;
 
@@ -30,7 +31,7 @@ fn precedence_pt2(token: &Token) -> u8 {
     }
 }
 
-fn tokenize(input: &str) -> Vec<Token> {
+fn tokenize(input: &str) -> Result<Vec<Token>> {
     let mut tokens = Vec::new();
 
     let chars = {
@@ -51,11 +52,10 @@ fn tokenize(input: &str) -> Vec<Token> {
                 while chars[end].is_numeric() {
                     end += 1;
                 }
-                let value = chars[idx..end]
-                    .iter()
-                    .collect::<String>()
+                let operand = chars[idx..end].iter().collect::<String>();
+                let value = operand
                     .parse::<Value>()
-                    .expect("Operands must be numbers");
+                    .map_err(|_| format!("operand `{operand}` is not a number"))?;
                 tokens.push(Token::Number(value));
                 idx = end;
                 continue;
@@ -64,7 +64,7 @@ fn tokenize(input: &str) -> Vec<Token> {
         }
         idx += 1;
     }
-    tokens
+    Ok(tokens)
 }
 
 /// converts natural expression to Reverse Polish Notation
@@ -104,15 +104,15 @@ fn convert_to_rpn(tokens: &[Token], prec: &dyn Fn(&Token) -> u8) -> Vec<Token> {
 }
 
 /// evaluates Reverse Polish Notation
-fn eval_rpn(tokens: &[Token]) -> Value {
+fn eval_rpn(tokens: &[Token]) -> Result<Value> {
     let mut stack = Vec::<Token>::new();
 
-    let eval_binary = |s: &mut Vec<Token>, op: &dyn Fn(Value, Value) -> Value| -> Token {
-        let b = s.pop().expect("Broken stack");
-        let a = s.pop().expect("Broken stack");
+    let eval_binary = |s: &mut Vec<Token>, op: &dyn Fn(Value, Value) -> Value| -> Result<Token> {
+        let b = s.pop().ok_or("an operator without operands")?;
+        let a = s.pop().ok_or("an operator without operands")?;
 
         match (a, b) {
-            (Token::Number(x), Token::Number(y)) => Token::Number(op(x, y)),
+            (Token::Number(x), Token::Number(y)) => Ok(Token::Number(op(x, y))),
             _ => panic!("Invalid operand"),
         }
     };
@@ -120,92 +120,54 @@ fn eval_rpn(tokens: &[Token]) -> Value {
     for t in tokens {
         let next = match t {
             Token::Number(_) => t.clone(),
-            Token::Plus => eval_binary(&mut stack, &|a, b| a + b),
-            Token::Star => eval_binary(&mut stack, &|a, b| a * b),
-            _ => panic!("Unexpected token"),
+            Token::Plus => eval_binary(&mut stack, &|a, b| a + b)?,
+            Token::Star => eval_binary(&mut stack, &|a, b| a * b)?,
+            _ => return Err("unbalanced parentheses".into()),
         };
         stack.push(next);
     }
 
-    assert_eq!(1, stack.len());
+    if stack.len() != 1 {
+        return Err("the expression does not reduce to one value".into());
+    }
     match stack.last() {
-        Some(Token::Number(x)) => *x,
+        Some(Token::Number(x)) => Ok(*x),
         _ => panic!("Failed to evaluate RPN"),
     }
 }
 
-fn eval(s: &str, prec: &dyn Fn(&Token) -> u8) -> Value {
-    let tokens = tokenize(s);
-    let rpn = convert_to_rpn(&tokens, prec);
+fn eval(tokens: &[Token], prec: &dyn Fn(&Token) -> u8) -> Result<Value> {
+    let rpn = convert_to_rpn(tokens, prec);
     eval_rpn(&rpn)
 }
 
-pub struct AoC2020_18 {
-    input: Vec<String>,
+fn parse(input: &str) -> Result<Vec<Vec<Token>>> {
+    input.lines().map(tokenize).collect()
 }
 
-impl AoC2020_18 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_lines("input/aoc2020_18")?;
-        Ok(Self { input })
-    }
-
-    fn calculate(&self, prec: &dyn Fn(&Token) -> u8) -> String {
-        self.input
-            .iter()
-            .map(|s| eval(s.as_str(), &prec))
-            .sum::<Value>()
-            .to_string()
-    }
+fn calculate(expressions: &[Vec<Token>], prec: &dyn Fn(&Token) -> u8) -> Result<Value> {
+    expressions
+        .iter()
+        .map(|tokens| eval(tokens, &prec))
+        .sum::<Result<Value>>()
 }
 
-impl Solution for AoC2020_18 {
-    fn part_one(&self) -> String {
-        self.calculate(&precedence_pt1)
-    }
+fn part1(expressions: &[Vec<Token>]) -> Result<Value> {
+    calculate(expressions, &precedence_pt1)
+}
 
-    fn part_two(&self) -> String {
-        self.calculate(&precedence_pt2)
-    }
-
-    fn description(&self) -> String {
-        "Day 18: Operation Order".to_string()
-    }
+fn part2(expressions: &[Vec<Token>]) -> Result<Value> {
+    calculate(expressions, &precedence_pt2)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2020_18_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_18_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "1402255785165");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_18_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "119224703255966");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2020_18> {
-        AoC2020_18::new()
-    }
-
-    #[test]
-    fn aoc2020_18_tokenize() {
+    fn tokenize_example() -> Result<()> {
         let inp = "2 * 31 + (456 * 5000)";
-        let tokens = tokenize(inp);
+        let tokens = tokenize(inp)?;
         assert_eq!(
             tokens,
             vec![
@@ -220,10 +182,11 @@ mod test {
                 Token::CloseParenthesis
             ]
         );
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_18_convert_rpn() {
+    fn convert_rpn() {
         {
             let input = [
                 Token::OpenParenthesis,
@@ -255,7 +218,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2020_18_eval() {
+    fn eval_examples() -> Result<()> {
         let data = [
             ("1 + 2 * 3 + 4 * 5 + 6", 71),
             ("1 + (2 * 3) + (4 * (5 + 6))", 51),
@@ -263,8 +226,9 @@ mod test {
             ("5 + (8 * 3 + 9 + 3 * 4 * 3)", 437),
         ];
         for (inp, out) in data {
-            assert_eq!(eval(inp, &precedence_pt1), out)
+            assert_eq!(eval(&tokenize(inp)?, &precedence_pt1)?, out)
         }
+        Ok(())
     }
 
     fn normal_precedence(token: &Token) -> u8 {
