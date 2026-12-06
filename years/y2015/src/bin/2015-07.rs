@@ -48,16 +48,12 @@ impl Interpreter {
     }
 
     fn parse_line(line: &str) -> Result<(String, Token)> {
-        let components = line.split(' ').collect::<Vec<&str>>();
-        let count = components.len();
-        if count < 2 || components[count - 2] != "->" {
-            return Err(format!("invalid expression `{line}`").into());
-        }
-        let token_name = components.last().expect("Input line shouldn't be empty");
-        let token = match count {
-            3 => Self::parse_assign(&components),
-            4 => Self::parse_unary(&components),
-            5 => Self::parse_binary(&components),
+        let (expression, token_name) = parsing::pair(line, " -> ")?;
+        let components = expression.split(' ').collect::<Vec<&str>>();
+        let token = match components.len() {
+            1 => Self::parse_assign(&components),
+            2 => Self::parse_unary(&components),
+            3 => Self::parse_binary(&components),
             _ => return Err(format!("invalid expression `{line}`").into()),
         };
         Ok((token_name.to_string(), token))
