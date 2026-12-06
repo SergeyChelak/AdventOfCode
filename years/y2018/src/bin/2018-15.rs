@@ -1,4 +1,4 @@
-use algo::Point2d;
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -46,7 +46,7 @@ impl AttackOutcome {
 const INITIAL_HIT_POINTS: i32 = 200;
 const DEFAULT_ATTACK_POWER: i32 = 3;
 
-type Maze = Vec<Vec<Elem>>;
+type Maze = Grid<Elem, usize>;
 type Coordinate = Point2d<usize>;
 
 struct Battlefield {
@@ -89,11 +89,11 @@ impl Battlefield {
                 if outcome.is_some() {
                     has_moves = true;
                 } else if let Some(next_step) = self.next_step(pos) {
-                    let Elem::Empty = self.get(&next_step) else {
-                        panic!("Unexpected elem type for step: {:?}", self.get(&next_step))
+                    let Elem::Empty = self.maze[next_step] else {
+                        panic!("Unexpected elem type for step: {:?}", self.maze[next_step])
                     };
-                    self.set(&next_step, self.get(&pos));
-                    self.set(&pos, Elem::Empty);
+                    self.maze[next_step] = self.maze[pos];
+                    self.maze[pos] = Elem::Empty;
                     outcome = self.try_attack(&next_step);
                     has_moves = true;
                 }
@@ -114,10 +114,10 @@ impl Battlefield {
         let Some(enemy_pos) = self.attack_position(pos) else {
             return outcome;
         };
-        let Elem::Unit(elem_type, hp) = self.get(&enemy_pos) else {
+        let Elem::Unit(elem_type, hp) = self.maze[enemy_pos] else {
             panic!(
                 "Unexpected elem type for attack: {:?}",
-                self.get(&enemy_pos)
+                self.maze[enemy_pos]
             )
         };
         let new_hp = hp - self.get_attack_power(pos);
@@ -128,12 +128,12 @@ impl Battlefield {
             outcome = AttackOutcome::Died(elem_type);
             Elem::Empty
         };
-        self.set(&enemy_pos, updated_item);
+        self.maze[enemy_pos] = updated_item;
         outcome
     }
 
     fn get_attack_power(&self, pos: &Coordinate) -> i32 {
-        match self.get(pos) {
+        match self.maze[*pos] {
             Elem::Unit(elem_type, _) => {
                 if elem_type == UnitType::Goblin {
                     self.attack_power_goblin
@@ -147,32 +147,24 @@ impl Battlefield {
 
     fn total_hp(&self) -> i32 {
         self.maze
-            .iter()
-            .map(|row| {
-                row.iter().fold(0, |acc, elem| {
-                    acc + match elem {
-                        Elem::Unit(_, hp) => 0.max(*hp),
-                        _ => 0,
-                    }
-                })
+            .cells()
+            .map(|elem| match elem {
+                Elem::Unit(_, hp) => 0.max(*hp),
+                _ => 0,
             })
             .sum()
     }
 
     fn unit_positions(&self) -> Vec<Coordinate> {
-        let mut result = Vec::new();
-        for (i, row) in self.maze.iter().enumerate() {
-            for (j, elem) in row.iter().enumerate() {
-                if let Elem::Unit(_, _) = elem {
-                    result.push(Coordinate::new(i, j));
-                }
-            }
-        }
-        result
+        self.maze
+            .iter()
+            .filter(|(_, elem)| matches!(elem, Elem::Unit(_, _)))
+            .map(|(pos, _)| pos)
+            .collect()
     }
 
     fn next_step(&self, pos: Coordinate) -> Option<Coordinate> {
-        let Elem::Unit(original_type, _) = self.get(&pos) else {
+        let Elem::Unit(original_type, _) = self.maze[pos] else {
             return None;
         };
         let mut visited: HashSet<Coordinate> = HashSet::new();
@@ -194,7 +186,7 @@ impl Battlefield {
                     if next.contains(p) {
                         return;
                     }
-                    if let Elem::Unit(_, _) = self.get(p) {
+                    if let Elem::Unit(_, _) = self.maze[*p] {
                         enemy = enemy.or(Some(*p));
                     }
                     path.entry(*p).or_insert(*root);
@@ -218,7 +210,7 @@ impl Battlefield {
     }
 
     fn attack_position(&self, pos: &Coordinate) -> Option<Coordinate> {
-        let Elem::Unit(pos_type, _) = self.get(pos) else {
+        let Elem::Unit(pos_type, _) = self.maze[*pos] else {
             return None;
         };
         let adj = self.get_adjacent(pos, |elem| match elem {
@@ -227,13 +219,13 @@ impl Battlefield {
         });
         let min = adj
             .iter()
-            .map(|p| match self.get(p) {
+            .map(|p| match self.maze[*p] {
                 Elem::Unit(_, hp) => hp,
                 _ => panic!("Unexpected element type for attack"),
             })
             .min()?;
         adj.into_iter().find(|p| {
-            let Elem::Unit(_, hp) = self.get(p) else {
+            let Elem::Unit(_, hp) = self.maze[*p] else {
                 return false;
             };
             hp == min
@@ -244,56 +236,30 @@ impl Battlefield {
     where
         T: Fn(&Elem) -> bool,
     {
-        let mut result = Vec::with_capacity(4);
-        let (x, y) = (pos.x, pos.y);
         // order is matter!
-        if x > 0 {
-            result.push(Coordinate::new(x - 1, y));
-        }
-        if y > 0 {
-            result.push(Coordinate::new(x, y - 1));
-        }
-        if y < self.maze[x].len() - 1 {
-            result.push(Coordinate::new(x, y + 1));
-        }
-        if x < self.maze.len() - 1 {
-            result.push(Coordinate::new(x + 1, y));
-        }
-        result
-            .iter()
-            .filter(|p| criteria(&self.get(p)))
-            .copied()
+        let reading_order = [
+            Direction::Up,
+            Direction::Left,
+            Direction::Right,
+            Direction::Down,
+        ];
+        reading_order
+            .into_iter()
+            .filter_map(|direction| self.maze.neighbor(*pos, direction))
+            .filter(|(_, elem)| criteria(elem))
+            .map(|(adjacent, _)| adjacent)
             .collect()
-    }
-
-    fn get(&self, pos: &Coordinate) -> Elem {
-        self.maze[pos.x][pos.y]
-    }
-
-    fn set(&mut self, pos: &Coordinate, value: Elem) {
-        self.maze[pos.x][pos.y] = value;
     }
 }
 
 fn parse(input: &str) -> Result<Maze> {
-    let mut maze = Maze::new();
-    for line in input.lines() {
-        let row = line
-            .chars()
-            .map(|ch| match ch {
-                '#' => Ok(Elem::Wall),
-                '.' => Ok(Elem::Empty),
-                'E' => Ok(Elem::Unit(UnitType::Elf, INITIAL_HIT_POINTS)),
-                'G' => Ok(Elem::Unit(UnitType::Goblin, INITIAL_HIT_POINTS)),
-                _ => Err(format!("unexpected char `{ch}`").into()),
-            })
-            .collect::<Result<Vec<Elem>>>()?;
-        maze.push(row);
-    }
-    if maze.iter().any(|row| row.len() != maze[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(maze)
+    input.parse::<Grid<char, usize>>()?.try_map(|ch| match ch {
+        '#' => Ok(Elem::Wall),
+        '.' => Ok(Elem::Empty),
+        'E' => Ok(Elem::Unit(UnitType::Elf, INITIAL_HIT_POINTS)),
+        'G' => Ok(Elem::Unit(UnitType::Goblin, INITIAL_HIT_POINTS)),
+        _ => Err(format!("unexpected char `{ch}`").into()),
+    })
 }
 
 fn part1(maze: &Maze) -> Result<i32> {
