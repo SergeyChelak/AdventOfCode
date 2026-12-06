@@ -21,6 +21,8 @@ pub enum Op {
 }
 
 impl Op {
+    // not `FromStr`: an unknown instruction is a panic here, not an error
+    #[allow(clippy::should_implement_trait)]
     pub fn from_str(s: &str) -> Self {
         let tokens = s.split(' ').collect::<Vec<&str>>();
         match tokens[0] {
