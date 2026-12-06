@@ -1,56 +1,46 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, NoAnswer, Result};
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 25: Snowverload", parse, part1, part2)
+}
 
 type Graph = HashMap<String, HashSet<String>>;
 
-pub struct AoC2023_25 {
-    graph: Graph,
+fn parse(input: &str) -> Result<Graph> {
+    let mut graph = Graph::new();
+    for line in input.lines() {
+        let (v, adj) = line
+            .split_once(": ")
+            .ok_or_else(|| format!("unknown component `{line}`"))?;
+        let adj = adj.split(' ').collect::<Vec<_>>();
+        for item in adj {
+            {
+                let entry = graph.entry(v.to_string()).or_default();
+                entry.insert(item.to_string());
+            }
+            {
+                let entry = graph.entry(item.to_string()).or_default();
+                entry.insert(v.to_string());
+            }
+        }
+    }
+    Ok(graph)
 }
 
-impl AoC2023_25 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2023_25")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines(lines: &[String]) -> Self {
-        let mut graph = Graph::new();
-        lines
-            .iter()
-            .map(|s| s.split_once(": ").expect("Incorrect format (1)"))
-            .for_each(|(v, adj)| {
-                let adj = adj.split(' ').collect::<Vec<_>>();
-                for item in adj {
-                    {
-                        let entry = graph.entry(v.to_string()).or_default();
-                        entry.insert(item.to_string());
-                    }
-                    {
-                        let entry = graph.entry(item.to_string()).or_default();
-                        entry.insert(v.to_string());
-                    }
-                }
-            });
-        Self { graph }
-    }
+fn part1(graph: &Graph) -> Result<usize> {
+    let adjacent = adjacency(graph);
+    let total = adjacent.len();
+    (1..total)
+        .find_map(|target| group_size(&adjacent, 0, target))
+        .map(|size| size * (total - size))
+        .ok_or("no three wires divide the components into two groups".into())
 }
 
-impl Solution for AoC2023_25 {
-    fn part_one(&self) -> String {
-        let adjacent = adjacency(&self.graph);
-        let total = adjacent.len();
-        (1..total)
-            .find_map(|target| group_size(&adjacent, 0, target))
-            .map(|size| (size * (total - size)).to_string())
-            .unwrap_or_else(not_found)
-    }
-
-    fn description(&self) -> String {
-        "AoC 2023/Day 25: Snowverload".to_string()
-    }
+/// The last day of the year has one part.
+fn part2(_: &Graph) -> Result<NoAnswer> {
+    Ok(NoAnswer)
 }
 
 const CUT_SIZE: usize = 3;
@@ -122,22 +112,11 @@ fn reach(adjacent: &[Vec<usize>], used: &HashSet<Wire>, start: usize) -> Vec<Opt
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2023_25_input_load_test() -> io::Result<()> {
-        let sol = AoC2023_25::new()?;
-        let graph = sol.graph;
-        assert!(!graph.is_empty());
-        for (_, adj) in graph {
-            assert!(!adj.is_empty());
-        }
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2023_25_ex() {
+    fn ex() -> Result<()> {
         let lines = [
             "jqt: rhn xhk nvd",
             "rsh: frs pzl lsr",
@@ -152,18 +131,9 @@ mod test {
             "lsr: lhk",
             "rzs: qnr cmg lsr rsh",
             "frs: qnr lhk lsr",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<_>>();
-        let puzzle = AoC2023_25::with_lines(&lines);
-        assert_eq!(puzzle.part_one(), "54");
-    }
-
-    #[test]
-    fn aoc2023_25_correctness() -> io::Result<()> {
-        let sol = AoC2023_25::new()?;
-        assert_eq!(sol.part_one(), "562772");
+        ];
+        let graph = parse(&lines.join("\n"))?;
+        assert_eq!(part1(&graph)?, 54);
         Ok(())
     }
 }
