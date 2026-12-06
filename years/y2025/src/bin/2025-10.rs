@@ -1,4 +1,3 @@
-use algo::remove_first_and_last;
 use algo::simplex::solve_ilp_bnb;
 use launcher::{ExitCode, Result};
 
@@ -69,12 +68,14 @@ impl FromStr for MachineConfiguration {
     fn from_str(value: &str) -> Result<Self> {
         let mut iter = value.split(' ');
         let indicators =
-            parse_indicators(iter.next().ok_or("Empty str for machine configuration")?);
-        let joltage = parse_csv(
-            iter.next_back()
-                .ok_or("Not enough data for machine config")?,
-        )?;
-        let buttons = iter.map(parse_csv).collect::<Result<Vec<_>>>()?;
+            parse_indicators(iter.next().ok_or("Empty str for machine configuration")?)?;
+        let joltage = iter
+            .next_back()
+            .ok_or("Not enough data for machine config")?;
+        let joltage = parse_csv(parsing::enclosed(joltage, '{', '}')?)?;
+        let buttons = iter
+            .map(|button| parse_csv(parsing::enclosed(button, '(', ')')?))
+            .collect::<Result<Vec<_>>>()?;
         if buttons.iter().flatten().any(|x| *x >= joltage.len()) {
             return Err("a button without its joltage counter".into());
         }
@@ -87,15 +88,14 @@ impl FromStr for MachineConfiguration {
 }
 
 fn parse_csv(s: &str) -> Result<Vec<usize>> {
-    Ok(parsing::list(remove_first_and_last(s), ',')?)
+    Ok(parsing::list(s, ',')?)
 }
 
-fn parse_indicators(s: &str) -> usize {
-    let mut iter = s.chars();
-    iter.next();
-    iter.next_back();
-    iter.rev()
-        .fold(0usize, |acc, ch| acc << 1 | if ch == '#' { 1 } else { 0 })
+fn parse_indicators(s: &str) -> Result<usize> {
+    let lights = parsing::enclosed(s, '[', ']')?.chars();
+    Ok(lights
+        .rev()
+        .fold(0usize, |acc, ch| acc << 1 | if ch == '#' { 1 } else { 0 }))
 }
 
 fn solve_lp(config: &MachineConfiguration) -> f64 {
