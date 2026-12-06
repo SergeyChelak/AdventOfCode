@@ -1,3 +1,4 @@
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -6,29 +7,25 @@ fn main() -> ExitCode {
     launcher::run("Day 3: Gear Ratios", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec<Vec<char>>> {
-    let schematic = input
-        .lines()
-        .map(|s| s.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    if schematic.iter().any(|row| row.len() != schematic[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(schematic)
+type Point = Point2d<usize>;
+type Schematic = Grid<char, usize>;
+
+fn parse(input: &str) -> Result<Schematic> {
+    Ok(input.parse()?)
 }
 
-fn part1(schematic: &[Vec<char>]) -> Result<u32> {
+fn part1(schematic: &Schematic) -> Result<u32> {
     let mut total = 0;
-    for (row, arr) in schematic.iter().enumerate() {
+    for (y, row) in schematic.rows().enumerate() {
         let mut acc = 0;
         let mut has_symbol = false;
-        for (col, val) in arr.iter().enumerate() {
+        for (x, val) in row.iter().enumerate() {
             if val.is_numeric() {
                 let digit = val
                     .to_digit(10)
                     .ok_or_else(|| format!("`{val}` is not a decimal digit"))?;
                 acc = acc * 10 + digit;
-                has_symbol |= has_adjacent_symbol(schematic, row, col);
+                has_symbol |= has_adjacent_symbol(schematic, Point::new(x, y));
                 continue;
             }
             if acc > 0 {
@@ -46,40 +43,38 @@ fn part1(schematic: &[Vec<char>]) -> Result<u32> {
     Ok(total)
 }
 
-fn part2(schematic: &[Vec<char>]) -> Result<u32> {
+fn part2(schematic: &Schematic) -> Result<u32> {
     let mut total = 0;
-    for (row, arr) in schematic.iter().enumerate() {
-        for (col, val) in arr.iter().enumerate() {
-            if *val != '*' {
-                continue;
-            }
-            let positions = adjacent_digits(schematic, row, col)?;
-            if positions.len() == 2 {
-                total += positions[0] * positions[1];
-            }
+    for (point, val) in schematic.iter() {
+        if *val != '*' {
+            continue;
+        }
+        let positions = adjacent_digits(schematic, point)?;
+        if positions.len() == 2 {
+            total += positions[0] * positions[1];
         }
     }
     Ok(total)
 }
 
-fn has_adjacent_symbol(matrix: &[Vec<char>], row: usize, col: usize) -> bool {
-    adjacent_positions(matrix, row, col)
-        .iter()
-        .map(|(r, c)| matrix[*r][*c])
-        .filter(|ch| !matches!(ch, '.' | '0'..='9'))
+fn has_adjacent_symbol(schematic: &Schematic, point: Point) -> bool {
+    schematic
+        .neighbors_with_diagonals(point)
+        .filter(|(_, ch)| !matches!(ch, '.' | '0'..='9'))
         .count()
         > 0
 }
 
-fn adjacent_digits(matrix: &[Vec<char>], row: usize, col: usize) -> Result<Vec<u32>> {
-    adjacent_positions(matrix, row, col)
-        .into_iter()
-        .filter(|(r, c)| matrix[*r][*c].is_numeric())
-        .map(|(r, c)| (r, calc_digit_range(&matrix[r], c)))
+fn adjacent_digits(schematic: &Schematic, point: Point) -> Result<Vec<u32>> {
+    schematic
+        .neighbors_with_diagonals(point)
+        .filter(|(_, ch)| ch.is_numeric())
+        .map(|(digit, _)| (digit.y, calc_digit_range(schematic, digit)))
         .collect::<HashSet<_>>()
         .iter()
-        .map(|(r, (begin, end))| {
-            let number = String::from_iter(&matrix[*r][*begin..=*end]);
+        .map(|(y, (begin, end))| {
+            let digits = (*begin..=*end).map(|x| schematic[Point::new(x, *y)]);
+            let number = String::from_iter(digits);
             number
                 .parse::<u32>()
                 .map_err(|_| format!("unknown number `{number}`").into())
@@ -87,58 +82,15 @@ fn adjacent_digits(matrix: &[Vec<char>], row: usize, col: usize) -> Result<Vec<u
         .collect()
 }
 
-fn adjacent_positions(matrix: &[Vec<char>], row: usize, col: usize) -> Vec<(usize, usize)> {
-    let up = row > 0;
-    let down = row < matrix.len() - 1;
-    let left = col > 0;
-    let right = col < matrix[row].len() - 1;
-
-    let mut positions = Vec::with_capacity(8);
-    if up {
-        positions.push((row - 1, col));
-    }
-    if down {
-        positions.push((row + 1, col));
-    }
-    if left {
-        positions.push((row, col - 1));
-    }
-    if right {
-        positions.push((row, col + 1));
-    }
-    if up && left {
-        positions.push((row - 1, col - 1));
-    }
-    if up && right {
-        positions.push((row - 1, col + 1));
-    }
-    if down && left {
-        positions.push((row + 1, col - 1));
-    }
-    if down && right {
-        positions.push((row + 1, col + 1));
-    }
-    positions
-}
-
-fn calc_digit_range(input: &[char], pos: usize) -> (usize, usize) {
-    let mut begin = pos;
-    while begin > 0 {
-        if input[begin - 1].is_numeric() {
-            begin -= 1;
-        } else {
-            break;
-        }
-    }
-    let mut end = pos;
-    while end < input.len() - 1 {
-        if input[end + 1].is_numeric() {
-            end += 1;
-        } else {
-            break;
-        }
-    }
-    (begin, end)
+fn calc_digit_range(schematic: &Schematic, digit: Point) -> (usize, usize) {
+    let last_digit = |direction| {
+        let digits = schematic.ray(digit, direction);
+        digits
+            .take_while(|(_, ch)| ch.is_numeric())
+            .last()
+            .map_or(digit.x, |(point, _)| point.x)
+    };
+    (last_digit(Direction::Left), last_digit(Direction::Right))
 }
 
 #[cfg(test)]
@@ -157,7 +109,7 @@ mod tests {
         Ok(())
     }
 
-    fn input() -> Vec<Vec<char>> {
+    fn input() -> Schematic {
         [
             "467..114..",
             "...*......",
@@ -170,8 +122,8 @@ mod tests {
             "...$.*....",
             ".664.598..",
         ]
-        .iter()
-        .map(|s| s.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>()
+        .join("\n")
+        .parse()
+        .expect("the rows of the example are of the same length")
     }
 }
