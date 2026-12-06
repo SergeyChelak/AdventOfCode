@@ -1,19 +1,26 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, NoAnswer, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 25: Let It Snow", parse, part1, part2)
+}
 
-pub struct AoC2015_25 {
+struct Position {
     row: usize,
     col: usize,
 }
 
-impl AoC2015_25 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self {
-            row: 2947,
-            col: 3029,
-        })
-    }
+fn parse(input: &str) -> Result<Position> {
+    let sentence = input.trim_end();
+    let unknown = || format!("no row and column of the code in `{sentence}`");
+    let (_, position) = sentence.split_once("row ").ok_or_else(unknown)?;
+    let (row, col) = position
+        .trim_end_matches('.')
+        .split_once(", column ")
+        .ok_or_else(unknown)?;
+    Ok(Position {
+        row: row.parse().map_err(|_| unknown())?,
+        col: col.parse().map_err(|_| unknown())?,
+    })
 }
 
 fn calc_code(number: usize) -> usize {
@@ -43,29 +50,21 @@ fn position_to_number(row: usize, col: usize) -> usize {
     num
 }
 
-impl Solution for AoC2015_25 {
-    fn part_one(&self) -> String {
-        calc_code(position_to_number(self.row, self.col)).to_string()
-    }
+fn part1(position: &Position) -> Result<usize> {
+    Ok(calc_code(position_to_number(position.row, position.col)))
+}
 
-    fn description(&self) -> String {
-        "AoC 2015/Day 25: Let It Snow".to_string()
-    }
+/// The last day of the year has one part.
+fn part2(_: &Position) -> Result<NoAnswer> {
+    Ok(NoAnswer)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2015_25_correctness() -> io::Result<()> {
-        let sol = AoC2015_25::new()?;
-        assert_eq!(sol.part_one(), "19980801");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2015_25_number_calc() {
+    fn number_calc() {
         let matrix = matrix();
         assert_eq!(calc_code(1), matrix[0][0]);
         assert_eq!(calc_code(2), matrix[1][0]);
@@ -76,7 +75,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_25_pos2num_rows() {
+    fn pos2num_rows() {
         assert_eq!(position_to_number(1, 1), 1);
         assert_eq!(position_to_number(2, 1), 2);
         assert_eq!(position_to_number(3, 1), 4);
@@ -86,7 +85,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_25_pos2num_cols() {
+    fn pos2num_cols() {
         assert_eq!(position_to_number(1, 1), 1);
         assert_eq!(position_to_number(1, 2), 3);
         assert_eq!(position_to_number(1, 3), 6);
@@ -96,7 +95,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_25_pos2num() {
+    fn pos2num() {
         assert_eq!(position_to_number(2, 2), 5);
         assert_eq!(position_to_number(2, 3), 9);
         assert_eq!(position_to_number(2, 4), 14);
