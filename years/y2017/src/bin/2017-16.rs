@@ -1,6 +1,8 @@
 use algo::ArraySpin;
 use launcher::{ExitCode, Result};
 
+use std::str::FromStr;
+
 fn main() -> ExitCode {
     launcher::run("Day 16: Permutation Promenade", parse, part1, part2)
 }
@@ -11,50 +13,41 @@ enum Movement {
     Partner(char, char),
 }
 
-impl Movement {
+impl FromStr for Movement {
+    type Err = launcher::Error;
+
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown movement `{value}`");
-        let (kind, params) = value.split_at_checked(1).ok_or_else(unknown)?;
+        let (kind, params) = value.split_at_checked(1).ok_or("unknown movement")?;
         match kind {
-            "s" => Self::parse_spin(params),
+            "s" => Ok(Self::Spin(parsing::value(params)?)),
             "x" => Self::parse_exchange(params),
             "p" => Self::parse_partner(params),
-            _ => Err(unknown().into()),
+            _ => Err("unknown movement".into()),
         }
     }
+}
 
-    fn parse_spin(s: &str) -> Result<Self> {
-        let num = s
-            .parse::<usize>()
-            .map_err(|_| format!("unknown spin `{s}`"))?;
-        Ok(Self::Spin(num))
-    }
-
+impl Movement {
     fn parse_exchange(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown exchange `{s}`");
-        let (a, b) = s.split_once('/').ok_or_else(unknown)?;
-        let a = a.parse::<usize>().map_err(|_| unknown())?;
-        let b = b.parse::<usize>().map_err(|_| unknown())?;
+        let (a, b) = parsing::pair(s, '/')?;
+        let (a, b) = (parsing::value(a)?, parsing::value(b)?);
         // positions of the 16 programs
         if a >= 16 || b >= 16 {
-            return Err(unknown().into());
+            return Err("there are only 16 positions to exchange".into());
         }
         Ok(Self::Exchange(a, b))
     }
 
     fn parse_partner(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown partner `{s}`");
-        let (a, b) = s.split_once('/').ok_or_else(unknown)?;
-        let a = a.parse::<char>().map_err(|_| unknown())?;
-        let b = b.parse::<char>().map_err(|_| unknown())?;
-        Ok(Self::Partner(a, b))
+        let (a, b) = parsing::pair(s, '/')?;
+        Ok(Self::Partner(parsing::value(a)?, parsing::value(b)?))
     }
 }
 
 type CharArray = Vec<char>;
 
 fn parse(input: &str) -> Result<Vec<Movement>> {
-    input.trim().split(',').map(Movement::from_str).collect()
+    Ok(parsing::list(input, ',')?)
 }
 
 fn perform(movements: &[Movement], times: usize) -> String {
