@@ -1,7 +1,5 @@
+use algo::search::dijkstra;
 use launcher::{ExitCode, Result};
-
-use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
 
 fn main() -> ExitCode {
     launcher::run("Day 23: Amphipod", parse, part1, part2)
@@ -20,7 +18,7 @@ const MAX_DEPTH: usize = 4;
 type Kind = u8;
 type Cell = Option<Kind>;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 struct Burrow {
     hallway: [Cell; HALLWAY_LEN],
     /// Every room from the door down; only the first `depth` cells are used.
@@ -146,29 +144,6 @@ fn energy(kind: Kind, x: usize, room: usize, slot: usize) -> usize {
     (x.abs_diff(door(room)) + slot + 1) * 10usize.pow(kind as u32)
 }
 
-/// Dijkstra over burrow states.
-fn min_energy(initial: Burrow) -> Option<usize> {
-    let mut best = HashMap::from([(initial, 0)]);
-    let mut queue = BinaryHeap::from([Reverse((0, initial))]);
-    while let Some(Reverse((spent, burrow))) = queue.pop() {
-        if burrow.is_organized() {
-            return Some(spent);
-        }
-        if best.get(&burrow).is_some_and(|known| *known < spent) {
-            continue;
-        }
-        for (next, cost) in burrow.moves() {
-            let total = spent + cost;
-            let known = best.entry(next).or_insert(usize::MAX);
-            if total < *known {
-                *known = total;
-                queue.push(Reverse((total, next)));
-            }
-        }
-    }
-    None
-}
-
 fn parse(input: &str) -> Result<Vec<String>> {
     let lines = input.lines().map(str::to_string).collect::<Vec<_>>();
     // the folded part of the diagram goes below the third line
@@ -191,7 +166,8 @@ fn part2(lines: &[String]) -> Result<usize> {
 
 fn least_energy(lines: &[String]) -> Result<usize> {
     let burrow = Burrow::parse(lines).ok_or("unknown diagram of the burrow")?;
-    min_energy(burrow).ok_or("the amphipods cannot be organized".into())
+    dijkstra(burrow, Burrow::moves, Burrow::is_organized)
+        .ok_or("the amphipods cannot be organized".into())
 }
 
 #[cfg(test)]
