@@ -1,8 +1,10 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 7: The Sum of Its Parts", parse, part1, part2)
+}
 
 #[derive(Clone, Copy)]
 struct Dependency {
@@ -10,55 +12,44 @@ struct Dependency {
     step: char,
 }
 
-pub struct AoC2018_07 {
-    input: Vec<Dependency>,
+fn parse(input: &str) -> Result<Vec<Dependency>> {
+    input
+        .lines()
+        .map(|s| {
+            let tokens = s.split(' ').collect::<Vec<&str>>();
+            let step_at = |index: usize| {
+                tokens
+                    .get(index)
+                    .and_then(|token| token.parse::<char>().ok())
+                    .filter(char::is_ascii_uppercase)
+                    .ok_or_else(|| format!("unknown instruction `{s}`"))
+            };
+            let dependency = step_at(1)?;
+            let step = step_at(7)?;
+            Ok(Dependency { dependency, step })
+        })
+        .collect()
 }
 
-impl AoC2018_07 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2018_07")?;
-        Ok(Self::from_lines(&lines))
-    }
-
-    fn from_lines(lines: &[String]) -> Self {
-        let input = lines
-            .iter()
-            .map(|s| {
-                let tokens = s.split(' ').collect::<Vec<&str>>();
-                let dependency = tokens[1].parse::<char>().expect("2nd token should be char");
-                let step = tokens[7].parse::<char>().expect("7th token should be char");
-                Dependency { dependency, step }
-            })
-            .collect();
-        Self { input }
-    }
-}
-
-impl Solution for AoC2018_07 {
-    fn part_one(&self) -> String {
-        let mut output: Vec<char> = Vec::new();
-        let mut step_data = build_steps_data(&self.input);
-        loop {
-            let finished = find_finished(&step_data, &output);
-            if let Some(ch) = finished.first() {
-                output.push(*ch);
-                step_data.iter_mut().for_each(|(_, set)| {
-                    set.remove(ch);
-                });
-            } else {
-                break;
-            }
+fn part1(dependencies: &[Dependency]) -> Result<String> {
+    let mut output: Vec<char> = Vec::new();
+    let mut step_data = build_steps_data(dependencies);
+    loop {
+        let finished = find_finished(&step_data, &output);
+        if let Some(ch) = finished.first() {
+            output.push(*ch);
+            step_data.iter_mut().for_each(|(_, set)| {
+                set.remove(ch);
+            });
+        } else {
+            break;
         }
-        output.iter().collect()
     }
+    Ok(output.iter().collect())
+}
 
-    fn part_two(&self) -> String {
-        distributed_duration(&self.input, 5, 60).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 7: The Sum of Its Parts".to_string()
-    }
+fn part2(dependencies: &[Dependency]) -> Result<usize> {
+    distributed_duration(dependencies, 5, 60)
 }
 
 type StepsData = HashMap<char, HashSet<char>>;
@@ -92,7 +83,7 @@ fn distributed_duration(
     input: &[Dependency],
     workers: usize,
     minimal_step_duration: usize,
-) -> usize {
+) -> Result<usize> {
     let mut step_data = build_steps_data(input);
     let mut work_load = vec![0usize; workers];
     let mut deadline: HashMap<char, usize> = HashMap::new();
@@ -153,45 +144,32 @@ fn distributed_duration(
             in_use.insert(ch);
         }
     }
-    assert_eq!(in_use.len(), step_data.len());
-    *work_load.iter().max().unwrap()
+    if in_use.len() != step_data.len() {
+        return Err("some steps wait for each other".into());
+    }
+    Ok(*work_load.iter().max().unwrap())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_07_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_07::new()?;
-        assert!(!sol.input.is_empty());
+    fn example1() -> Result<()> {
+        let dependencies = example_input()?;
+        assert_eq!(part1(&dependencies)?, "CABDFE");
         Ok(())
     }
 
     #[test]
-    fn aoc2018_07_correctness() -> io::Result<()> {
-        let sol = AoC2018_07::new()?;
-        assert_eq!(sol.part_one(), "LAPFCRGHVZOTKWENBXIMSUDJQY");
-        assert_eq!(sol.part_two(), "936");
+    fn example2() -> Result<()> {
+        let dependencies = example_input()?;
+        assert_eq!(distributed_duration(&dependencies, 2, 0)?, 15);
         Ok(())
     }
 
-    #[test]
-    fn aoc2018_07_example1() {
-        let lines = example_input();
-        let aoc = AoC2018_07::from_lines(&lines);
-        assert_eq!(aoc.part_one(), "CABDFE");
-    }
-
-    #[test]
-    fn aoc2018_07_example2() {
-        let lines = example_input();
-        let aoc = AoC2018_07::from_lines(&lines);
-        assert_eq!(distributed_duration(&aoc.input, 2, 0), 15);
-    }
-
-    fn example_input() -> Vec<String> {
-        [
+    fn example_input() -> Result<Vec<Dependency>> {
+        let lines = [
             "Step C must be finished before step A can begin.",
             "Step C must be finished before step F can begin.",
             "Step A must be finished before step B can begin.",
@@ -199,9 +177,7 @@ mod test {
             "Step B must be finished before step E can begin.",
             "Step D must be finished before step E can begin.",
             "Step F must be finished before step E can begin.",
-        ]
-        .iter()
-        .map(|x| x.to_string())
-        .collect::<Vec<String>>()
+        ];
+        parse(&lines.join("\n"))
     }
 }
