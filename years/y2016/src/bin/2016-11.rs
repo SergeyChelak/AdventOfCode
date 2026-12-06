@@ -1,4 +1,4 @@
-use algo::String2IdMapper;
+use indexmap::IndexSet;
 use launcher::{ExitCode, Result};
 
 use std::{
@@ -168,7 +168,7 @@ fn min_steps(facility: &Facility) -> usize {
 /// Reads the floors from the first one up. An element takes two cells of a level, its
 /// generator and its microchip; the elements go in the order the text names them.
 fn parse(input: &str) -> Result<Facility> {
-    let mut elements = String2IdMapper::new();
+    let mut elements = IndexSet::new();
     let floors = parsing::lines_with(input, |line| parse_floor(line, &mut elements))?;
     if floors.is_empty() {
         return Err("the facility has no floors".into());
@@ -188,7 +188,7 @@ fn parse(input: &str) -> Result<Facility> {
 }
 
 /// The items of a floor, each with its cell in the level.
-fn parse_floor(line: &str, elements: &mut String2IdMapper) -> Result<Vec<(usize, bool)>> {
+fn parse_floor<'a>(line: &'a str, elements: &mut IndexSet<&'a str>) -> Result<Vec<(usize, bool)>> {
     let (_, items) = parsing::pair(line, " floor contains ")?;
     let items = items
         .strip_suffix('.')
@@ -203,12 +203,12 @@ fn parse_floor(line: &str, elements: &mut String2IdMapper) -> Result<Vec<(usize,
     words
         .chunks(2)
         .map(|item| match item {
-            [element, "generator"] => Ok((2 * elements.get_id(element), G)),
+            [element, "generator"] => Ok((2 * elements.insert_full(*element).0, G)),
             [chip, "microchip"] => {
                 let element = chip
                     .strip_suffix("-compatible")
                     .ok_or_else(|| format!("microchip `{chip}` is compatible with no element"))?;
-                Ok((2 * elements.get_id(element) + 1, M))
+                Ok((2 * elements.insert_full(element).0 + 1, M))
             }
             _ => Err(format!("unknown item `{}`", item.join(" ")).into()),
         })
