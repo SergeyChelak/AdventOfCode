@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -8,6 +8,7 @@ fn main() -> ExitCode {
 }
 
 type Position = Point2d<usize>;
+type Maze = Grid<char, usize>;
 
 const MAP_PATH: char = '.';
 const MAP_FOREST: char = '#';
@@ -19,33 +20,29 @@ const MAP_SLOPE_RIGHT: char = '>';
 type DirectionProvider = dyn Fn(char) -> Vec<Direction>;
 type Graph = HashMap<Position, Vec<(Position, usize)>>;
 
-fn parse(input: &str) -> Result<Vec<Vec<char>>> {
-    let maze = input
-        .lines()
-        .map(|s| s.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    let cols = maze.first().ok_or("empty maze")?.len();
-    if maze.iter().any(|row| row.len() != cols) {
-        return Err("lines of different length".into());
+fn parse(input: &str) -> Result<Maze> {
+    let maze: Maze = input.parse()?;
+    if maze.is_empty() {
+        return Err("empty maze".into());
     }
     Ok(maze)
 }
 
-fn path_position(maze: &[Vec<char>], row: usize) -> Option<Position> {
-    let col = maze[row].iter().position(|x| *x == MAP_PATH)?;
+fn path_position(maze: &Maze, row: usize) -> Option<Position> {
+    let col = maze.row(row)?.iter().position(|x| *x == MAP_PATH)?;
     Some(Position::new(col, row))
 }
 
-fn position_start(maze: &[Vec<char>]) -> Result<Position> {
+fn position_start(maze: &Maze) -> Result<Position> {
     path_position(maze, 0).ok_or("start position not found".into())
 }
 
-fn position_end(maze: &[Vec<char>]) -> Result<Position> {
-    let row = maze.len() - 1;
+fn position_end(maze: &Maze) -> Result<Position> {
+    let row = maze.height() - 1;
     path_position(maze, row).ok_or("end position not found".into())
 }
 
-fn find_longest_path(maze: &[Vec<char>], provider: &DirectionProvider) -> Result<usize> {
+fn find_longest_path(maze: &Maze, provider: &DirectionProvider) -> Result<usize> {
     let branch_points = branch_points(maze, provider)?;
     // downsize complexity
     let mut graph = Graph::new();
@@ -76,40 +73,27 @@ fn find_longest_path(maze: &[Vec<char>], provider: &DirectionProvider) -> Result
     .ok_or("no path from the start to the end".into())
 }
 
-fn branch_points(maze: &[Vec<char>], provider: &DirectionProvider) -> Result<Vec<Position>> {
+fn branch_points(maze: &Maze, provider: &DirectionProvider) -> Result<Vec<Position>> {
     let mut result = vec![position_start(maze)?, position_end(maze)?];
-    for (r, row) in maze.iter().enumerate() {
-        for (c, _) in row.iter().enumerate() {
-            let pos = Position::new(c, r);
-            let adj = adjacent(maze, pos, provider);
-            if adj.len() > 2 {
-                result.push(pos);
-            }
+    for pos in maze.points() {
+        let adj = adjacent(maze, pos, provider);
+        if adj.len() > 2 {
+            result.push(pos);
         }
     }
     Ok(result)
 }
 
-fn adjacent(maze: &[Vec<char>], pos: Position, provider: &DirectionProvider) -> Vec<Position> {
-    let rows = maze.len();
-    let cols = maze[rows - 1].len();
-    let possible = Direction::ALL
+fn adjacent(maze: &Maze, pos: Position, provider: &DirectionProvider) -> Vec<Position> {
+    provider(maze[pos])
         .iter()
-        .filter_map(|dir| {
-            let p = pos.checked_step(*dir)?;
-            Some((*dir, p))
-        })
-        .filter(|(_, p)| p.x < cols && p.y < rows)
-        .collect::<HashMap<_, _>>();
-    provider(maze[pos.y][pos.x])
-        .iter()
-        .filter_map(|dir| possible.get(dir))
-        .filter(|Position { y: r, x: c }| maze[*r][*c] != MAP_FOREST)
-        .copied()
+        .filter_map(|dir| maze.neighbor(pos, *dir))
+        .filter(|(_, tile)| **tile != MAP_FOREST)
+        .map(|(p, _)| p)
         .collect::<Vec<_>>()
 }
 
-fn part1(maze: &[Vec<char>]) -> Result<usize> {
+fn part1(maze: &Maze) -> Result<usize> {
     let provider = |ch: char| -> Vec<Direction> {
         match ch {
             MAP_PATH => vec![
@@ -128,7 +112,7 @@ fn part1(maze: &[Vec<char>]) -> Result<usize> {
     find_longest_path(maze, &provider)
 }
 
-fn part2(maze: &[Vec<char>]) -> Result<usize> {
+fn part2(maze: &Maze) -> Result<usize> {
     let provider = |ch: char| -> Vec<Direction> {
         match ch {
             MAP_FOREST => vec![],
@@ -184,7 +168,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec<Vec<char>>> {
+    fn example() -> Result<Maze> {
         let input = [
             "#.#####################",
             "#.......#########...###",
