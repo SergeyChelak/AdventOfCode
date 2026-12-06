@@ -10,7 +10,7 @@ type Int = i32;
 type Coordinate = [Int; DIM];
 
 fn parse(input: &str) -> Result<Vec<Coordinate>> {
-    input.lines().map(parse_coordinate).collect()
+    Ok(parsing::lines_with(input, parse_coordinate)?)
 }
 
 fn part1(points: &[Coordinate]) -> Result<usize> {
@@ -54,16 +54,10 @@ fn distance(a: &Coordinate, b: &Coordinate) -> Int {
 }
 
 fn parse_coordinate(s: &str) -> Result<Coordinate> {
-    let coords = s
-        .split(',')
-        .map(|x| {
-            x.parse::<Int>()
-                .map_err(|_| format!("non integer coordinate value in `{s}`"))
-        })
-        .collect::<std::result::Result<Vec<Int>, _>>()?;
+    let coords = parsing::list::<Int>(s, ',')?;
     coords
         .try_into()
-        .map_err(|_| format!("invalid coordinate size: `{s}`").into())
+        .map_err(|_| format!("a point has {DIM} coordinates").into())
 }
 
 #[cfg(test)]
