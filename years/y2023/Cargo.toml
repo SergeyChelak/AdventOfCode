@@ -7,4 +7,5 @@ publish = false
 [dependencies]
 algo.workspace = true
 launcher.workspace = true
+num-integer.workspace = true
 parsing.workspace = true

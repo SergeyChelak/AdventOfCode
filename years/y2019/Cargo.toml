@@ -8,5 +8,6 @@ publish = false
 algo.workspace = true
 itertools.workspace = true
 launcher.workspace = true
+num-integer.workspace = true
 parsing.workspace = true
 mod_exp.workspace = true
