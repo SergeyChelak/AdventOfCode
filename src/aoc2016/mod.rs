@@ -1,4 +1,5 @@
 use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
+#[path = "../../years/y2016/src/assembunny_vm.rs"]
 mod assembunny_vm;
 
 mod day_12;
