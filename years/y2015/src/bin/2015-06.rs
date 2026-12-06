@@ -20,26 +20,16 @@ impl Command {
         } else if s.starts_with("toggle") {
             Ok(Self::Toggle)
         } else {
-            Err(format!("unexpected command `{s}`").into())
+            Err("unexpected command".into())
         }
     }
 }
 
 type Coordinate = Point2d<usize>;
 
-fn parse_coordinate(s: &str) -> Result<Coordinate> {
-    let items: Vec<&str> = s.split(',').collect();
-    let [x, y, ..] = items[..] else {
-        return Err(format!("unknown coordinate `{s}`").into());
-    };
-    let x = x
-        .parse::<usize>()
-        .map_err(|_| format!("wrong x value `{x}`, expected usize"))?;
-    let y = y
-        .parse::<usize>()
-        .map_err(|_| format!("wrong y value `{y}`, expected usize"))?;
+fn coordinate(x: usize, y: usize) -> Result<Coordinate> {
     if x >= DIM || y >= DIM {
-        return Err(format!("coordinate `{s}` is out of the grid").into());
+        return Err(format!("coordinate {x},{y} is out of the grid").into());
     }
     Ok(Coordinate::new(x, y))
 }
@@ -52,16 +42,11 @@ struct Instruction {
 
 impl Instruction {
     fn from_str(s: &str) -> Result<Self> {
-        let tokens: Vec<&str> = s.split(' ').collect();
-        if tokens.len() < 3 {
-            return Err(format!("unknown instruction `{s}`").into());
-        }
-        let from_str = tokens[tokens.len() - 3];
-        let to_str = tokens[tokens.len() - 1];
+        let [from_x, from_y, to_x, to_y]: [usize; 4] = parsing::exact_numbers(s)?;
         Ok(Self {
             command: Command::parse(s)?,
-            from: parse_coordinate(from_str)?,
-            to: parse_coordinate(to_str)?,
+            from: coordinate(from_x, from_y)?,
+            to: coordinate(to_x, to_y)?,
         })
     }
 }
@@ -71,7 +56,7 @@ type Lights = Grid<i32, usize>;
 const DIM: usize = 1000;
 
 fn parse(input: &str) -> Result<Vec<Instruction>> {
-    input.lines().map(Instruction::from_str).collect()
+    Ok(parsing::lines_with(input, Instruction::from_str)?)
 }
 
 fn create_lights() -> Result<Lights> {
