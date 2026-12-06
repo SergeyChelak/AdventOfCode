@@ -16,7 +16,7 @@ struct MachineConfiguration {
 }
 
 fn parse(input: &str) -> Result<Vec<MachineConfiguration>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(machines: &[MachineConfiguration]) -> Result<usize> {
@@ -76,7 +76,7 @@ impl FromStr for MachineConfiguration {
         )?;
         let buttons = iter.map(parse_csv).collect::<Result<Vec<_>>>()?;
         if buttons.iter().flatten().any(|x| *x >= joltage.len()) {
-            return Err(format!("a button without its joltage counter in `{value}`").into());
+            return Err("a button without its joltage counter".into());
         }
         Ok(Self {
             indicators,
@@ -87,10 +87,7 @@ impl FromStr for MachineConfiguration {
 }
 
 fn parse_csv(s: &str) -> Result<Vec<usize>> {
-    remove_first_and_last(s)
-        .split(',')
-        .map(|val| Ok(val.parse::<usize>()?))
-        .collect()
+    Ok(parsing::list(remove_first_and_last(s), ',')?)
 }
 
 fn parse_indicators(s: &str) -> usize {
