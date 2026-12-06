@@ -66,13 +66,9 @@ impl FromStr for Vector3d {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown vector `{value}`");
-        let values = value
-            .split(", ")
-            .map(|s| s.trim().parse::<Number>().map_err(|_| unknown()))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let values = parsing::list::<Number>(value, ", ")?;
         let [x, y, z, ..] = values[..] else {
-            return Err(unknown().into());
+            return Err("fewer than three coordinates of a vector".into());
         };
         Ok(Self { x, y, z })
     }
@@ -87,12 +83,10 @@ impl FromStr for Hailstone {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (position, velocity) = value
-            .split_once(" @ ")
-            .ok_or_else(|| format!("unknown hailstone `{value}`"))?;
+        let (position, velocity) = parsing::pair(value, " @ ")?;
         Ok(Self {
-            position: position.parse()?,
-            velocity: velocity.parse()?,
+            position: parsing::value(position)?,
+            velocity: parsing::value(velocity)?,
         })
     }
 }
@@ -104,10 +98,7 @@ impl Hailstone {
 }
 
 fn parse(input: &str) -> Result<Vec<Hailstone>> {
-    let hailstones = input
-        .lines()
-        .map(str::parse)
-        .collect::<Result<Vec<Hailstone>>>()?;
+    let hailstones = parsing::lines::<Hailstone>(input)?;
     if hailstones.is_empty() {
         return Err("no hailstones".into());
     }
