@@ -1,4 +1,5 @@
-use algo::{Permutable, String2IdMapper, bigger_option};
+use algo::{String2IdMapper, bigger_option};
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -15,14 +16,9 @@ struct Helper {
 }
 
 impl Helper {
-    #[allow(clippy::needless_range_loop)]
     fn calculate(&self) -> Result<i32> {
-        let mut arr: Vec<usize> = vec![0; self.count];
-        for i in 0..self.count {
-            arr[i] = i;
-        }
-        let val = arr
-            .permut_iter()
+        let val = (0..self.count)
+            .permutations(self.count)
             .map(|v| self.fit(&v))
             .fold(None, |acc, v| bigger_option(&acc, &v));
         val.ok_or("no seating arrangement is possible".into())
