@@ -10,17 +10,8 @@ struct Position {
 }
 
 fn parse(input: &str) -> Result<Position> {
-    let sentence = input.trim_end();
-    let unknown = || format!("no row and column of the code in `{sentence}`");
-    let (_, position) = sentence.split_once("row ").ok_or_else(unknown)?;
-    let (row, col) = position
-        .trim_end_matches('.')
-        .split_once(", column ")
-        .ok_or_else(unknown)?;
-    Ok(Position {
-        row: row.parse().map_err(|_| unknown())?,
-        col: col.parse().map_err(|_| unknown())?,
-    })
+    let [row, col]: [usize; 2] = parsing::exact_numbers(input)?;
+    Ok(Position { row, col })
 }
 
 fn calc_code(number: usize) -> usize {
