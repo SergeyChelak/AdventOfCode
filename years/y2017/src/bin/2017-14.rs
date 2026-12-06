@@ -1,3 +1,4 @@
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 use y2017::knot_hash::KnotHashable;
 
@@ -27,46 +28,38 @@ fn part1(key: &str) -> Result<u32> {
 }
 
 fn part2(key: &str) -> Result<usize> {
-    let mut matrix = make_matrix(key);
+    let mut disk = make_disk(key)?;
     let mut regions = 0;
-    for i in 0..matrix.len() {
-        for j in 0..matrix[i].len() {
-            if matrix[i][j] == 0 {
-                continue;
-            }
-            fill_region(&mut matrix, i, j);
-            regions += 1;
+    for square in disk.points() {
+        if disk[square] == 0 {
+            continue;
         }
+        fill_region(&mut disk, square);
+        regions += 1;
     }
     Ok(regions)
 }
 
-type Matrix = Vec<Vec<i32>>;
+type Point = Point2d<usize>;
+type Disk = Grid<i32, usize>;
 
-fn make_matrix(input: &str) -> Matrix {
-    (0..128)
+fn make_disk(input: &str) -> Result<Disk> {
+    let rows = (0..128)
         .map(|i| format!("{}-{i}", input))
         .map(|s| s.knot_hash())
-        .map(|hash| hash2binary(&hash))
-        .collect()
+        .map(|hash| hash2binary(&hash));
+    Ok(Grid::from_rows(rows)?)
 }
 
-fn fill_region(matrix: &mut Matrix, row: usize, col: usize) {
-    if matrix[row][col] == 0 {
+fn fill_region(disk: &mut Disk, square: Point) {
+    if disk[square] == 0 {
         return;
     }
-    matrix[row][col] = 0;
-    if row > 0 {
-        fill_region(matrix, row - 1, col);
-    }
-    if row < matrix.len() - 1 {
-        fill_region(matrix, row + 1, col);
-    }
-    if col > 0 {
-        fill_region(matrix, row, col - 1);
-    }
-    if col < matrix[row].len() - 1 {
-        fill_region(matrix, row, col + 1);
+    disk[square] = 0;
+    for direction in Direction::ALL {
+        if let Some((adjacent, _)) = disk.neighbor(square, direction) {
+            fill_region(disk, adjacent);
+        }
     }
 }
 
