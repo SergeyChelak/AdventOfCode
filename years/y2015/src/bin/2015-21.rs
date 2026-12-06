@@ -158,14 +158,13 @@ impl Player {
 fn parse(input: &str) -> Result<Player> {
     let (mut hit_points, mut damage, mut armor) = (None, None, None);
     for line in input.lines() {
-        let unknown = || format!("unknown statistic of the boss `{line}`");
-        let (name, value) = line.split_once(": ").ok_or_else(unknown)?;
-        let value = value.parse::<i32>().map_err(|_| unknown())?;
+        let (name, value) = parsing::pair(line, ": ")?;
+        let value = parsing::value::<i32>(value)?;
         match name {
             "Hit Points" => hit_points = Some(value),
             "Damage" => damage = Some(value),
             "Armor" => armor = Some(value),
-            _ => return Err(unknown().into()),
+            _ => return Err(format!("unknown statistic of the boss `{name}`").into()),
         }
     }
     Ok(Player {
