@@ -20,18 +20,12 @@ impl FromStr for Fold {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown fold `{value}`");
-        let (axe, num) = value
-            .strip_prefix("fold along")
-            .ok_or_else(unknown)?
-            .trim()
-            .split_once('=')
-            .ok_or_else(unknown)?;
-        let num = num.parse::<Int>().map_err(|_| unknown())?;
-        match axe {
-            "x" => Ok(Fold::Left(num)),
-            "y" => Ok(Fold::Up(num)),
-            _ => Err(unknown().into()),
+        let (fold, num) = parsing::pair(value, '=')?;
+        let num = parsing::value::<Int>(num)?;
+        match fold {
+            "fold along x" => Ok(Fold::Left(num)),
+            "fold along y" => Ok(Fold::Up(num)),
+            _ => Err(format!("unknown fold `{fold}`").into()),
         }
     }
 }
@@ -46,19 +40,8 @@ fn parse(data: &str) -> Result<Paper> {
         .split_once("\n\n")
         .ok_or("no empty line between dots and folds")?;
 
-    let dots = dots
-        .split('\n')
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .map(|s| Ok(s.parse::<Dot>()?))
-        .collect::<Result<Vec<_>>>()?;
-
-    let folds = folds
-        .split('\n')
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .map(str::parse)
-        .collect::<Result<Vec<_>>>()?;
+    let dots = parsing::lines_with(dots, parsing::value::<Dot>)?;
+    let folds = parsing::lines_with(folds, parsing::value::<Fold>)?;
 
     Ok(Paper { dots, folds })
 }
