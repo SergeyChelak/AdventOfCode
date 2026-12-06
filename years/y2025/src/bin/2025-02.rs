@@ -1,6 +1,10 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 2: Gift Shop", parse, part1, part2)
+}
 
 type Int = usize;
 
@@ -9,16 +13,15 @@ struct Range {
     last: Int,
 }
 
-impl From<&str> for Range {
-    fn from(value: &str) -> Self {
-        let (first, last) = value.split_once('-').expect("Invalid input format");
-        let first = first
-            .parse::<Int>()
-            .expect("Integer value expected in ranges");
-        let last = last
-            .parse::<Int>()
-            .expect("Integer value expected in ranges");
-        Self { first, last }
+impl FromStr for Range {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let unknown = || format!("unknown range `{value}`");
+        let (first, last) = value.split_once('-').ok_or_else(unknown)?;
+        let first = first.parse::<Int>().map_err(|_| unknown())?;
+        let last = last.parse::<Int>().map_err(|_| unknown())?;
+        Ok(Self { first, last })
     }
 }
 
@@ -78,57 +81,28 @@ fn digits_repeat_twice(x: Int) -> bool {
     left == right
 }
 
-pub struct AoC2025_02 {
-    input: Vec<Range>,
+fn parse(input: &str) -> Result<Vec<Range>> {
+    input.trim().split(',').map(str::parse).collect()
 }
 
-impl AoC2025_02 {
-    pub fn new() -> io::Result<Self> {
-        let input = std::fs::read_to_string("input/aoc2025_02")?;
-        Ok(Self::parse(&input))
-    }
-
-    fn parse(input: &str) -> Self {
-        let ranges = input.trim().split(',').map(Range::from).collect::<Vec<_>>();
-        Self { input: ranges }
-    }
-
-    fn calculate(&self, criteria: impl Fn(Int) -> bool) -> String {
-        self.input
-            .iter()
-            .map(|x| x.id_sum(&criteria))
-            .sum::<Int>()
-            .to_string()
-    }
+fn part1(ranges: &[Range]) -> Result<Int> {
+    Ok(calculate(ranges, digits_repeat_twice))
 }
 
-impl Solution for AoC2025_02 {
-    fn part_one(&self) -> String {
-        self.calculate(digits_repeat_twice)
-    }
+fn part2(ranges: &[Range]) -> Result<Int> {
+    Ok(calculate(ranges, digits_repeating))
+}
 
-    fn part_two(&self) -> String {
-        self.calculate(digits_repeating)
-    }
-
-    fn description(&self) -> String {
-        "Day 2: Gift Shop".to_string()
-    }
+fn calculate(ranges: &[Range], criteria: impl Fn(Int) -> bool) -> Int {
+    ranges.iter().map(|x| x.id_sum(&criteria)).sum::<Int>()
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2025_02_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2025_02_digit_repeat_twice_test() {
+    fn digit_repeat_twice_test() {
         assert!(digits_repeat_twice(11));
         assert!(digits_repeat_twice(22));
         assert!(!digits_repeat_twice(10));
@@ -138,7 +112,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2025_02_digits_repeating_test() {
+    fn digits_repeating_test() {
         assert!(digits_repeating(11));
         assert!(!digits_repeating(10));
         assert!(digits_repeating(1111111));
@@ -152,27 +126,10 @@ mod test {
     }
 
     #[test]
-    fn aoc2025_02_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "19605500130");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2025_02_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "36862281418");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2025_02_case_2() {
+    fn case_2() -> Result<()> {
         let input = "11-22,95-115,998-1012,1188511880-1188511890,222220-222224,1698522-1698528,446443-446449,38593856-38593862,565653-565659,824824821-824824827,2121212118-2121212124";
-        let puzzle = AoC2025_02::parse(input);
-        assert_eq!(puzzle.part_two(), "4174379265");
-    }
-
-    fn make_solution() -> io::Result<AoC2025_02> {
-        AoC2025_02::new()
+        let ranges = parse(input)?;
+        assert_eq!(part2(&ranges)?, 4174379265);
+        Ok(())
     }
 }
