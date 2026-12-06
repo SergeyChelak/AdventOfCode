@@ -1,3 +1,4 @@
+use algo::Grid;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -27,23 +28,10 @@ impl TryFrom<char> for Acre {
     }
 }
 
-type Area = Vec<Vec<Acre>>;
+type Area = Grid<Acre, usize>;
 
 fn parse(input: &str) -> Result<Area> {
-    let lines = input.lines().collect::<Vec<_>>();
-    let mut result = Vec::with_capacity(lines.len());
-    for array in lines {
-        let mut row = Vec::with_capacity(array.len());
-        for value in array.chars() {
-            let acre = Acre::try_from(value)?;
-            row.push(acre);
-        }
-        result.push(row);
-    }
-    if result.iter().any(|row| row.len() != result[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(result)
+    input.parse::<Grid<char, usize>>()?.try_map(Acre::try_from)
 }
 
 fn compute(area: &Area, minutes: usize) -> usize {
@@ -82,49 +70,17 @@ fn part2(area: &Area) -> Result<usize> {
 }
 
 fn update(input: &Area) -> Area {
-    let mut adj = Vec::<Acre>::with_capacity(8);
     let mut output = input.clone();
-    let rows = input.len();
-    for (row, arr) in input.iter().enumerate() {
-        let cols = arr.len();
-        for (col, value) in arr.iter().enumerate() {
-            adj.clear();
-            let up = row > 0;
-            let left = col > 0;
-            let down = row < rows - 1;
-            let right = col < cols - 1;
-            if up {
-                adj.push(input[row - 1][col])
-            }
-            if down {
-                adj.push(input[row + 1][col])
-            }
-            if left {
-                adj.push(input[row][col - 1])
-            }
-            if right {
-                adj.push(input[row][col + 1])
-            }
-            if up && left {
-                adj.push(input[row - 1][col - 1])
-            }
-            if up && right {
-                adj.push(input[row - 1][col + 1])
-            }
-            if down && left {
-                adj.push(input[row + 1][col - 1])
-            }
-            if down && right {
-                adj.push(input[row + 1][col + 1])
-            }
-            let (mut trees, mut lumberyard) = (0, 0);
-            adj.iter().for_each(|x| match x {
+    for (point, value) in input.iter() {
+        let (mut trees, mut lumberyard) = (0, 0);
+        input
+            .neighbors_with_diagonals(point)
+            .for_each(|(_, adjacent)| match adjacent {
                 Acre::Trees => trees += 1,
                 Acre::Lumberyard => lumberyard += 1,
                 _ => {}
             });
-            output[row][col] = next_acre(*value, trees, lumberyard);
-        }
+        output[point] = next_acre(*value, trees, lumberyard);
     }
     output
 }
@@ -149,7 +105,7 @@ fn resource_value(input: &Area) -> usize {
 }
 
 fn count(input: &Area, value: Acre) -> usize {
-    input.iter().flatten().filter(|&x| *x == value).count()
+    input.cells().filter(|&x| *x == value).count()
 }
 
 fn hash(area: &Area) -> u64 {
