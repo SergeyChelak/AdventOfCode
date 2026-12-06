@@ -1,9 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::{Direction, Point2d, Vec2};
+use algo::{Direction, Point2d, Vec2};
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::fs::read_to_string;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 15: Warehouse Woes", parse, part1, part2)
+}
 
 type Position = Point2d<usize>;
 
@@ -15,62 +17,76 @@ const BOX: char = 'O';
 const BOX_L: char = '[';
 const BOX_R: char = ']';
 
-pub struct AoC2024_15 {
+struct Warehouse {
     map: Vec2<char>,
     path: Vec<Direction>,
 }
 
-impl AoC2024_15 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2024_15")?;
-        Ok(Self::with_string(&input))
-    }
-
-    fn with_string<T: AsRef<str>>(input: T) -> Self {
-        let (map, path) = input.as_ref().split_once("\n\n").expect("Invalid input");
-        let map = map
-            .split('\n')
-            .map(|s| s.chars().collect::<Vec<_>>())
-            .collect::<Vec<_>>();
-        let path = path
-            .split('\n')
-            .map(|s| s.trim())
-            .flat_map(|s| s.chars())
-            .map(|ch| match ch {
-                'v' => Direction::Down,
-                '>' => Direction::Right,
-                '^' => Direction::Up,
-                '<' => Direction::Left,
-                _ => panic!("unexpected path character {ch}"),
-            })
-            .collect::<Vec<_>>();
-        Self { map, path }
-    }
+fn parse(input: &str) -> Result<Warehouse> {
+    let (map, path) = input
+        .split_once("\n\n")
+        .ok_or("no empty line between the map and the path")?;
+    let map = map
+        .split('\n')
+        .map(|s| s.chars().collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    check_map(&map)?;
+    let path = path
+        .split('\n')
+        .map(|s| s.trim())
+        .flat_map(|s| s.chars())
+        .map(|ch| match ch {
+            'v' => Ok(Direction::Down),
+            '>' => Ok(Direction::Right),
+            '^' => Ok(Direction::Up),
+            '<' => Ok(Direction::Left),
+            _ => Err(format!("unexpected path character `{ch}`").into()),
+        })
+        .collect::<Result<Vec<_>>>()?;
+    Ok(Warehouse { map, path })
 }
 
-impl Solution for AoC2024_15 {
-    fn part_one(&self) -> String {
-        let mut map = self.map.clone();
-        let mut pos = get_robot_position(&map).expect("robot position not found");
-        map[pos.y][pos.x] = EMPTY;
-        for dir in &self.path {
-            simple_move(&mut map, &mut pos, *dir);
-        }
-        calc_gps_sum(&map).to_string()
+/// What the moves rely on: known tiles, one robot, walls all around.
+fn check_map(map: &[Vec<char>]) -> Result<()> {
+    let mut tiles = map.iter().flatten();
+    if let Some(ch) = tiles.find(|ch| ![ROBOT, WALL, EMPTY, BOX].contains(ch)) {
+        return Err(format!("unexpected map character `{ch}`").into());
     }
+    if map.iter().flatten().filter(|ch| **ch == ROBOT).count() != 1 {
+        return Err("one robot is expected on the map".into());
+    }
+    if map.iter().any(|row| row.len() != map[0].len()) {
+        return Err("lines of different length".into());
+    }
+    let is_wall = |ch: &char| *ch == WALL;
+    let is_enclosed = map[0].iter().all(is_wall)
+        && map[map.len() - 1].iter().all(is_wall)
+        && map
+            .iter()
+            .all(|row| row.first() == Some(&WALL) && row.last() == Some(&WALL));
+    if !is_enclosed {
+        return Err("the map is not surrounded by walls".into());
+    }
+    Ok(())
+}
 
-    fn part_two(&self) -> String {
-        let mut map = expand_map(&self.map);
-        let mut pos = get_robot_position(&map).expect("robot position not found");
-        for dir in &self.path {
-            wide_move(&mut map, &mut pos, *dir);
-        }
-        calc_gps_sum(&map).to_string()
+fn part1(warehouse: &Warehouse) -> Result<usize> {
+    let mut map = warehouse.map.clone();
+    let mut pos = get_robot_position(&map).expect("robot position not found");
+    map[pos.y][pos.x] = EMPTY;
+    for dir in &warehouse.path {
+        simple_move(&mut map, &mut pos, *dir);
     }
+    Ok(calc_gps_sum(&map))
+}
 
-    fn description(&self) -> String {
-        "2024/Day 15: Warehouse Woes".to_string()
+fn part2(warehouse: &Warehouse) -> Result<usize> {
+    let mut map = expand_map(&warehouse.map);
+    let mut pos = get_robot_position(&map).expect("robot position not found");
+    for dir in &warehouse.path {
+        wide_move(&mut map, &mut pos, *dir);
     }
+    Ok(calc_gps_sum(&map))
 }
 
 fn expand_map(map: &[Vec<char>]) -> Vec2<char> {
@@ -219,37 +235,11 @@ fn calc_gps_sum(map: &[Vec<char>]) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_15_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.map.is_empty());
-        assert!(!sol.path.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_15_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "1509074");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_15_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1521453");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2024_15> {
-        AoC2024_15::new()
-    }
-
-    #[test]
-    fn aoc2024_15_small_case_1() {
+    fn small_case_1() -> Result<()> {
         let input = "########
 #..O.O.#
 ##@.O..#
@@ -260,12 +250,13 @@ mod test {
 ########
 
 <^^>>>vv<v>>v<<";
-        let puzzle = AoC2024_15::with_string(input);
-        assert_eq!("2028", puzzle.part_one());
+        let warehouse = parse(input)?;
+        assert_eq!(2028, part1(&warehouse)?);
+        Ok(())
     }
 
     #[test]
-    fn aoc2024_15_small_case_2() {
+    fn small_case_2() -> Result<()> {
         let input = "##########
 #..O..O.O#
 #......O.#
@@ -287,12 +278,13 @@ vvv<<^>^v^^><<>>><>^<<><^vv^^<>vvv<>><^^v>^>vv<>v<<<<v<^v>^<^^>>>^<v<v
 <><^^>^^^<><vvvvv^v<v<<>^v<v>v<<^><<><<><<<^^<<<^<<>><<><^^^>^^<>^>v<>
 ^^>vv<^v^v<vv>^<><v<^v>^^^>>>^^vvv^>vvv<>>>^<^>>>>>^<<^v>^vvv<>^<><<v>
 v^^>>><<^^<>>^v^<v^vv<>v^<<>^<^v^v><^<<<><<^<v><v<>vv>>v><v^<vv<>v^<<^";
-        let puzzle = AoC2024_15::with_string(input);
-        assert_eq!("9021", puzzle.part_two());
+        let warehouse = parse(input)?;
+        assert_eq!(9021, part2(&warehouse)?);
+        Ok(())
     }
 
     #[test]
-    fn aoc2024_15_large_gps_check() {
+    fn large_gps_check() {
         let map = "####################
 ##[].......[].[][]##
 ##[]...........[].##
