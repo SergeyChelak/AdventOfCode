@@ -1,7 +1,7 @@
-use algo::{Direction, Grid, Point2d};
+use algo::{Direction, Grid, Point2d, search};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 fn main() -> ExitCode {
     launcher::run("Day 16: The Floor Will Be Lava", parse, part1, part2)
@@ -54,25 +54,9 @@ fn next(contraption: &Contraption, beam: &Beam) -> Vec<Beam> {
 }
 
 fn energized(contraption: &Contraption, start: Beam) -> usize {
-    let mut energized = HashSet::from([start]);
-    let mut beams = VecDeque::from([start]);
-    while !beams.is_empty() {
-        let beam = beams
-            .pop_front()
-            .expect("Beams must contain 1 item at least");
-        for next in next(contraption, &beam) {
-            if energized.contains(&next) {
-                continue;
-            }
-            energized.insert(next);
-            beams.push_back(next);
-        }
-    }
-    energized
-        .iter()
-        .map(|beam| beam.loc)
-        .collect::<HashSet<_>>()
-        .len()
+    let beams = search::reachable([start], |beam| next(contraption, beam));
+    let energized: HashSet<_> = beams.map(|(beam, _)| beam.loc).collect();
+    energized.len()
 }
 
 fn part1(contraption: &Contraption) -> Result<usize> {
