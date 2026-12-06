@@ -115,14 +115,8 @@ impl FromStr for Passport {
 
     fn from_str(value: &str) -> Result<Self> {
         let mut passport = Passport::default();
-        for s in value
-            .split("\n")
-            .filter(|x| !x.is_empty())
-            .flat_map(|x| x.split(" "))
-        {
-            let (key, value) = s
-                .split_once(":")
-                .ok_or_else(|| format!("invalid pair `{s}` in a passport"))?;
+        for field in value.split_whitespace() {
+            let (key, value) = parsing::pair(field, ':')?;
             let value = value.to_string();
             match key {
                 "byr" => passport.byr = Some(value),
@@ -140,7 +134,7 @@ impl FromStr for Passport {
 }
 
 fn parse(input: &str) -> Result<Vec<Passport>> {
-    input.split("\n\n").map(str::parse).collect()
+    Ok(parsing::blocks(input)?)
 }
 
 fn valid_count(passports: &[Passport], criteria: impl Fn(&Passport) -> bool) -> usize {
