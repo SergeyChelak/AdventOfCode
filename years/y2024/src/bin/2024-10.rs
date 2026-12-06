@@ -1,7 +1,5 @@
-use algo::{Grid, Point2d};
+use algo::{Grid, Point2d, search};
 use launcher::{ExitCode, Result};
-
-use std::collections::HashSet;
 
 fn main() -> ExitCode {
     launcher::run("Day 10: Hoof It", parse, part1, part2)
@@ -20,7 +18,7 @@ fn parse(input: &str) -> Result<TopographicMap> {
 fn part1(map: &TopographicMap) -> Result<usize> {
     let sum = find_trailheads(map)
         .iter()
-        .map(|coord| trailhead_value(map, *coord, SearchMode::Score))
+        .map(|coord| trailhead_score(map, *coord))
         .sum::<usize>();
     Ok(sum)
 }
@@ -28,7 +26,7 @@ fn part1(map: &TopographicMap) -> Result<usize> {
 fn part2(map: &TopographicMap) -> Result<usize> {
     let sum = find_trailheads(map)
         .iter()
-        .map(|coord| trailhead_value(map, *coord, SearchMode::Rate))
+        .map(|coord| trailhead_rating(map, *coord))
         .sum::<usize>();
     Ok(sum)
 }
@@ -42,33 +40,23 @@ fn find_trailheads(map: &TopographicMap) -> Vec<Coordinate> {
         .collect()
 }
 
-enum SearchMode {
-    Score,
-    Rate,
+fn trailhead_score(map: &TopographicMap, start: Coordinate) -> usize {
+    assert!(map[start] == 0);
+    let reachable = search::reachable([start], |coordinate| get_adjacent(map, *coordinate));
+    let peaks = reachable.filter(|(coordinate, _)| map[*coordinate] == 9);
+    peaks.count()
 }
 
-fn trailhead_value(map: &TopographicMap, start: Coordinate, mode: SearchMode) -> usize {
+fn trailhead_rating(map: &TopographicMap, start: Coordinate) -> usize {
     assert!(map[start] == 0);
     let mut stack = vec![start];
-    let mut visited: HashSet<Coordinate> = HashSet::new();
     let mut count = 0;
     while let Some(coordinate) = stack.pop() {
-        if matches!(mode, SearchMode::Score) {
-            visited.insert(coordinate);
-        }
         if map[coordinate] == 9 {
             count += 1;
             continue;
         }
-        get_adjacent(map, coordinate)
-            .iter()
-            .filter(|c| match mode {
-                SearchMode::Score => !visited.contains(c),
-                SearchMode::Rate => true,
-            })
-            .for_each(|c| {
-                stack.push(*c);
-            });
+        stack.extend(get_adjacent(map, coordinate));
     }
     count
 }
