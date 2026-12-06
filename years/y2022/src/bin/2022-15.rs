@@ -1,6 +1,5 @@
 use algo::{Point2d, bounds};
 use launcher::{ExitCode, Result};
-use regex::Regex;
 
 fn main() -> ExitCode {
     launcher::run("Day 15: Beacon Exclusion Zone", parse, part1, part2)
@@ -28,27 +27,13 @@ impl Element {
 }
 
 fn parse(data: &str) -> Result<Vec<Element>> {
-    let Ok(regex) = Regex::new(r"-?\d+") else {
-        panic!("Invalid regexp")
-    };
-    let elements = data
-        .lines()
-        .filter(|x| !x.is_empty())
-        .map(|s| {
-            let unknown = || format!("unknown sensor `{s}`");
-            let arr = regex
-                .find_iter(s)
-                .map(|x| x.as_str().parse::<Int>().map_err(|_| unknown()))
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            if arr.len() != 4 {
-                return Err(unknown().into());
-            }
-            Ok(Element {
-                sensor: Point::new(arr[0], arr[1]),
-                beacon: Point2d::new(arr[2], arr[3]),
-            })
+    let elements = parsing::lines_with(data, |line| -> Result<Element> {
+        let [sensor_x, sensor_y, beacon_x, beacon_y]: [Int; 4] = parsing::exact_numbers(line)?;
+        Ok(Element {
+            sensor: Point::new(sensor_x, sensor_y),
+            beacon: Point::new(beacon_x, beacon_y),
         })
-        .collect::<Result<Vec<_>>>()?;
+    })?;
     if elements.is_empty() {
         return Err("no sensors".into());
     }
