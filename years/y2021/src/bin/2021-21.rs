@@ -12,19 +12,14 @@ struct StartingPositions {
 }
 
 fn parse(input: &str) -> Result<StartingPositions> {
-    let position = |s: &str| -> Result<usize> {
-        let unknown = || format!("unknown starting position `{s}`");
-        let (_, val) = s.split_once(": ").ok_or_else(unknown)?;
-        Ok(val.parse::<usize>().map_err(|_| unknown())?)
-    };
-    let mut lines = input.lines();
-    let (Some(first), Some(second)) = (lines.next(), lines.next()) else {
+    let positions = parsing::lines_with(input, |line| -> Result<usize> {
+        let (_player, position) = parsing::pair(line, ": ")?;
+        Ok(parsing::value(position)?)
+    })?;
+    let &[first, second] = positions.as_slice() else {
         return Err("starting positions of two players are expected".into());
     };
-    Ok(StartingPositions {
-        first: position(first)?,
-        second: position(second)?,
-    })
+    Ok(StartingPositions { first, second })
 }
 
 fn part1(start: &StartingPositions) -> Result<usize> {
