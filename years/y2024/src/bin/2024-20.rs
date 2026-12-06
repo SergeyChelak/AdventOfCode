@@ -1,7 +1,7 @@
-use algo::{Grid, Point2d};
+use algo::{Grid, Point2d, search};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 20: Race Condition", parse, part1, part2)
@@ -75,24 +75,9 @@ fn part2(map: &Racetrack) -> Result<usize> {
 }
 
 fn distances_with_bfs(map: &Racetrack, start: Position) -> HashMap<Position, usize> {
-    let mut queue = VecDeque::new();
-    queue.push_back(start);
-
-    let mut distances = HashMap::new();
-    distances.insert(start, 0usize);
-
-    while let Some(elem) = queue.pop_front() {
-        let dist = *distances.get(&elem).expect("check code (1)");
-        for (next, tile) in map.neighbors(elem) {
-            if *tile == WALL {
-                continue;
-            }
-            if distances.contains_key(&next) {
-                continue;
-            }
-            distances.insert(next, 1 + dist);
-            queue.push_back(next);
-        }
-    }
-    distances
+    let track = |from: &Position| {
+        let tiles = map.neighbors(*from).filter(|(_, tile)| **tile != WALL);
+        tiles.map(|(next, _)| next)
+    };
+    search::reachable([start], track).collect()
 }
