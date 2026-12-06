@@ -1,6 +1,7 @@
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
+use std::str::FromStr;
 
 use chrono::{NaiveDateTime, Timelike};
 
@@ -14,26 +15,26 @@ enum Event {
     Asleep(NaiveDateTime),
 }
 
-impl Event {
+impl FromStr for Event {
+    type Err = launcher::Error;
+
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown record `{s}`");
-        let index = s.find(']').ok_or_else(unknown)?;
-        let formatted_date = s.get(1..index).ok_or_else(unknown)?;
-        let date = NaiveDateTime::parse_from_str(formatted_date, "%Y-%m-%d %H:%M")
-            .map_err(|_| unknown())?;
-        let tokens = s[index + 1..].trim().split(' ').collect::<Vec<&str>>();
-        match tokens[0] {
-            "wakes" => Ok(Self::WakeUp(date)),
-            "falls" => Ok(Self::Asleep(date)),
-            "Guard" => {
-                let id = tokens
-                    .get(1)
-                    .and_then(|id| id.strip_prefix('#'))
-                    .and_then(|id| id.parse::<usize>().ok())
-                    .ok_or_else(unknown)?;
-                Ok(Self::Begin(id))
+        let (date, event) = parsing::pair(s, "] ")?;
+        let date = date
+            .strip_prefix('[')
+            .ok_or("the time of a record should be in brackets")?;
+        let date = NaiveDateTime::parse_from_str(date, "%Y-%m-%d %H:%M")?;
+        let tokens = event.split(' ').collect::<Vec<&str>>();
+        match tokens.as_slice() {
+            ["wakes", ..] => Ok(Self::WakeUp(date)),
+            ["falls", ..] => Ok(Self::Asleep(date)),
+            ["Guard", id, ..] => {
+                let id = id
+                    .strip_prefix('#')
+                    .ok_or("the id of a guard should begin with `#`")?;
+                Ok(Self::Begin(parsing::value(id)?))
             }
-            _ => Err(format!("unexpected token `{}`", tokens[0]).into()),
+            _ => Err("unknown event".into()),
         }
     }
 }
@@ -43,7 +44,8 @@ type Stat = [usize; 60];
 fn parse(input: &str) -> Result<Vec<Event>> {
     let mut records = input.lines().collect::<Vec<_>>();
     records.sort();
-    records.into_iter().map(Event::from_str).collect()
+    let events = records.into_iter().map(parsing::value);
+    Ok(events.collect::<parsing::Result<_>>()?)
 }
 
 fn calc_timeline(records: &[Event]) -> Result<HashMap<usize, Stat>> {
