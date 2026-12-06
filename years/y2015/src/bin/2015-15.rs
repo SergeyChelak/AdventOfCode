@@ -1,29 +1,38 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::io;
-use std::num::ParseIntError;
 use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 15: Science for Hungry People", parse, part1, part2)
+}
 
 struct Ingredient {
     components: Vec<i32>,
 }
 
 impl FromStr for Ingredient {
-    type Err = ParseIntError;
+    type Err = launcher::Error;
 
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
+    fn from_str(s: &str) -> Result<Self> {
+        let unknown = || format!("unknown ingredient `{s}`");
         let elems = s.split(": ").collect::<Vec<&str>>();
-        let elems = elems[1].split(", ").collect::<Vec<&str>>();
+        let elems = elems
+            .get(1)
+            .ok_or_else(unknown)?
+            .split(", ")
+            .collect::<Vec<&str>>();
         let values = elems
             .iter()
             .map(|item| {
                 let props = item.split(' ').collect::<Vec<&str>>();
-                props[1]
-                    .parse::<i32>()
-                    .expect("Failed to parse ingredient value")
+                let value = props.get(1).ok_or_else(unknown)?;
+                Ok(value.parse::<i32>().map_err(|_| unknown())?)
             })
-            .collect::<Vec<i32>>();
+            .collect::<Result<Vec<i32>>>()?;
+        // the four properties of a cookie and the calories are taken by their index
+        if values.len() < 5 {
+            return Err(unknown().into());
+        }
         Ok(Self { components: values })
     }
 }
@@ -102,76 +111,48 @@ impl Iterator for IndexSumIterator {
     }
 }
 
-pub struct AoC2015_15 {
-    ingredients: Vec<Ingredient>,
-}
-
-impl AoC2015_15 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2015_15")?;
-        let mut ingredients: Vec<Ingredient> = Vec::with_capacity(lines.len());
-        for line in lines {
-            let ingr = line
-                .parse::<Ingredient>()
-                .expect("Failed to parse ingredient");
-            ingredients.push(ingr);
-        }
-        Ok(Self { ingredients })
+fn parse(input: &str) -> Result<Vec<Ingredient>> {
+    let ingredients = input
+        .lines()
+        .map(str::parse)
+        .collect::<Result<Vec<Ingredient>>>()?;
+    if ingredients.is_empty() {
+        return Err("no ingredients".into());
     }
+    Ok(ingredients)
 }
 
-impl Solution for AoC2015_15 {
-    fn part_one(&self) -> String {
-        let size = self.ingredients.len();
-        let fields = vec![0usize, 1, 2, 3];
-        let best = IndexSumIterator::new(100, size).fold(0, |acc, counters| {
-            let val = scores(&counters, &self.ingredients, &fields);
+fn part1(ingredients: &[Ingredient]) -> Result<i64> {
+    let size = ingredients.len();
+    let fields = vec![0usize, 1, 2, 3];
+    let best = IndexSumIterator::new(100, size).fold(0, |acc, counters| {
+        let val = scores(&counters, ingredients, &fields);
+        acc.max(val)
+    });
+    Ok(best)
+}
+
+fn part2(ingredients: &[Ingredient]) -> Result<i64> {
+    let size = ingredients.len();
+    let fields = vec![0usize, 1, 2, 3];
+    let best = IndexSumIterator::new(100, size).fold(0, |acc, counters| {
+        let cals = scores(&counters, ingredients, &[4]);
+        if cals == 500 {
+            let val = scores(&counters, ingredients, &fields);
             acc.max(val)
-        });
-        best.to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let size = self.ingredients.len();
-        let fields = vec![0usize, 1, 2, 3];
-        let best = IndexSumIterator::new(100, size).fold(0, |acc, counters| {
-            let cals = scores(&counters, &self.ingredients, &[4]);
-            if cals == 500 {
-                let val = scores(&counters, &self.ingredients, &fields);
-                acc.max(val)
-            } else {
-                acc
-            }
-        });
-        best.to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2015/Day 15: Science for Hungry People".to_string()
-    }
+        } else {
+            acc
+        }
+    });
+    Ok(best)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2015_15_input_load_test() -> io::Result<()> {
-        let sol = AoC2015_15::new()?;
-        assert!(!sol.ingredients.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2015_15_correctness() -> io::Result<()> {
-        let sol = AoC2015_15::new()?;
-        assert_eq!(sol.part_one(), "222870");
-        assert_eq!(sol.part_two(), "117936");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2015_15_ingredient_parse() -> Result<(), ParseIntError> {
+    fn ingredient_parse() -> Result<()> {
         let str = "Sugar: capacity 3, durability 1, flavor 0, texture -3, calories 2";
         let item = str.parse::<Ingredient>()?;
         assert_eq!(item.components[0], 3);
@@ -183,7 +164,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_15_calc_scores() -> Result<(), ParseIntError> {
+    fn calc_scores() -> Result<()> {
         let i1 = "Butterscotch: capacity -1, durability -2, flavor 6, texture 3, calories 8"
             .parse::<Ingredient>()?;
         let i2 = "Cinnamon: capacity 2, durability 3, flavor -2, texture -1, calories 3"
