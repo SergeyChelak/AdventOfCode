@@ -1,4 +1,4 @@
-use algo::Combinable;
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -15,15 +15,16 @@ fn parse(input: &str) -> Result<Vec<usize>> {
         .collect()
 }
 
-// `combination_iter` exists for a vector only, so the weights are not taken as a slice
-fn accommodate_boxes(weights: &Vec<usize>, trunks: usize) -> Option<usize> {
+fn accommodate_boxes(weights: &[usize], trunks: usize) -> Option<usize> {
     let mut result: Option<usize> = None;
     let sum: usize = weights.iter().sum();
     if sum.is_multiple_of(trunks) {
         let target = sum / trunks;
         for k in 1..=weights.len() {
             result = weights
-                .combination_iter(k)
+                .iter()
+                .copied()
+                .combinations(k)
                 .filter(|arr| arr.iter().sum::<usize>() == target)
                 .map(|arr| arr.iter().product())
                 .min();
@@ -35,10 +36,10 @@ fn accommodate_boxes(weights: &Vec<usize>, trunks: usize) -> Option<usize> {
     result
 }
 
-fn part1(weights: &Vec<usize>) -> Result<usize> {
+fn part1(weights: &[usize]) -> Result<usize> {
     accommodate_boxes(weights, 3).ok_or("can't divide input weights with equal parts".into())
 }
 
-fn part2(weights: &Vec<usize>) -> Result<usize> {
+fn part2(weights: &[usize]) -> Result<usize> {
     accommodate_boxes(weights, 4).ok_or("can't divide input weights with equal parts".into())
 }
