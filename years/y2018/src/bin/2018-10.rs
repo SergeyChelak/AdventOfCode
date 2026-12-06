@@ -1,4 +1,4 @@
-use algo::{Bounds, Point2d, bounds, normalize_with_bounds, remove_first_and_last};
+use algo::{Bounds, Point2d, bounds, normalize_with_bounds};
 use launcher::{Context, ExitCode, NoAnswer, Result};
 
 fn main() -> ExitCode {
@@ -29,7 +29,7 @@ impl Point {
             .split_once('=')
             .ok_or_else(|| format!("'=' not found in `{s}`"))?
             .1;
-        s = remove_first_and_last(s);
+        s = parsing::enclosed(s, '<', '>')?;
         Ok(s.parse()?)
     }
 }
