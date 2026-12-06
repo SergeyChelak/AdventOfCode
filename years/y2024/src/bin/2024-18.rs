@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -9,6 +9,7 @@ fn main() -> ExitCode {
 
 type Int = isize;
 type Position = Point2d<Int>;
+type CorruptionMap = Grid<bool, Int>;
 
 struct MemorySpace {
     coordinates: Vec<Position>,
@@ -17,12 +18,12 @@ struct MemorySpace {
 }
 
 impl MemorySpace {
-    fn make_map(&self, limit: usize) -> Vec2<bool> {
+    fn make_map(&self, limit: usize) -> Result<CorruptionMap> {
         build_map(
             &self.coordinates,
             limit,
-            self.target.y + 1,
             self.target.x + 1,
+            self.target.y + 1,
         )
     }
 }
@@ -38,10 +39,10 @@ fn parse_memory_space(input: &str, target: Position, limit: usize) -> Result<Mem
         .filter(|s| !s.is_empty())
         .map(|s| {
             let unknown = || format!("unknown coordinates `{s}`");
-            let (r, c) = s.split_once(',').ok_or_else(unknown)?;
-            let y = r.parse::<Int>().map_err(|_| unknown())?;
-            let x = c.parse::<Int>().map_err(|_| unknown())?;
-            Ok(Position { y, x })
+            let (x, y) = s.split_once(',').ok_or_else(unknown)?;
+            let x = x.parse::<Int>().map_err(|_| unknown())?;
+            let y = y.parse::<Int>().map_err(|_| unknown())?;
+            Ok(Position { x, y })
         })
         .collect::<Result<Vec<_>>>()?;
     // part 2 begins its search after `limit` coordinates
@@ -57,7 +58,7 @@ fn parse_memory_space(input: &str, target: Position, limit: usize) -> Result<Mem
 }
 
 fn part1(space: &MemorySpace) -> Result<usize> {
-    let map = space.make_map(space.limit);
+    let map = space.make_map(space.limit)?;
     dfs(&map, space.target).ok_or("no path to the exit".into())
 }
 
@@ -66,7 +67,7 @@ fn part2(space: &MemorySpace) -> Result<String> {
     let mut right = space.coordinates.len() - 1;
     while left < right {
         let mid = (left + right) >> 1;
-        let map = space.make_map(mid);
+        let map = space.make_map(mid)?;
         if dfs(&map, space.target).is_none() {
             right = mid;
         } else {
@@ -75,29 +76,24 @@ fn part2(space: &MemorySpace) -> Result<String> {
     }
 
     let p = space.coordinates[left - 1];
-    Ok(format!("{},{}", p.y, p.x))
+    Ok(format!("{},{}", p.x, p.y))
 }
 
-fn build_map(positions: &[Position], limit: usize, rows: Int, cols: Int) -> Vec2<bool> {
+fn build_map(
+    positions: &[Position],
+    limit: usize,
+    width: Int,
+    height: Int,
+) -> Result<CorruptionMap> {
     let limit = limit.min(positions.len());
     let set = positions[..limit].iter().collect::<HashSet<_>>();
-    let mut map = Vec::new();
-    for row in 0..rows {
-        let mut arr = Vec::new();
-        for col in 0..cols {
-            let p = Position { y: row, x: col };
-            arr.push(set.contains(&p));
-        }
-        map.push(arr);
-    }
-    map
+    Ok(Grid::from_fn(width, height, |p| set.contains(&p))?)
 }
 
-fn dfs(map: &[Vec<bool>], target: Position) -> Option<usize> {
+fn dfs(map: &CorruptionMap, target: Position) -> Option<usize> {
     let mut elements = vec![Position::new(0, 0)];
     let mut visited = HashSet::new();
     let mut step = 0;
-    let rows = map.len() as isize;
     while !elements.is_empty() {
         let mut next = Vec::new();
         for pos in elements {
@@ -108,13 +104,9 @@ fn dfs(map: &[Vec<bool>], target: Position) -> Option<usize> {
                 continue;
             }
             visited.insert(pos);
-            let cols = map[pos.y as usize].len() as isize;
-            Direction::ALL
-                .iter()
-                .map(|dir| pos.step(*dir))
-                .filter(|p| (0..rows).contains(&p.y) && (0..cols).contains(&p.x))
-                .filter(|p| !map[p.y as usize][p.x as usize])
-                .for_each(|p| {
+            map.neighbors(pos)
+                .filter(|(_, is_corrupted)| !**is_corrupted)
+                .for_each(|(p, _)| {
                     next.push(p);
                 });
         }
