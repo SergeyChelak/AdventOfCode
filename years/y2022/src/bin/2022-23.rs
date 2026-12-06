@@ -1,4 +1,4 @@
-use algo::{Direction, Direction8, Point2d, bounds};
+use algo::{Bounds, Direction, Direction8, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -132,9 +132,8 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
 }
 
 fn calc_free_space(input: &HashSet<Point>) -> Option<usize> {
-    let bounds = bounds(&input.iter().cloned().collect::<Vec<_>>())?;
-    let square =
-        (1 + bounds.high.x.abs_diff(bounds.low.x)) * (1 + bounds.high.y.abs_diff(bounds.low.y));
+    let bounds = Bounds::enclosing(input)?;
+    let square = bounds.width() * bounds.height();
     Some(square as usize - input.len())
 }
 
