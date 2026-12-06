@@ -1,4 +1,4 @@
-use algo::PermutationIterator;
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 use y2019::intcode_computer::{self, ExecutionStatus, Int, IntcodeComputer};
 
@@ -63,14 +63,16 @@ fn thruster_feedback_output(program: &[Int], phases: &[Int]) -> Result<Int> {
 }
 
 fn part1(program: &[Int]) -> Result<Int> {
-    let outputs = PermutationIterator::from_array(&[0, 1, 2, 3, 4])
+    let outputs = (0..5)
+        .permutations(5)
         .map(|arr| thruster_output(program, &arr))
         .collect::<Result<Vec<_>>>()?;
     outputs.into_iter().max().ok_or("no phase settings".into())
 }
 
 fn part2(program: &[Int]) -> Result<Int> {
-    let outputs = PermutationIterator::from_array(&[5, 6, 7, 8, 9])
+    let outputs = (5..10)
+        .permutations(5)
         .map(|arr| thruster_feedback_output(program, &arr))
         .collect::<Result<Vec<_>>>()?;
     outputs.into_iter().max().ok_or("no phase settings".into())
