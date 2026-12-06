@@ -3,7 +3,7 @@ use std::{
     str::FromStr,
 };
 
-use super::{checked_ops::CheckedOps, Direction};
+use super::{Direction, checked_ops::CheckedOps};
 
 #[derive(Debug)]
 pub enum PointParseError {
