@@ -21,25 +21,16 @@ type Graph = HashMap<String, Valve>;
 fn parse(data: &str) -> Result<Graph> {
     let re = Regex::new(r"Valve ([A-Z]{2}) has flow rate=(\d+); tunnels? leads? to valves? (.+)")
         .expect("Failed to build regex");
-    let mut graph = Graph::new();
-    for line in data.lines() {
-        let unknown = || format!("unknown valve `{line}`");
-        let captures = re.captures(line).ok_or_else(unknown)?;
-        let name = captures[1].to_string();
-        let rate = captures[2].parse::<Int>().map_err(|_| unknown())?;
-        let connections = captures[3]
-            .split(", ")
-            .map(|x| x.to_string())
-            .collect::<Vec<_>>();
-
-        let valve = Valve {
-            name: name.clone(),
-            rate,
-            connections,
-        };
-        graph.insert(name, valve);
-    }
-    Ok(graph)
+    let valves = parsing::lines_with(data, |line| -> Result<Valve> {
+        let captures = re.captures(line).ok_or("unknown valve")?;
+        Ok(Valve {
+            name: captures[1].to_string(),
+            rate: parsing::value(&captures[2])?,
+            connections: parsing::list(&captures[3], ", ")?,
+        })
+    })?;
+    let graph = valves.into_iter().map(|valve| (valve.name.clone(), valve));
+    Ok(graph.collect())
 }
 
 fn solve(graph: &Graph, time: Int) -> Result<Memo<'_>> {
