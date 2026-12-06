@@ -1,78 +1,56 @@
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
     launcher::run("Day 18: Like a GIF For Your Yard", parse, part1, part2)
 }
 
-type Grid = Vec<Vec<i32>>;
+type Point = Point2d<usize>;
+type Lights = Grid<i32, usize>;
 
-fn switch_lights(input: &Grid) -> Grid {
-    let rows = input.len();
-    let mut result = Grid::with_capacity(rows);
-    input.iter().map(|arr| arr.len()).for_each(|s| {
-        result.push(vec![0; s]);
-    });
-
-    for i in 0..rows {
-        let cols = input[i].len();
-        for j in 0..cols {
-            let offs = [
-                (-1, -1), // 1
-                (0, -1),  // 2
-                (1, -1),  // 3
-                (-1, 0),  // 4
-                (1, 0),   // 5
-                (-1, 1),  // 6
-                (0, 1),   // 7
-                (1, 1),   // 8
-            ];
-            let on_count = offs
-                .iter()
-                .map(|(dx, dy)| (i as i32 + *dx, j as i32 + *dy))
-                .filter(|(r, c)| (0..rows as i32).contains(r) && (0..cols as i32).contains(c))
-                .map(|(x, y)| input[x as usize][y as usize])
-                .sum::<i32>();
-            result[i][j] = if input[i][j] == 1 {
-                if matches!(on_count, 2 | 3) { 1 } else { 0 }
-            } else if on_count == 3 {
-                1
-            } else {
-                0
-            }
+fn switch_lights(input: &Lights) -> Lights {
+    let mut result = input.clone();
+    for (point, light) in input.iter() {
+        let on_count = input
+            .neighbors_with_diagonals(point)
+            .map(|(_, adjacent)| *adjacent)
+            .sum::<i32>();
+        result[point] = if *light == 1 {
+            if matches!(on_count, 2 | 3) { 1 } else { 0 }
+        } else if on_count == 3 {
+            1
+        } else {
+            0
         }
     }
     result
 }
 
-fn lights_count(input: &Grid) -> i32 {
-    input.iter().map(|arr| arr.iter().sum::<i32>()).sum()
+fn lights_count(input: &Lights) -> i32 {
+    input.cells().sum()
 }
 
-fn turn_on_corners(lights: &mut Grid) {
-    let n = lights.len() - 1;
-    lights[0][0] = 1;
-    lights[0][n] = 1;
-    lights[n][0] = 1;
-    lights[n][n] = 1;
+fn turn_on_corners(lights: &mut Lights) {
+    let right = lights.width() - 1;
+    let bottom = lights.height() - 1;
+    lights[Point::new(0, 0)] = 1;
+    lights[Point::new(right, 0)] = 1;
+    lights[Point::new(0, bottom)] = 1;
+    lights[Point::new(right, bottom)] = 1;
 }
 
-fn parse(input: &str) -> Result<Grid> {
+fn parse(input: &str) -> Result<Lights> {
     let grid = input
-        .lines()
-        .map(|s| {
-            s.chars()
-                .map(|ch| if ch == '.' { 0 } else { 1 })
-                .collect::<Vec<i32>>()
-        })
-        .collect::<Grid>();
-    // the corners are found by the number of rows
-    if grid.is_empty() || grid.iter().any(|row| row.len() != grid.len()) {
-        return Err("a square grid of lights is expected".into());
+        .parse::<Grid<char, usize>>()?
+        .map(|ch| if ch == '.' { 0 } else { 1 });
+    // an empty grid has no corners to turn on
+    if grid.is_empty() {
+        return Err("a grid of lights is expected".into());
     }
     Ok(grid)
 }
 
-fn part1(grid: &Grid) -> Result<i32> {
+fn part1(grid: &Lights) -> Result<i32> {
     let mut lights = grid.clone();
     for _ in 0..100 {
         lights = switch_lights(&lights);
@@ -80,7 +58,7 @@ fn part1(grid: &Grid) -> Result<i32> {
     Ok(lights_count(&lights))
 }
 
-fn part2(grid: &Grid) -> Result<i32> {
+fn part2(grid: &Lights) -> Result<i32> {
     let mut lights = grid.clone();
     turn_on_corners(&mut lights);
     for _ in 0..100 {
@@ -106,15 +84,11 @@ mod tests {
         let expected_grid =
             lines_to_grid(&["......", "......", "..##..", "..##..", "......", "......"])?;
 
-        for i in 0..grid.len() {
-            for j in 0..grid[i].len() {
-                assert_eq!(grid[i][j], expected_grid[i][j]);
-            }
-        }
+        assert_eq!(grid, expected_grid);
         Ok(())
     }
 
-    fn lines_to_grid(input: &[&str]) -> Result<Grid> {
+    fn lines_to_grid(input: &[&str]) -> Result<Lights> {
         parse(&input.join("\n"))
     }
 }
