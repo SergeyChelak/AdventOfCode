@@ -20,15 +20,11 @@ impl FromStr for WireNode {
     type Err = launcher::Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        let unknown_direction = || format!("unknown direction in `{s}`");
-        let (direction, value) = s.split_at_checked(1).ok_or_else(unknown_direction)?;
-        let direction = direction
-            .parse::<Direction>()
-            .map_err(|_| unknown_direction())?;
-        let value = value
-            .parse::<Int>()
-            .map_err(|_| format!("invalid value in `{s}`"))?;
-        Ok(Self { value, direction })
+        let (direction, value) = s.split_at_checked(1).ok_or("unknown direction")?;
+        Ok(Self {
+            value: parsing::value(value)?,
+            direction: parsing::value(direction)?,
+        })
     }
 }
 
@@ -83,12 +79,7 @@ where
 }
 
 fn parse(input: &str) -> Result<Vec<Wire>> {
-    let parse_wire_path =
-        |s: &str| -> Result<Wire> { s.split(',').map(WireNode::from_str).collect() };
-    let wires = input
-        .lines()
-        .map(parse_wire_path)
-        .collect::<Result<Vec<Wire>>>()?;
+    let wires: Vec<Wire> = parsing::lines_with(input, |line| parsing::list(line, ','))?;
     if wires.len() < 2 {
         return Err("two wires are expected".into());
     }
