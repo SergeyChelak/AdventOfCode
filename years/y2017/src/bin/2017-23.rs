@@ -1,9 +1,9 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
+use y2017::vm_utils::{Op, OpValue, Value};
 
-use std::io;
-
-use super::vm_utils::*;
+fn main() -> ExitCode {
+    launcher::run("Day 23: Coprocessor Conflagration", parse, part1, part2)
+}
 
 // Most of this code is copy-paste from the day 18
 // TODO: find the way to generalize Virtual Machine
@@ -82,78 +82,55 @@ impl<'a> Machine<'a> {
     }
 }
 
-pub struct AoC2017_23 {
-    ops: Vec<Op>,
+fn parse(input: &str) -> Result<Vec<Op>> {
+    input
+        .lines()
+        .map(|s| match Op::from_str(s) {
+            op @ (Op::Set(..) | Op::Sub(..) | Op::Mul(..) | Op::Jnz(..)) => Ok(op),
+            _ => Err(format!("unsupported operation `{s}`").into()),
+        })
+        .collect()
 }
 
-impl AoC2017_23 {
-    pub fn new() -> io::Result<Self> {
-        let ops = read_file_as_lines("input/aoc2017_23")?
-            .iter()
-            .map(|s| Op::from_str(s))
-            .collect();
-        Ok(Self { ops })
-    }
+fn part1(ops: &[Op]) -> Result<usize> {
+    let mut vm = Machine::new(ops);
+    vm.run();
+    Ok(vm.mul_cnt)
 }
 
-impl Solution for AoC2017_23 {
-    fn part_one(&self) -> String {
-        let mut vm = Machine::new(&self.ops);
-        vm.run();
-        vm.mul_cnt.to_string()
+/// The program of the input rewritten by hand; it takes its start value from the first
+/// instruction (`set b <number>`).
+fn part2(ops: &[Op]) -> Result<Value> {
+    let register_b = (b'b' - b'a') as usize;
+    let start = match ops.first() {
+        Some(Op::Set(reg, OpValue::Val(val))) if *reg == register_b => *val,
+        _ => return Err("the program should start with `set b <number>`".into()),
+    };
+    // init
+    let a: Value = 1;
+    let mut h: Value = 0;
+    let mut from: Value = start;
+    let mut to: Value = from;
+    if a != 0 {
+        from = from * 100 + 100000;
+        to = from + 17000;
     }
-
-    fn part_two(&self) -> String {
-        // init
-        let a: Value = 1;
-        let mut h: Value = 0;
-        let mut from: Value = 81;
-        let mut to: Value = from;
-        if a != 0 {
-            from = from * 100 + 100000;
-            to = from + 17000;
-        }
-        // calc
-        for b in (from..=to).step_by(17) {
-            'first: for d in 2..b {
-                'second: for e in 2..b {
-                    match b.cmp(&(d * e)) {
-                        std::cmp::Ordering::Equal => {
-                            h += 1;
-                            break 'first;
-                        }
-                        std::cmp::Ordering::Less => {
-                            break 'second;
-                        }
-                        _ => {}
+    // calc
+    for b in (from..=to).step_by(17) {
+        'first: for d in 2..b {
+            'second: for e in 2..b {
+                match b.cmp(&(d * e)) {
+                    std::cmp::Ordering::Equal => {
+                        h += 1;
+                        break 'first;
                     }
+                    std::cmp::Ordering::Less => {
+                        break 'second;
+                    }
+                    _ => {}
                 }
             }
         }
-        h.to_string()
     }
-
-    fn description(&self) -> String {
-        "AoC 2017/Day 23: Coprocessor Conflagration".to_string()
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2017_23_input_load_test() -> io::Result<()> {
-        let sol = AoC2017_23::new()?;
-        assert!(!sol.ops.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2017_23_correctness() -> io::Result<()> {
-        let sol = AoC2017_23::new()?;
-        assert_eq!(sol.part_one(), "6241");
-        assert_eq!(sol.part_two(), "909");
-        Ok(())
-    }
+    Ok(h)
 }
