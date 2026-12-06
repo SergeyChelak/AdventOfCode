@@ -1,34 +1,20 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
-
-pub struct AoC2016_17 {
-    prefix: String,
+fn main() -> ExitCode {
+    launcher::run("Day 17: Two Steps Forward", parse, part1, part2)
 }
 
-impl AoC2016_17 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self {
-            prefix: "pvhmgsws".to_string(),
-        })
-    }
+fn parse(input: &str) -> Result<String> {
+    Ok(input.trim_end().to_string())
 }
 
-impl Solution for AoC2016_17 {
-    fn part_one(&self) -> String {
-        find_path(&self.prefix, true).expect("Path to exit should exist")
-    }
+fn part1(prefix: &str) -> Result<String> {
+    find_path(prefix, true).ok_or("no path to the exit".into())
+}
 
-    fn part_two(&self) -> String {
-        find_path(&self.prefix, false)
-            .expect("Path to exit should exist")
-            .len()
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 17: Two Steps Forward".to_string()
-    }
+fn part2(prefix: &str) -> Result<usize> {
+    let path = find_path(prefix, false).ok_or("no path to the exit")?;
+    Ok(path.len())
 }
 
 struct Room {
@@ -146,19 +132,11 @@ fn find_path(prefix: &str, is_min_mode: bool) -> Option<String> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_17_correctness() -> io::Result<()> {
-        let sol = AoC2016_17::new()?;
-        assert_eq!(sol.part_one(), "DRRDRLDURD");
-        assert_eq!(sol.part_two(), "618");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_17_examples() {
+    fn examples() {
         assert_eq!(find_path("ihgpwlah", true).unwrap(), "DDRRRD");
         assert_eq!(find_path("kglvqrro", true).unwrap(), "DDUDRLRRUDRD");
         assert_eq!(
