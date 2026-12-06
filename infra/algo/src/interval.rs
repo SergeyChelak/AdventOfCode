@@ -1,6 +1,8 @@
 use std::fmt;
-use std::ops::{Add, Sub};
+use std::ops::Sub;
 use std::str::FromStr;
+
+use num_traits::{One, Zero};
 
 /// A closed interval: both `start` and `end` belong to it.
 ///
@@ -57,14 +59,14 @@ impl<T: Ord> Interval<T> {
 
 impl<T> Interval<T>
 where
-    T: Copy + PartialOrd + Add<Output = T> + Sub<Output = T> + From<u8>,
+    T: Copy + PartialOrd + Sub<Output = T> + Zero + One,
 {
     /// How many whole numbers the interval holds.
     pub fn len(&self) -> T {
         if self.is_empty() {
-            T::from(0)
+            T::zero()
         } else {
-            self.end - self.start + T::from(1)
+            self.end - self.start + T::one()
         }
     }
 }

@@ -2,7 +2,9 @@ use std::fmt;
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 use std::str::FromStr;
 
-use super::{Direction8, checked_ops::CheckedOps};
+use num_traits::{CheckedAdd, CheckedSub, One, Zero};
+
+use super::Direction8;
 
 /// A point of a plane, or the shift from one point to another.
 ///
@@ -19,9 +21,9 @@ impl<T> Point2d<T> {
     }
 }
 
-impl<T: From<u8>> Point2d<T> {
+impl<T: Zero> Point2d<T> {
     pub fn zero() -> Self {
-        Self::new(T::from(0), T::from(0))
+        Self::new(T::zero(), T::zero())
     }
 }
 
@@ -68,47 +70,47 @@ where
 
 impl<T> Point2d<T>
 where
-    T: Add<Output = T> + Sub<Output = T> + From<u8>,
+    T: Add<Output = T> + Sub<Output = T> + One,
 {
     /// The neighbouring point in a direction: a [`Direction`](super::Direction) or a [`Direction8`].
     pub fn step(self, direction: impl Into<Direction8>) -> Self {
         let (dx, dy) = direction.into().shift();
         let shifted = |coordinate: T, shift: i8| match shift {
-            -1 => coordinate - T::from(1),
-            1 => coordinate + T::from(1),
+            -1 => coordinate - T::one(),
+            1 => coordinate + T::one(),
             _ => coordinate,
         };
         Self::new(shifted(self.x, dx), shifted(self.y, dy))
     }
 
     pub fn up(self) -> Self {
-        Self::new(self.x, self.y - T::from(1))
+        Self::new(self.x, self.y - T::one())
     }
 
     pub fn down(self) -> Self {
-        Self::new(self.x, self.y + T::from(1))
+        Self::new(self.x, self.y + T::one())
     }
 
     pub fn left(self) -> Self {
-        Self::new(self.x - T::from(1), self.y)
+        Self::new(self.x - T::one(), self.y)
     }
 
     pub fn right(self) -> Self {
-        Self::new(self.x + T::from(1), self.y)
+        Self::new(self.x + T::one(), self.y)
     }
 }
 
 impl<T> Point2d<T>
 where
-    T: CheckedOps + From<u8>,
+    T: CheckedAdd + CheckedSub + One,
 {
     /// The neighbouring point in a direction, unless its coordinate does not fit the type:
     /// a point with unsigned coordinates has no neighbour beyond zero.
     pub fn checked_step(self, direction: impl Into<Direction8>) -> Option<Self> {
         let (dx, dy) = direction.into().shift();
         let shifted = |coordinate: T, shift: i8| match shift {
-            -1 => coordinate.checked_sub(T::from(1)),
-            1 => coordinate.checked_add(T::from(1)),
+            -1 => coordinate.checked_sub(&T::one()),
+            1 => coordinate.checked_add(&T::one()),
             _ => Some(coordinate),
         };
         Some(Self::new(shifted(self.x, dx)?, shifted(self.y, dy)?))

@@ -27,8 +27,6 @@ pub use graph::*;
 pub mod grid;
 pub use grid::*;
 
-pub mod checked_ops;
-
 pub mod hyper_point;
 
 pub mod search;
