@@ -1,5 +1,6 @@
-use algo::{Direction, Point2d, lcm, search};
+use algo::{Direction, Point2d, search};
 use launcher::{ExitCode, Result};
+use num_integer::lcm;
 
 use std::collections::HashSet;
 
