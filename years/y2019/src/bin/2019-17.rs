@@ -1,82 +1,62 @@
-use crate::{
-    aoc2019::intcode_computer::{ExecutionStatus, IntcodeComputer},
-    solution::Solution,
-    utils::{not_found, Direction, Point2d},
-};
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
+use y2019::intcode_computer::{ExecutionStatus, Int, IntcodeComputer, Memory, parse_program};
 
-use std::{collections::HashMap, fs::read_to_string};
-use std::{collections::HashSet, io};
+use std::collections::{HashMap, HashSet};
 
-use super::intcode_computer::{parse_program, Int, Memory};
-
-pub struct AoC2019_17 {
-    input: Memory,
+fn main() -> ExitCode {
+    launcher::run("Day 17: Set and Forget", parse, part1, part2)
 }
 
-impl AoC2019_17 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2019_17")?;
-        Ok(Self::with_str(&input))
-    }
-
-    fn with_str(s: &str) -> Self {
-        Self {
-            input: parse_program(s),
-        }
-    }
+fn parse(input: &str) -> Result<Memory> {
+    Ok(parse_program(input))
 }
 
-impl Solution for AoC2019_17 {
-    fn part_one(&self) -> String {
-        let map = build_map(&self.input);
-        map.keys()
-            .filter(|p| {
-                Direction::all()
-                    .iter()
-                    .map(|dir| p.moved_by(dir))
-                    .map(|adj| map.contains_key(&adj) as u8)
-                    .sum::<u8>()
-                    > 2
-            })
-            .map(|p| p.x * p.y)
-            .sum::<Int>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let map = build_map(&self.input);
-        let Some(pos) = bot_position(&map) else {
-            panic!("Bot not found");
-        };
-        let Some(direction) = map.get(&pos).map(|x| Direction::from(*x)) else {
-            panic!("Failed to determine direction");
-        };
-        let path = {
-            let stack = build_path(&map, pos, direction);
-            extract_path(&stack)
-        };
-        //
-        let input = build_movement_instructions(&path);
-        let mut computer = IntcodeComputer::with_size(10 * 1024);
-        let mut program = self.input.clone();
-        program[0] = 2;
-        computer.load_program(&program);
-        computer.push_input_str(&input);
-
-        let status = computer.run();
-        assert!(matches!(status, ExecutionStatus::Halted));
-        computer
-            .pop_output()
-            .map(|x| x.to_string())
-            .unwrap_or(not_found())
-    }
-
-    fn description(&self) -> String {
-        "Day 17: Set and Forget".to_string()
-    }
+fn part1(program: &[Int]) -> Result<Int> {
+    let map = build_map(program)?;
+    let sum = map
+        .keys()
+        .filter(|p| {
+            Direction::all()
+                .iter()
+                .map(|dir| p.moved_by(dir))
+                .map(|adj| map.contains_key(&adj) as u8)
+                .sum::<u8>()
+                > 2
+        })
+        .map(|p| p.x * p.y)
+        .sum::<Int>();
+    Ok(sum)
 }
 
-fn build_movement_instructions(input: &[String]) -> String {
+fn part2(program: &[Int]) -> Result<Int> {
+    let map = build_map(program)?;
+    let pos = bot_position(&map).ok_or("bot not found")?;
+    let bot = map.get(&pos).ok_or("failed to determine direction")?;
+    let direction = bot_direction(*bot)?;
+    let path = {
+        let stack = build_path(&map, pos, direction)?;
+        extract_path(&stack)
+    };
+    //
+    let input = build_movement_instructions(&path)?;
+    let mut computer = IntcodeComputer::with_size(10 * 1024);
+    let mut program = program.to_vec();
+    program[0] = 2;
+    computer.load_program(&program);
+    computer.push_input_str(&input);
+
+    let status = computer.run();
+    if !matches!(status, ExecutionStatus::Halted) {
+        return Err(format!("unexpected execution status: {status:?}").into());
+    }
+    computer.pop_output().ok_or("output is empty".into())
+}
+
+fn build_movement_instructions(input: &[String]) -> Result<String> {
+    if input.is_empty() {
+        return Err("the path is empty".into());
+    }
     let max_length = 20;
     let path = input.join(",");
 
@@ -111,20 +91,20 @@ fn build_movement_instructions(input: &[String]) -> String {
                 }
                 let is_valid = compressed.chars().all(|ch| allowed_set.contains(&ch));
                 if is_valid {
-                    return [
+                    return Ok([
                         compressed,
                         a_pattern.clone(),
                         b_pattern.clone(),
                         c_pattern.clone(),
                         "n\n".to_string(),
                     ]
-                    .join("\n");
+                    .join("\n"));
                 }
             }
         }
     }
 
-    unreachable!()
+    Err("the path cannot be split into three movement functions".into())
 }
 
 fn extract_path(stack: &[StackNode]) -> Vec<String> {
@@ -160,7 +140,7 @@ fn build_path(
     map: &ScaffoldMap,
     start_position: Point,
     initial_direction: Direction,
-) -> Vec<StackNode> {
+) -> Result<Vec<StackNode>> {
     let total_nodes = map.keys().len();
     let mut visited = HashSet::<Point>::new();
 
@@ -223,10 +203,10 @@ fn build_path(
             stack.push(next);
             continue;
         }
-        unreachable!()
+        return Err("the scaffold has a dead end before all of it is visited".into());
     }
 
-    stack
+    Ok(stack)
 }
 
 fn bot_position(map: &ScaffoldMap) -> Option<Point> {
@@ -235,13 +215,15 @@ fn bot_position(map: &ScaffoldMap) -> Option<Point> {
         .map(|(k, _)| *k)
 }
 
-fn build_map(input: &[Int]) -> ScaffoldMap {
+fn build_map(input: &[Int]) -> Result<ScaffoldMap> {
     let mut computer = IntcodeComputer::with_size(10 * 1024);
     computer.load_program(input);
     let status = computer.run();
-    assert!(matches!(status, ExecutionStatus::Halted));
+    if !matches!(status, ExecutionStatus::Halted) {
+        return Err(format!("unexpected execution status: {status:?}").into());
+    }
     let output = computer.sink_outputs();
-    convert_map(&output)
+    Ok(convert_map(&output))
 }
 
 fn convert_map(output: &[Int]) -> ScaffoldMap {
@@ -263,44 +245,12 @@ fn convert_map(output: &[Int]) -> ScaffoldMap {
     result
 }
 
-impl From<Int> for Direction {
-    fn from(value: Int) -> Self {
-        match value as u8 {
-            b'^' => Self::Up,
-            b'v' => Self::Down,
-            b'<' => Self::Left,
-            b'>' => Self::Right,
-            _ => panic!("Unexpected direction value {value}"),
-        }
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2019_17_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_17_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "4220");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_17_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "809736");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_17> {
-        AoC2019_17::new()
+fn bot_direction(value: Int) -> Result<Direction> {
+    match value as u8 {
+        b'^' => Ok(Direction::Up),
+        b'v' => Ok(Direction::Down),
+        b'<' => Ok(Direction::Left),
+        b'>' => Ok(Direction::Right),
+        _ => Err(format!("unexpected direction value {value}").into()),
     }
 }
