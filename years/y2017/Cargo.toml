@@ -1,0 +1,8 @@
+[package]
+name = "y2017"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+launcher.workspace = true
