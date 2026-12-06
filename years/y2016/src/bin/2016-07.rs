@@ -1,40 +1,48 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::io;
-
-pub struct AoC2016_07 {
-    input: Vec<String>,
+fn main() -> ExitCode {
+    launcher::run("Day 7: Internet Protocol Version 7", parse, part1, part2)
 }
 
-impl AoC2016_07 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self {
-            input: read_file_as_lines("input/aoc2016_07")?,
+fn parse(input: &str) -> Result<Vec<String>> {
+    input
+        .lines()
+        .map(|line| {
+            check_address(line)?;
+            Ok(line.to_string())
         })
-    }
+        .collect()
 }
 
-impl Solution for AoC2016_07 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .filter(|s| is_tls_supported(s))
-            .count()
-            .to_string()
+/// What the parts rely on: one byte per character, a `]` after every `[`, and room for
+/// an ABA in every sequence outside the brackets.
+fn check_address(s: &str) -> Result<()> {
+    if !s.is_ascii() {
+        return Err(format!("unexpected characters in `{s}`").into());
     }
+    if s.rsplit_once('[')
+        .is_some_and(|(_, rest)| !rest.contains(']'))
+    {
+        return Err(format!("`[` is not closed in `{s}`").into());
+    }
+    if split_address(s)
+        .iter()
+        .step_by(2)
+        .any(|supernet| supernet.len() < 3)
+    {
+        return Err(format!("a sequence outside the brackets is too short in `{s}`").into());
+    }
+    Ok(())
+}
 
-    fn part_two(&self) -> String {
-        self.input
-            .iter()
-            .filter(|s| is_ssl_supported(s))
-            .count()
-            .to_string()
-    }
+fn part1(addresses: &[String]) -> Result<usize> {
+    let count = addresses.iter().filter(|s| is_tls_supported(s)).count();
+    Ok(count)
+}
 
-    fn description(&self) -> String {
-        "AoC 2016/Day 7: Internet Protocol Version 7".to_string()
-    }
+fn part2(addresses: &[String]) -> Result<usize> {
+    let count = addresses.iter().filter(|s| is_ssl_supported(s)).count();
+    Ok(count)
 }
 
 #[allow(clippy::needless_range_loop)]
@@ -104,27 +112,14 @@ fn split_address(s: &str) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_07_input_load_test() -> io::Result<()> {
-        let sol = AoC2016_07::new()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_07_correctness() -> io::Result<()> {
-        let sol = AoC2016_07::new()?;
-        assert_eq!(sol.part_one(), "110");
-        assert_eq!(sol.part_two(), "242");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_07_split() {
-        let comps = split_address("kajqeqlafxtmzirn[mkftybdukmghmyoclxd]plvjnikiozkikifpodt[cmufoktkndkhaeqbztz]drjixnnsdxqnrmn[cmzsnhlirtskunngcee]upgxlcjhmoethppx");
+    fn split() {
+        let comps = split_address(
+            "kajqeqlafxtmzirn[mkftybdukmghmyoclxd]plvjnikiozkikifpodt[cmufoktkndkhaeqbztz]drjixnnsdxqnrmn[cmzsnhlirtskunngcee]upgxlcjhmoethppx",
+        );
         assert_eq!(comps[0], "kajqeqlafxtmzirn");
         assert_eq!(comps[1], "mkftybdukmghmyoclxd");
         assert_eq!(comps[2], "plvjnikiozkikifpodt");
@@ -136,7 +131,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2016_07_abba_notate() {
+    fn abba_notate() {
         assert!(is_abba_notated("abba"));
         assert!(is_abba_notated("bddb"));
         assert!(is_abba_notated("xyyx"));
@@ -145,7 +140,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2016_07_ssl_support() {
+    fn ssl_support() {
         assert!(is_ssl_supported("aba[bab]xyz"));
         assert!(!is_ssl_supported("xyx[xyx]xyx"));
         assert!(is_ssl_supported("aaa[kek]eke"));
