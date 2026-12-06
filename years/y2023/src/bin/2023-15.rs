@@ -29,12 +29,13 @@ impl FromStr for Step {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown step `{value}`");
-        if let Some((name, foc)) = value.split_once('=') {
-            let length = foc.parse::<u32>().map_err(|_| unknown())?;
-            Ok(Self::FocalLength(name.to_string(), length))
+        if let Some((name, focal_len)) = value.split_once('=') {
+            let focal_len = parsing::value(focal_len)?;
+            Ok(Self::FocalLength(name.to_string(), focal_len))
         } else {
-            let name = value.strip_suffix('-').ok_or_else(unknown)?;
+            let name = value
+                .strip_suffix('-')
+                .ok_or("a step is `name=length` or `name-`")?;
             Ok(Self::Remove(name.to_string()))
         }
     }
@@ -61,12 +62,7 @@ fn focusing_power(boxes: &[Vec<Lens>]) -> usize {
 }
 
 fn parse(input: &str) -> Result<Vec<String>> {
-    let steps = input
-        .trim()
-        .split(',')
-        .map(|x| x.to_string())
-        .collect::<Vec<_>>();
-    Ok(steps)
+    Ok(parsing::list(input, ',')?)
 }
 
 fn part1(steps: &[String]) -> Result<u32> {
@@ -76,8 +72,8 @@ fn part1(steps: &[String]) -> Result<u32> {
 fn part2(steps: &[String]) -> Result<usize> {
     let steps = steps
         .iter()
-        .map(|val| val.parse::<Step>())
-        .collect::<Result<Vec<_>>>()?;
+        .map(|step| parsing::value::<Step>(step))
+        .collect::<parsing::Result<Vec<_>>>()?;
     let mut boxes = vec![Vec::<Lens>::new(); 256];
     for step in steps {
         let name = step.name();
