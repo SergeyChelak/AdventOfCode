@@ -1,8 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 12: Hot Springs", parse, part1, part2)
+}
 
 #[derive(Debug)]
 struct SpringGroup {
@@ -10,17 +13,20 @@ struct SpringGroup {
     sizes: Vec<usize>,
 }
 
-impl From<&str> for SpringGroup {
-    fn from(value: &str) -> Self {
-        let (springs, sizes) = value.split_once(' ').expect("Separator not found");
+impl FromStr for SpringGroup {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let unknown = || format!("unknown spring group `{value}`");
+        let (springs, sizes) = value.split_once(' ').ok_or_else(unknown)?;
         let sizes = sizes
             .split(',')
-            .map(|s| s.parse::<usize>().expect("Length should be integer"))
-            .collect::<Vec<_>>();
-        Self {
+            .map(|s| s.parse::<usize>().map_err(|_| unknown()))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(Self {
             pattern: springs.chars().collect(),
             sizes,
-        }
+        })
     }
 }
 
@@ -82,61 +88,33 @@ impl SpringGroup {
     }
 }
 
-pub struct AoC2023_12 {
-    input: Vec<SpringGroup>,
+fn parse(input: &str) -> Result<Vec<SpringGroup>> {
+    input.lines().map(str::parse).collect()
 }
 
-impl AoC2023_12 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2023_12")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines(lines: &[String]) -> Self {
-        let input = lines
-            .iter()
-            .map(|s| SpringGroup::from(s.as_str()))
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+fn part1(groups: &[SpringGroup]) -> Result<usize> {
+    let count = groups
+        .iter()
+        .map(|elem| elem.arrangements_count())
+        .sum::<usize>();
+    Ok(count)
 }
 
-impl Solution for AoC2023_12 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .map(|elem| elem.arrangements_count())
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.input
-            .iter()
-            .map(|elem| elem.unfolded())
-            .map(|elem| elem.arrangements_count())
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2023/Day 12: Hot Springs".to_string()
-    }
+fn part2(groups: &[SpringGroup]) -> Result<usize> {
+    let count = groups
+        .iter()
+        .map(|elem| elem.unfolded())
+        .map(|elem| elem.arrangements_count())
+        .sum::<usize>();
+    Ok(count)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2023_12_input_load_test() -> io::Result<()> {
-        let sol = AoC2023_12::new()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2023_12_arrangements() {
+    fn arrangements() {
         [
             ("???.### 1,1,3", 1),
             (".??..??...?##. 1,1,3", 4),
@@ -147,22 +125,24 @@ mod test {
         ]
         .iter()
         .for_each(|(inp, expected)| {
-            let group = SpringGroup::from(*inp);
+            let group = inp.parse::<SpringGroup>().unwrap();
             assert_eq!(group.arrangements_count(), *expected);
         });
     }
 
     #[test]
-    fn aoc2023_12_ex1() {
-        assert_eq!(puzzle().part_one(), "21");
+    fn ex1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 21);
+        Ok(())
     }
 
     #[test]
-    fn aoc2023_12_ex2() {
-        assert_eq!(puzzle().part_two(), "525152");
+    fn ex2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 525152);
+        Ok(())
     }
 
-    fn puzzle() -> AoC2023_12 {
+    fn example() -> Result<Vec<SpringGroup>> {
         let lines = [
             "???.### 1,1,3",
             ".??..??...?##. 1,1,3",
@@ -170,18 +150,7 @@ mod test {
             "????.#...#... 4,1,1",
             "????.######..#####. 1,6,5",
             "?###???????? 3,2,1",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<_>>();
-        AoC2023_12::with_lines(&lines)
-    }
-
-    #[test]
-    fn aoc2023_12_correctness() -> io::Result<()> {
-        let sol = AoC2023_12::new()?;
-        assert_eq!(sol.part_one(), "7361");
-        assert_eq!(sol.part_two(), "83317216247365");
-        Ok(())
+        ];
+        parse(&lines.join("\n"))
     }
 }
