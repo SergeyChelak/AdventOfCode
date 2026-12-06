@@ -14,33 +14,16 @@ struct Database {
 }
 
 fn parse(data: &str) -> Result<Database> {
-    let (ranges, ingredients) = data
-        .split_once("\n\n")
-        .ok_or("no empty line between ranges and ingredients")?;
-    let ranges = ranges
-        .split('\n')
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(parse_range)
-        .collect::<Result<Vec<_>>>()?;
-
-    let ingredients = ingredients
-        .split('\n')
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| Ok(s.parse::<Int>()?))
-        .collect::<Result<Vec<_>>>()?;
+    let [ranges, ingredients] = parsing::sections(data)?;
     Ok(Database {
-        ranges,
-        ingredients,
+        ranges: parsing::lines_with(ranges, parse_range)?,
+        ingredients: parsing::lines_with(ingredients, parsing::value)?,
     })
 }
 
 fn parse_range(s: &str) -> Result<RangeInt> {
-    let (start, end) = s
-        .split_once('-')
-        .ok_or_else(|| format!("unknown range `{s}`"))?;
-    Ok(RangeInt::new(start.parse::<Int>()?, end.parse::<Int>()?))
+    let (start, end) = parsing::pair(s, '-')?;
+    Ok(RangeInt::new(parsing::value(start)?, parsing::value(end)?))
 }
 
 fn part1(database: &Database) -> Result<usize> {
