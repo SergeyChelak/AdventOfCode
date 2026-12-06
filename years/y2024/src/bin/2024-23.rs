@@ -1,6 +1,7 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 fn main() -> ExitCode {
     launcher::run("Day 23: LAN Party", parse, part1, part2)
@@ -53,12 +54,12 @@ fn part2(connections: &[StringPair]) -> Result<String> {
     Ok(find_largest_set(&map))
 }
 
-type ConnectionMap = HashMap<String, HashSet<String>>;
+type ConnectionMap = UnweightedGraph<String>;
 
 fn find_largest_set(map: &ConnectionMap) -> String {
-    let keys = map.keys().cloned().collect::<Vec<_>>();
+    let keys = map.vertices().cloned().collect::<Vec<_>>();
     let mut candidates = map
-        .keys()
+        .vertices()
         .map(|x| vec![x.to_string()])
         .collect::<HashSet<_>>();
     let mut best = String::new();
@@ -71,7 +72,7 @@ fn find_largest_set(map: &ConnectionMap) -> String {
                 }
                 let is_valid = candidate
                     .iter()
-                    .all(|node| map.get(node).expect("Shouldn't be empty").contains(key));
+                    .all(|node| map.neighbors(node).is_some_and(|set| set.contains(key)));
                 if is_valid {
                     let mut tmp = candidate.clone();
                     tmp.push(key.clone());
@@ -90,7 +91,7 @@ fn find_largest_set(map: &ConnectionMap) -> String {
 
 fn check_triple(map: &ConnectionMap, a: &str, b: &str, c: &str) -> bool {
     let check = |a: &str, b: &str, c: &str| -> bool {
-        let Some(a_set) = map.get(a) else {
+        let Some(a_set) = map.neighbors(a) else {
             return false;
         };
         a_set.contains(b) && a_set.contains(c)
@@ -102,10 +103,7 @@ fn check_triple(map: &ConnectionMap, a: &str, b: &str, c: &str) -> bool {
 fn make_connection_map(input: &[StringPair]) -> ConnectionMap {
     let mut map = ConnectionMap::new();
     for (first, second) in input {
-        let entry = map.entry(first.clone()).or_default();
-        entry.insert(second.clone());
-        let entry = map.entry(second.clone()).or_default();
-        entry.insert(first.clone());
+        map.add_undirected_edge(first.clone(), second.clone());
     }
     map
 }
