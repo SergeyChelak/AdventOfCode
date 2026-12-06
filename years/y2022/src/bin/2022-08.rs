@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -7,91 +7,42 @@ fn main() -> ExitCode {
 
 type Int = u32;
 type Point = Point2d<usize>;
+type Forest = Grid<Int, usize>;
 
-fn parse(input: &str) -> Result<Vec2<Int>> {
-    let map = input
-        .lines()
-        .map(|x| {
-            x.chars()
-                .map(|ch| ch.to_digit(10).ok_or("only digits allowed in the input"))
-                .collect::<std::result::Result<Vec<_>, _>>()
-        })
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    if map.iter().any(|row| row.len() != map[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(map)
+fn parse(input: &str) -> Result<Forest> {
+    input.parse::<Grid<char, usize>>()?.try_map(|ch| {
+        ch.to_digit(10)
+            .ok_or_else(|| "only digits allowed in the input".into())
+    })
 }
 
-fn part1(map: &Vec2<Int>) -> Result<usize> {
-    let mut total = 0;
-    for (y, row) in map.iter().enumerate() {
-        for (x, _) in row.iter().enumerate() {
-            let point = Point::new(x, y);
-            if is_visible(map, &point) {
-                total += 1;
-            }
-        }
-    }
-    Ok(total)
+fn part1(map: &Forest) -> Result<usize> {
+    Ok(map.points().filter(|point| is_visible(map, *point)).count())
 }
 
-fn part2(map: &Vec2<Int>) -> Result<usize> {
-    let mut score = 0;
-    for (y, row) in map.iter().enumerate() {
-        for (x, _) in row.iter().enumerate() {
-            let point = Point::new(x, y);
-            score = score.max(scenic_score(map, &point))
-        }
-    }
-    Ok(score)
+fn part2(map: &Forest) -> Result<usize> {
+    let scores = map.points().map(|point| scenic_score(map, point));
+    Ok(scores.max().unwrap_or(0))
 }
 
-fn is_visible(map: &Vec2<Int>, point: &Point) -> bool {
-    let rows = map.len();
-    let cols = map[point.y].len();
-
-    let current = map[point.y][point.x];
-
-    for dir in Direction::ALL {
-        let mut p = *point;
-        let mut is_lower = true;
-        while let Some(next) = p.checked_step(dir) {
-            if next.y >= rows || next.x >= cols {
-                break;
-            }
-            let val = map[next.y][next.x];
-            is_lower = val < current;
-            if !is_lower {
-                break;
-            }
-            p = next;
-        }
-        if is_lower {
-            return true;
-        }
-    }
-    false
-}
-
-fn scenic_score(map: &Vec2<Int>, point: &Point) -> usize {
-    let rows = map.len();
-    let cols = map[point.y].len();
-    let current = map[point.y][point.x];
+fn is_visible(map: &Forest, point: Point) -> bool {
+    let current = map[point];
     Direction::ALL
-        .iter()
+        .into_iter()
+        .any(|dir| map.ray(point, dir).all(|(_, val)| *val < current))
+}
+
+fn scenic_score(map: &Forest, point: Point) -> usize {
+    let current = map[point];
+    Direction::ALL
+        .into_iter()
         .map(|dir| {
-            let mut p = *point;
             let mut steps = 0;
-            while let Some(next) = p.checked_step(*dir) {
-                if next.y >= rows || next.x >= cols {
-                    break;
-                }
+            for (_, val) in map.ray(point, dir) {
                 steps += 1;
-                if map[next.y][next.x] >= current {
+                if *val >= current {
                     break;
                 }
-                p = next;
             }
             steps
         })
@@ -114,7 +65,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<Int>> {
+    fn example() -> Result<Forest> {
         let input = ["30373", "25512", "65332", "33549", "35390"];
         parse(&input.join("\n"))
     }
