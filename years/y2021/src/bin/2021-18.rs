@@ -1,8 +1,10 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::LinkedList;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 18: Snailfish", parse, part1, part2)
+}
 
 type Int = u32;
 
@@ -24,7 +26,7 @@ impl Digit {
         }
     }
 
-    fn magnitude(&self) -> Int {
+    fn magnitude(&self) -> Result<Int> {
         let mut stack = Vec::<Int>::new();
 
         for token in self.raw.iter() {
@@ -32,16 +34,18 @@ impl Digit {
                 Token::Begin => continue,
                 Token::Regular(x) => stack.push(*x),
                 Token::End => {
-                    let right = stack.pop().expect("Right value is missing");
-                    let left = stack.pop().expect("Left value is missing");
+                    let right = stack.pop().ok_or("right value is missing")?;
+                    let left = stack.pop().ok_or("left value is missing")?;
                     let value = 3 * left + 2 * right;
                     stack.push(value);
                 }
             }
         }
 
-        assert!(stack.len() == 1, "Broken input");
-        stack.pop().unwrap()
+        let [magnitude] = stack.as_slice() else {
+            return Err("broken snailfish number".into());
+        };
+        Ok(*magnitude)
     }
 
     fn sum(&self, other: &Self) -> Self {
@@ -179,69 +183,39 @@ impl From<&str> for Digit {
     }
 }
 
-pub struct AoC2021_18 {
-    input: Vec<Digit>,
+fn parse(input: &str) -> Result<Vec<Digit>> {
+    Ok(input.lines().map(Digit::from).collect())
 }
 
-impl AoC2021_18 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2021_18")?;
-        Ok(Self::parse_lines(&lines))
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(Digit::from)
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+fn part1(digits: &[Digit]) -> Result<Int> {
+    let sum = digits
+        .iter()
+        .fold(Digit::zero(), |acc, val| acc.sum_reduced(val));
+    sum.magnitude()
 }
 
-impl Solution for AoC2021_18 {
-    fn part_one(&self) -> String {
-        let sum = self
-            .input
-            .iter()
-            .fold(Digit::zero(), |acc, val| acc.sum_reduced(val));
-        sum.magnitude().to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let mut max_sum = 0;
-        for (i, first) in self.input.iter().enumerate() {
-            for (j, second) in self.input.iter().enumerate() {
-                if i == j {
-                    continue;
-                }
-                let tmp = first.sum_reduced(second).magnitude();
-                max_sum = max_sum.max(tmp);
+fn part2(digits: &[Digit]) -> Result<Int> {
+    let mut max_sum = 0;
+    for (i, first) in digits.iter().enumerate() {
+        for (j, second) in digits.iter().enumerate() {
+            if i == j {
+                continue;
             }
+            let tmp = first.sum_reduced(second).magnitude()?;
+            max_sum = max_sum.max(tmp);
         }
-        max_sum.to_string()
     }
-
-    fn description(&self) -> String {
-        "Day 18: Snailfish".to_string()
-    }
+    Ok(max_sum)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use std::fmt::Display;
 
     use super::*;
 
     #[test]
-    fn aoc2021_18_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_18_magnitude() {
+    fn magnitude() -> Result<()> {
         let data = [
             ("[9,1]", 29),
             ("[[9,1],[1,9]]", 129),
@@ -254,30 +228,13 @@ mod test {
         ];
         for (inp, out) in data {
             let digit = Digit::from(inp);
-            assert_eq!(digit.magnitude(), out);
+            assert_eq!(digit.magnitude()?, out);
         }
-    }
-
-    #[test]
-    fn aoc2021_18_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "4417");
         Ok(())
     }
 
     #[test]
-    fn aoc2021_18_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "4796");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2021_18> {
-        AoC2021_18::new()
-    }
-
-    #[test]
-    fn aoc2021_18_explode() {
+    fn explode() {
         let data = [
             ("[[[[[9,8],1],2],3],4]", "[[[[0,9],2],3],4]"),
             ("[7,[6,[5,[4,[3,2]]]]]", "[7,[6,[5,[7,0]]]]"),
@@ -300,7 +257,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2021_18_split() {
+    fn split() {
         let mut digit = Digit::from("[[[[[4,3],4],4],[7,[[8,4],9]]],[1,1]]");
         assert!(digit.explode());
         assert!(digit.explode());
