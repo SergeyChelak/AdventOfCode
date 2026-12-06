@@ -1,8 +1,7 @@
-use algo::{Direction, Grid, Point2d};
+use algo::{Direction, Grid, Point2d, search};
 use launcher::{ExitCode, Result};
 
-use std::cmp::Ordering;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 17: Clumsy Crucible", parse, part1, part2)
@@ -26,31 +25,6 @@ impl Node {
             direction,
             stripe,
         }
-    }
-}
-
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
-struct QueueItem {
-    weight: Int,
-    node: Node,
-}
-
-impl Ord for QueueItem {
-    fn cmp(&self, other: &Self) -> Ordering {
-        // Notice that the we flip the ordering on costs.
-        // In case of a tie we compare positions - this step is necessary
-        // to make implementations of `PartialEq` and `Ord` consistent.
-        other
-            .weight
-            .cmp(&self.weight)
-            .then(self.node.cmp(&other.node))
-    }
-}
-
-// `PartialOrd` needs to be implemented as well.
-impl PartialOrd for QueueItem {
-    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
-        Some(self.cmp(other))
     }
 }
 
@@ -99,42 +73,17 @@ fn adjacent_pt2(map: &HeatLossMap, node: Node) -> Vec<Node> {
 type Adjacent = dyn Fn(&HeatLossMap, Node) -> Vec<Node>;
 
 fn dijkstra(map: &HeatLossMap, start: Point, target: Point, adjacent: &Adjacent) -> Option<Int> {
-    // init
-    let mut weights: HashMap<Node, Int> = HashMap::new();
-    let mut queue: BinaryHeap<QueueItem> = BinaryHeap::new();
-    [
+    let starts = [
         Node::new(start, Direction::Down, 0),
         Node::new(start, Direction::Right, 0),
-    ]
-    .iter()
-    .for_each(|node| {
-        weights.insert(*node, 0);
-        queue.push(QueueItem {
-            node: *node,
-            weight: 0,
-        });
-    });
-    // main loop
-    while let Some(item) = queue.pop() {
-        let QueueItem { node, weight } = item;
-        if node.point == target {
-            return Some(weight);
-        }
-        for adj in adjacent(map, node) {
-            let new_weight = weight + map[adj.point];
-            if let Some(old_weight) = weights.get(&adj)
-                && new_weight >= *old_weight
-            {
-                continue;
-            }
-            weights.insert(adj, new_weight);
-            queue.push(QueueItem {
-                node: adj,
-                weight: new_weight,
-            });
-        }
-    }
-    None
+    ];
+    let moves = |node: &Node| {
+        let nodes = adjacent(map, *node);
+        nodes.into_iter().map(|adj| (adj, map[adj.point]))
+    };
+    search::cheapest(starts, moves)
+        .find(|(node, _)| node.point == target)
+        .map(|(_, heat_loss)| heat_loss)
 }
 
 fn parse(input: &str) -> Result<HeatLossMap> {
