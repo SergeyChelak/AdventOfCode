@@ -22,28 +22,20 @@ fn parse(data: &str) -> Result<Instructions> {
     if template.is_empty() {
         return Err("the polymer template is empty".into());
     }
-    let rules = rules
-        .split('\n')
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .map(parse_rule)
-        .collect::<Result<Rules>>()?;
-    Ok(Instructions { template, rules })
+    let rules = parsing::lines_with(rules, parse_rule)?;
+    Ok(Instructions {
+        template,
+        rules: rules.into_iter().collect(),
+    })
 }
 
 fn parse_rule(data: &str) -> Result<([char; 2], char)> {
-    let invalid = || format!("invalid rule format: `{data}`");
-    let (inp, out) = data.split_once(" -> ").ok_or_else(invalid)?;
-    if inp.len() != 2 || out.len() != 1 {
-        return Err(invalid().into());
-    }
-
+    let (inp, out) = parsing::pair(data, " -> ")?;
     let mut iter = inp.chars();
-    let in_1 = iter.next().ok_or_else(invalid)?;
-    let in_2 = iter.next().ok_or_else(invalid)?;
-
-    let out = out.chars().next().ok_or_else(invalid)?;
-    Ok(([in_1, in_2], out))
+    let (Some(in_1), Some(in_2), None) = (iter.next(), iter.next(), iter.next()) else {
+        return Err("a rule is for a pair of elements".into());
+    };
+    Ok(([in_1, in_2], parsing::value(out)?))
 }
 
 fn calculate(instructions: &Instructions, times: usize) -> usize {
