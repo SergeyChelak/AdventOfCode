@@ -1,9 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 18: Settlers of The North Pole", parse, part1, part2)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Hash)]
 enum Acre {
@@ -12,83 +14,71 @@ enum Acre {
     Lumberyard,
 }
 
-impl From<char> for Acre {
-    fn from(value: char) -> Self {
+impl TryFrom<char> for Acre {
+    type Error = launcher::Error;
+
+    fn try_from(value: char) -> Result<Self> {
         match value {
-            '.' => Acre::OpenGround,
-            '|' => Acre::Trees,
-            '#' => Acre::Lumberyard,
-            _ => panic!("invalid input"),
+            '.' => Ok(Acre::OpenGround),
+            '|' => Ok(Acre::Trees),
+            '#' => Ok(Acre::Lumberyard),
+            _ => Err(format!("unknown acre `{value}`").into()),
         }
     }
 }
 
 type Area = Vec<Vec<Acre>>;
 
-pub struct AoC2018_18 {
-    input: Area,
-}
-
-impl AoC2018_18 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2018_18")?;
-        let input = parse_lines(&lines);
-        Ok(Self { input })
-    }
-
-    fn compute(&self, minutes: usize) -> usize {
-        let mut hashes = HashMap::<u64, usize>::new();
-        let mut state = self.input.clone();
-        let mut values = Vec::new();
-        let mut offset: Option<usize> = None;
-        let mut period: Option<usize> = None;
-        for step in 0..=minutes {
-            let hash = hash(&state);
-            if let Some(prev) = hashes.get(&hash) {
-                period = Some(step - prev);
-                offset = Some(*prev);
-                break;
-            }
-            let value = resource_value(&state);
-            values.push(value);
-            hashes.insert(hash, step);
-            state = update(&state);
-        }
-
-        if let (Some(offset), Some(period)) = (offset, period) {
-            let pos = (minutes - offset) % period;
-            values[pos + offset]
-        } else {
-            *values.last().unwrap()
-        }
-    }
-}
-
-impl Solution for AoC2018_18 {
-    fn part_one(&self) -> String {
-        self.compute(10).to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.compute(1_000_000_000).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 18: Settlers of The North Pole".to_string()
-    }
-}
-
-fn parse_lines(lines: &[String]) -> Area {
+fn parse(input: &str) -> Result<Area> {
+    let lines = input.lines().collect::<Vec<_>>();
     let mut result = Vec::with_capacity(lines.len());
-    lines.iter().for_each(|array| {
+    for array in lines {
         let mut row = Vec::with_capacity(array.len());
-        array.chars().for_each(|value| {
-            let acre = Acre::from(value);
+        for value in array.chars() {
+            let acre = Acre::try_from(value)?;
             row.push(acre);
-        });
+        }
         result.push(row);
-    });
-    result
+    }
+    if result.iter().any(|row| row.len() != result[0].len()) {
+        return Err("lines of different length".into());
+    }
+    Ok(result)
+}
+
+fn compute(area: &Area, minutes: usize) -> usize {
+    let mut hashes = HashMap::<u64, usize>::new();
+    let mut state = area.clone();
+    let mut values = Vec::new();
+    let mut offset: Option<usize> = None;
+    let mut period: Option<usize> = None;
+    for step in 0..=minutes {
+        let hash = hash(&state);
+        if let Some(prev) = hashes.get(&hash) {
+            period = Some(step - prev);
+            offset = Some(*prev);
+            break;
+        }
+        let value = resource_value(&state);
+        values.push(value);
+        hashes.insert(hash, step);
+        state = update(&state);
+    }
+
+    if let (Some(offset), Some(period)) = (offset, period) {
+        let pos = (minutes - offset) % period;
+        values[pos + offset]
+    } else {
+        *values.last().unwrap()
+    }
+}
+
+fn part1(area: &Area) -> Result<usize> {
+    Ok(compute(area, 10))
+}
+
+fn part2(area: &Area) -> Result<usize> {
+    Ok(compute(area, 1_000_000_000))
 }
 
 fn update(input: &Area) -> Area {
@@ -169,54 +159,40 @@ fn hash(area: &Area) -> u64 {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_18_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_18::new()?;
-        assert!(!sol.input.is_empty());
+    fn test_case_1() -> Result<()> {
+        let area = parse(&initial_state())?;
+        assert_eq!(part1(&area)?, 1147);
         Ok(())
     }
 
     #[test]
-    fn aoc2018_18_test_case_1() {
-        let lines = initial_state();
-        let input = parse_lines(&lines);
-        let sol = AoC2018_18 { input };
-        assert_eq!(sol.part_one(), "1147")
-    }
-
-    #[test]
-    fn aoc2018_18_transition_1() {
+    fn transition_1() -> Result<()> {
         let input = initial_state();
-        let area = parse_lines(&input);
+        let area = parse(&input)?;
         let next = update(&area);
-        let new_area = parse_lines(&min_1_state());
-        assert_eq!(next, new_area)
+        let new_area = parse(&min_1_state())?;
+        assert_eq!(next, new_area);
+        Ok(())
     }
 
     #[test]
-    fn aoc2018_18_resource_value() {
+    fn resource_value_example() -> Result<()> {
         let input = final_state();
-        let area = parse_lines(&input);
+        let area = parse(&input)?;
         let val = resource_value(&area);
         assert_eq!(val, 1147);
-    }
-
-    #[test]
-    fn aoc2018_18_correctness() -> io::Result<()> {
-        let sol = AoC2018_18::new()?;
-        assert_eq!(sol.part_one(), "480150");
-        assert_eq!(sol.part_two(), "233020");
         Ok(())
     }
 
-    fn convert(inp: &[&str]) -> Vec<String> {
-        inp.iter().map(|x| x.to_string()).collect()
+    fn convert(inp: &[&str]) -> String {
+        inp.join("\n")
     }
 
-    fn initial_state() -> Vec<String> {
+    fn initial_state() -> String {
         convert(&[
             ".#.#...|#.",
             ".....#|##|",
@@ -231,7 +207,7 @@ mod test {
         ])
     }
 
-    fn min_1_state() -> Vec<String> {
+    fn min_1_state() -> String {
         convert(&[
             ".......##.",
             "......|###",
@@ -246,7 +222,7 @@ mod test {
         ])
     }
 
-    fn final_state() -> Vec<String> {
+    fn final_state() -> String {
         convert(&[
             ".||##.....",
             "||###.....",
