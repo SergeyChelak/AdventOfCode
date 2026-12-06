@@ -22,24 +22,18 @@ impl FromStr for Shuffle {
         if value == "deal into new stack" {
             return Ok(Self::NewStack);
         }
-        let unknown = || format!("unknown shuffle `{value}`");
-        let number = value
-            .split(' ')
-            .next_back()
-            .and_then(|x| x.parse::<Int>().ok())
-            .ok_or_else(unknown)?;
-        if value.starts_with("deal with increment") {
-            return Ok(Shuffle::Increment(number));
+        if let Some(number) = value.strip_prefix("deal with increment ") {
+            return Ok(Self::Increment(parsing::value(number)?));
         }
-        if value.starts_with("cut") {
-            return Ok(Shuffle::Cut(number));
+        if let Some(number) = value.strip_prefix("cut ") {
+            return Ok(Self::Cut(parsing::value(number)?));
         }
-        Err(unknown().into())
+        Err("unknown shuffle".into())
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Shuffle>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(rules: &[Shuffle]) -> Result<Int> {
