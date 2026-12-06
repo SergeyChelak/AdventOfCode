@@ -1,29 +1,23 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
-
-pub struct AoC2017_03 {
-    input: u32,
+fn main() -> ExitCode {
+    launcher::run("Day 3: Spiral Memory", parse, part1, part2)
 }
 
-impl AoC2017_03 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self { input: 277678 })
+fn parse(input: &str) -> Result<u32> {
+    let square = input.trim().parse::<u32>()?;
+    if square == 0 {
+        return Err("squares are numbered from 1".into());
     }
+    Ok(square)
 }
 
-impl Solution for AoC2017_03 {
-    fn part_one(&self) -> String {
-        distance(self.input).to_string()
-    }
+fn part1(square: &u32) -> Result<u32> {
+    Ok(distance(*square))
+}
 
-    fn part_two(&self) -> String {
-        spiral_sum(self.input).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2017/Day 3: Spiral Memory".to_string()
-    }
+fn part2(square: &u32) -> Result<u32> {
+    Ok(spiral_sum(*square))
 }
 
 fn distance(num: u32) -> u32 {
@@ -148,19 +142,11 @@ fn dim(num: u32) -> u32 {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2017_03_correctness() -> io::Result<()> {
-        let sol = AoC2017_03::new()?;
-        assert_eq!(sol.part_one(), "475");
-        assert_eq!(sol.part_two(), "279138");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2017_03_distance() {
+    fn distance_examples() {
         assert_eq!(distance(1), 0);
         assert_eq!(distance(12), 3);
         assert_eq!(distance(23), 2);
