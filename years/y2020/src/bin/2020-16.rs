@@ -19,16 +19,13 @@ impl FromStr for Field {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown field `{value}`");
-        let (name, data) = value.split_once(": ").ok_or_else(unknown)?;
+        let (name, data) = parsing::pair(value, ": ")?;
 
         let ranges = data
             .split(" or ")
-            .map(|s| {
-                let (low, high) = s.split_once('-').ok_or_else(unknown)?;
-                let low = low.parse::<Int>().map_err(|_| unknown())?;
-                let high = high.parse::<Int>().map_err(|_| unknown())?;
-                Ok(low..=high)
+            .map(|range| -> Result<RangeInclusive<Int>> {
+                let (low, high) = parsing::pair(range, '-')?;
+                Ok(parsing::value(low)?..=parsing::value(high)?)
             })
             .collect::<Result<Vec<_>>>()?;
 
@@ -53,14 +50,7 @@ impl FromStr for Ticket {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let data = value
-            .split(',')
-            .map(|x| {
-                x.trim()
-                    .parse::<Int>()
-                    .map_err(|_| format!("ticket data must be integers: {value}"))
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let data = parsing::list(value, ',')?;
         Ok(Self { data })
     }
 }
@@ -129,31 +119,19 @@ struct Notes {
 
 fn parse(input: &str) -> Result<Notes> {
     let blocks = input.split("\n\n").collect::<Vec<_>>();
-    if blocks.len() != 3 {
+    let &[fields, my_ticket, nearby_tickets] = blocks.as_slice() else {
         return Err("three blocks are expected: fields, your ticket and nearby tickets".into());
-    }
-
-    let fields = blocks[0]
-        .split('\n')
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(str::parse)
-        .collect::<Result<Vec<Field>>>()?;
-
-    let my_ticket = {
-        let (_, data) = blocks[1]
-            .split_once('\n')
-            .ok_or("no values of your ticket")?;
-        data.parse::<Ticket>()?
     };
 
-    let nearby_tickets = blocks[2]
-        .split('\n')
-        .skip(1)
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(str::parse)
-        .collect::<Result<Vec<Ticket>>>()?;
+    let fields = parsing::lines_with(fields, |line| line.trim().parse::<Field>())?;
+
+    let (_, my_ticket) = my_ticket
+        .split_once('\n')
+        .ok_or("no values of your ticket")?;
+    let my_ticket = parsing::value::<Ticket>(my_ticket)?;
+
+    let (_, nearby_tickets) = nearby_tickets.split_once('\n').ok_or("no nearby tickets")?;
+    let nearby_tickets = parsing::lines::<Ticket>(nearby_tickets)?;
 
     let has_all_fields = |ticket: &Ticket| ticket.data.len() == fields.len();
     if !has_all_fields(&my_ticket) || !nearby_tickets.iter().all(has_all_fields) {
