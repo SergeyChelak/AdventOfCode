@@ -1,35 +1,19 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
-
-pub struct AoC2016_16 {
-    input: String,
+fn main() -> ExitCode {
+    launcher::run("Day 16: Dragon Checksum", parse, part1, part2)
 }
 
-impl AoC2016_16 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self {
-            input: "11110010111001001".to_string(),
-        })
-    }
-
-    fn fill(&self, size: usize) -> String {
-        checksum(&fill(&self.input, size))
-    }
+fn parse(input: &str) -> Result<String> {
+    Ok(input.trim_end().to_string())
 }
 
-impl Solution for AoC2016_16 {
-    fn part_one(&self) -> String {
-        self.fill(272)
-    }
+fn part1(initial_state: &str) -> Result<String> {
+    Ok(checksum(&fill(initial_state, 272)))
+}
 
-    fn part_two(&self) -> String {
-        self.fill(35651584)
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 16: Dragon Checksum".to_string()
-    }
+fn part2(initial_state: &str) -> Result<String> {
+    Ok(checksum(&fill(initial_state, 35651584)))
 }
 
 fn fill(s: &str, size: usize) -> String {
@@ -64,19 +48,11 @@ fn checksum(s: &str) -> String {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_16_correctness() -> io::Result<()> {
-        let sol = AoC2016_16::new()?;
-        assert_eq!(sol.part_one(), "01110011101111011");
-        assert_eq!(sol.part_two(), "11001111011000111");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_16_transform() {
+    fn transform_examples() {
         assert_eq!(transform("1"), "100");
         assert_eq!(transform("0"), "001");
         assert_eq!(transform("11111"), "11111000000");
@@ -84,12 +60,12 @@ mod test {
     }
 
     #[test]
-    fn aoc2016_16_fill() {
+    fn fill_example() {
         assert_eq!(fill("10000", 20), "10000011110010000111");
     }
 
     #[test]
-    fn aoc2016_16_checksum() {
+    fn checksum_examples() {
         assert_eq!(checksum("10000011110010000111"), "01100");
         assert_eq!(checksum("110010110100"), "100");
     }
