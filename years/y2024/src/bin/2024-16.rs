@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2, get_first_position};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -7,43 +7,23 @@ fn main() -> ExitCode {
     launcher::run("Day 16: Reindeer Maze", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec2<char>> {
-    let map = input
-        .split('\n')
-        // .map(|s| s.trim())
-        // .filter(|s| !s.is_empty())
-        .map(|s| s.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
+type Maze = Grid<char, usize>;
 
-    // the search steps from a tile to its neighbours without looking at the edges of the map
-    for (row, tiles) in map.iter().enumerate() {
-        for (col, _) in tiles.iter().enumerate().filter(|(_, ch)| **ch != WALL) {
-            let is_on_map = |r: usize| map.get(r).is_some_and(|tiles| col < tiles.len());
-            let is_inside = row > 0
-                && col > 0
-                && col + 1 < tiles.len()
-                && is_on_map(row - 1)
-                && is_on_map(row + 1);
-            if !is_inside {
-                return Err("the maze is not surrounded by walls".into());
-            }
-        }
-    }
-
-    Ok(map)
+fn parse(input: &str) -> Result<Maze> {
+    Ok(input.parse()?)
 }
 
-fn part1(map: &Vec2<char>) -> Result<usize> {
-    let start = get_first_position(map, START).ok_or("start position not found")?;
-    let end = get_first_position(map, END).ok_or("end position not found")?;
+fn part1(map: &Maze) -> Result<usize> {
+    let start = position(map, START).ok_or("start position not found")?;
+    let end = position(map, END).ok_or("end position not found")?;
     calc_lower_cost(map, start, end, &mut HashMap::new())
         .map(|x| x.0)
         .ok_or("path not found".into())
 }
 
-fn part2(map: &Vec2<char>) -> Result<usize> {
-    let start = get_first_position(map, START).ok_or("start position not found")?;
-    let end = get_first_position(map, END).ok_or("end position not found")?;
+fn part2(map: &Maze) -> Result<usize> {
+    let start = position(map, START).ok_or("start position not found")?;
+    let end = position(map, END).ok_or("end position not found")?;
     let mut path_map = HashMap::new();
     let Some((_, dir)) = calc_lower_cost(map, start, end, &mut path_map) else {
         return Ok(0);
@@ -79,8 +59,12 @@ const TURN_COST: usize = 1000;
 type Position = Point2d<usize>;
 type Node = (Position, Direction);
 
+fn position(map: &Maze, tile: char) -> Option<Position> {
+    map.position(|ch| *ch == tile)
+}
+
 fn calc_lower_cost(
-    map: &[Vec<char>],
+    map: &Maze,
     start: Position,
     end: Position,
     path_map: &mut HashMap<Node, HashSet<Node>>,
@@ -101,11 +85,14 @@ fn calc_lower_cost(
 
         let is_vertical = dir.is_vertical();
 
-        for next in Direction::ALL.iter().map(|dir| (p.step(*dir), *dir)) {
-            let (n_pos, n_dir) = next;
-            if map[n_pos.y][n_pos.x] == WALL {
+        for n_dir in Direction::ALL {
+            let Some((n_pos, tile)) = map.neighbor(p, n_dir) else {
+                continue;
+            };
+            if *tile == WALL {
                 continue;
             }
+            let next = (n_pos, n_dir);
             let next_cost = cost
                 + if is_vertical == n_dir.is_vertical() {
                     STEP_COST
