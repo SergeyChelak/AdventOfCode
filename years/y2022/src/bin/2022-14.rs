@@ -52,9 +52,9 @@ fn simulate(is_rock: impl Fn(&Point) -> bool, in_range: impl Fn(&Point) -> bool)
         let mut is_in_range = true;
 
         'movement: loop {
-            let down = position.moved_by(&Direction::Down);
-            let down_left = down.moved_by(&Direction::Left);
-            let down_right = down.moved_by(&Direction::Right);
+            let down = position.step(Direction::Down);
+            let down_left = down.step(Direction::Left);
+            let down_right = down.step(Direction::Right);
 
             for next in [down, down_left, down_right] {
                 if !is_in_range {

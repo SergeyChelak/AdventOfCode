@@ -54,10 +54,10 @@ impl PartialOrd for QueueItem {
 }
 
 fn valid_points(point: Point, rows: usize, cols: usize) -> HashMap<Direction, Point> {
-    Direction::all()
+    Direction::ALL
         .iter()
         .filter_map(|dir| {
-            let p = point.safe_moved_by(dir)?;
+            let p = point.checked_step(*dir)?;
             Some((*dir, p))
         })
         .filter(|(_, p)| p.y < rows && p.x < cols)
@@ -70,7 +70,7 @@ fn adjacent_pt1(map: &[Vec<Int>], node: Node) -> Vec<Node> {
     let mut adj = Vec::new();
     let stripe = node.stripe;
     for (direction, point) in valid_points(node.point, rows, cols) {
-        if direction.is_reversed(&node.direction) {
+        if direction == node.direction.opposite() {
             continue;
         }
         if direction != node.direction {
@@ -88,7 +88,7 @@ fn adjacent_pt2(map: &[Vec<Int>], node: Node) -> Vec<Node> {
     let mut adj = Vec::new();
     let stripe = node.stripe;
     for (direction, point) in valid_points(node.point, rows, cols) {
-        if direction.is_reversed(&node.direction) {
+        if direction == node.direction.opposite() {
             continue;
         }
         if direction != node.direction && stripe >= 4 {

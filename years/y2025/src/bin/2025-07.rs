@@ -50,14 +50,14 @@ fn part1(manifold: &Manifold) -> Result<usize> {
     while row < manifold.height {
         let mut next = HashSet::new();
         for beam in beams {
-            let tmp = beam.moved_by(&Direction::Down);
+            let tmp = beam.step(Direction::Down);
             if manifold.splitters.contains(&tmp) {
                 splits += 1;
-                let left = tmp.moved_by(&Direction::Left);
+                let left = tmp.step(Direction::Left);
                 if !manifold.splitters.contains(&left) {
                     next.insert(left);
                 }
-                let right = tmp.moved_by(&Direction::Right);
+                let right = tmp.step(Direction::Right);
                 if !manifold.splitters.contains(&right) {
                     next.insert(right);
                 }
@@ -85,10 +85,10 @@ fn part2(manifold: &Manifold) -> Result<usize> {
             return 1;
         }
 
-        let tmp = current.moved_by(&Direction::Down);
+        let tmp = current.step(Direction::Down);
         let value = if splitters.contains(&current) {
-            let left = tmp.moved_by(&Direction::Left);
-            let right = tmp.moved_by(&Direction::Right);
+            let left = tmp.step(Direction::Left);
+            let right = tmp.step(Direction::Right);
             dfs(left, splitters, height, memo) + dfs(right, splitters, height, memo)
         } else {
             dfs(tmp, splitters, height, memo)

@@ -50,7 +50,7 @@ fn parse(data: &str) -> Result<Paper> {
         .split('\n')
         .map(|x| x.trim())
         .filter(|x| !x.is_empty())
-        .map(|s| Ok(Dot::parse_csv(s)?))
+        .map(|s| Ok(s.parse::<Dot>()?))
         .collect::<Result<Vec<_>>>()?;
 
     let folds = folds

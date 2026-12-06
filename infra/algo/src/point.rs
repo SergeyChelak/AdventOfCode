@@ -1,0 +1,189 @@
+use std::fmt;
+use std::ops::{Add, AddAssign, Sub, SubAssign};
+use std::str::FromStr;
+
+use super::{Direction, checked_ops::CheckedOps};
+
+/// A point of a plane, or the shift from one point to another.
+///
+/// The `y` axis points down, the way a map is printed: [`Direction::Up`] is towards the smaller `y`.
+#[derive(Debug, Default, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Point2d<T> {
+    pub x: T,
+    pub y: T,
+}
+
+impl<T> Point2d<T> {
+    pub const fn new(x: T, y: T) -> Self {
+        Self { x, y }
+    }
+}
+
+impl<T: From<u8>> Point2d<T> {
+    pub fn zero() -> Self {
+        Self::new(T::from(0), T::from(0))
+    }
+}
+
+impl<T: Add<Output = T>> Add for Point2d<T> {
+    type Output = Self;
+
+    fn add(self, other: Self) -> Self {
+        Self::new(self.x + other.x, self.y + other.y)
+    }
+}
+
+impl<T: Sub<Output = T>> Sub for Point2d<T> {
+    type Output = Self;
+
+    fn sub(self, other: Self) -> Self {
+        Self::new(self.x - other.x, self.y - other.y)
+    }
+}
+
+impl<T: AddAssign> AddAssign for Point2d<T> {
+    fn add_assign(&mut self, other: Self) {
+        self.x += other.x;
+        self.y += other.y;
+    }
+}
+
+impl<T: SubAssign> SubAssign for Point2d<T> {
+    fn sub_assign(&mut self, other: Self) {
+        self.x -= other.x;
+        self.y -= other.y;
+    }
+}
+
+impl<T> Point2d<T>
+where
+    T: Add<Output = T> + Sub<Output = T> + From<u8>,
+{
+    /// The neighbouring point in a direction.
+    pub fn step(self, direction: Direction) -> Self {
+        match direction {
+            Direction::Up => self.up(),
+            Direction::Down => self.down(),
+            Direction::Left => self.left(),
+            Direction::Right => self.right(),
+        }
+    }
+
+    pub fn up(self) -> Self {
+        Self::new(self.x, self.y - T::from(1))
+    }
+
+    pub fn down(self) -> Self {
+        Self::new(self.x, self.y + T::from(1))
+    }
+
+    pub fn left(self) -> Self {
+        Self::new(self.x - T::from(1), self.y)
+    }
+
+    pub fn right(self) -> Self {
+        Self::new(self.x + T::from(1), self.y)
+    }
+}
+
+impl<T> Point2d<T>
+where
+    T: Copy + Add<Output = T> + Sub<Output = T> + From<u8>,
+{
+    pub fn moved_with_dirs(&self, directions: &[Direction]) -> Self {
+        directions
+            .iter()
+            .fold(*self, |point, direction| point.step(*direction))
+    }
+}
+
+impl<T> Point2d<T>
+where
+    T: CheckedOps + From<u8>,
+{
+    /// The neighbouring point in a direction, unless its coordinate does not fit the type:
+    /// a point with unsigned coordinates has no neighbour beyond zero.
+    pub fn checked_step(self, direction: Direction) -> Option<Self> {
+        let Self { x, y } = self;
+        let one = T::from(1);
+        Some(match direction {
+            Direction::Up => Self::new(x, y.checked_sub(one)?),
+            Direction::Down => Self::new(x, y.checked_add(one)?),
+            Direction::Left => Self::new(x.checked_sub(one)?, y),
+            Direction::Right => Self::new(x.checked_add(one)?, y),
+        })
+    }
+}
+
+impl<T> Point2d<T>
+where
+    T: Copy + CheckedOps + From<u8>,
+{
+    pub fn safe_moved_with_dirs(&self, directions: &[Direction]) -> Option<Self> {
+        directions
+            .iter()
+            .try_fold(*self, |point, direction| point.checked_step(*direction))
+    }
+}
+
+/// A point is written as its two coordinates with a comma between them: `3,-4`.
+impl<T: FromStr> FromStr for Point2d<T> {
+    type Err = ParsePointError;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let (x, y) = text.split_once(',').ok_or(ParsePointError::NoComma)?;
+        let coordinate = |text: &str| {
+            text.trim()
+                .parse()
+                .map_err(|_| ParsePointError::InvalidCoordinate)
+        };
+        Ok(Self::new(coordinate(x)?, coordinate(y)?))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ParsePointError {
+    NoComma,
+    InvalidCoordinate,
+}
+
+impl fmt::Display for ParsePointError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NoComma => "a point must be two values separated by a comma",
+            Self::InvalidCoordinate => "a coordinate of a point is not a number",
+        })
+    }
+}
+
+impl std::error::Error for ParsePointError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn checked_step_stops_where_the_type_ends() {
+        let corner = Point2d::<u8>::new(0, u8::MAX);
+        assert_eq!(
+            corner.checked_step(Direction::Up),
+            Some(Point2d::new(0, u8::MAX - 1))
+        );
+        assert_eq!(
+            corner.checked_step(Direction::Right),
+            Some(Point2d::new(1, u8::MAX))
+        );
+        assert_eq!(corner.checked_step(Direction::Down), None);
+        assert_eq!(corner.checked_step(Direction::Left), None);
+    }
+
+    #[test]
+    fn point_is_read_from_text() {
+        assert_eq!("3, -4".parse(), Ok(Point2d::new(3, -4)));
+        assert_eq!("3 4".parse::<Point2d<i32>>(), Err(ParsePointError::NoComma));
+        assert_eq!(
+            "3,-4".parse::<Point2d<u32>>(),
+            Err(ParsePointError::InvalidCoordinate)
+        );
+    }
+}

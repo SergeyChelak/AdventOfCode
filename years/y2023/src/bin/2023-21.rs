@@ -54,9 +54,9 @@ fn search(map: &[Vec<MapElement>], start: Position, max_steps: usize) -> usize {
         if step == 0 {
             continue;
         }
-        let adjacent = Direction::all()
+        let adjacent = Direction::ALL
             .iter()
-            .filter_map(|dir| item.safe_moved_by(dir))
+            .filter_map(|dir| item.checked_step(*dir))
             .filter(|p| p.y < map.len() && p.x < map[item.y].len())
             .collect::<Vec<_>>();
         for adj in adjacent {

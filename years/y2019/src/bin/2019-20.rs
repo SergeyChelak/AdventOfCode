@@ -90,11 +90,11 @@ impl Maze {
     }
 
     fn parse_portal_name<T: AsRef<[char]>>(matrix: &[T], point: &Point) -> Option<String> {
-        Direction::all()
+        Direction::ALL
             .iter()
             .filter_map(|dir| {
-                let pos_a = point.moved_by(dir);
-                let pos_b = pos_a.moved_by(dir);
+                let pos_a = point.step(*dir);
+                let pos_b = pos_a.step(*dir);
 
                 let val = match dir {
                     Direction::Up | Direction::Left => [pos_b, pos_a],
@@ -155,9 +155,9 @@ impl Maze {
             seen.insert((pos, level));
 
             let next_steps = steps + 1;
-            for p in Direction::all()
+            for p in Direction::ALL
                 .iter()
-                .map(|dir| pos.moved_by(dir))
+                .map(|dir| pos.step(*dir))
                 .filter(|p| {
                     let Some(elem) = self.points.get(p) else {
                         return false;

@@ -18,14 +18,14 @@ pub use arrays::*;
 pub mod strings;
 pub use strings::*;
 
-pub mod coordinate;
-pub use coordinate::*;
+pub mod point;
+pub use point::*;
 
 pub mod math;
 pub use math::*;
 
-pub mod directions;
-pub use directions::*;
+pub mod direction;
+pub use direction::*;
 
 pub mod interval;
 pub use interval::*;

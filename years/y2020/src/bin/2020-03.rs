@@ -26,7 +26,7 @@ fn trees_count(map: &Vec2<char>, step: &Position) -> usize {
         if map[current.y][current.x % width] == '#' {
             trees += 1;
         }
-        current = current.add(step);
+        current += *step;
     }
     trees
 }

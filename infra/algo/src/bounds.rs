@@ -1,4 +1,4 @@
-use std::ops::{AddAssign, SubAssign};
+use std::ops::Sub;
 
 use super::Point2d;
 
@@ -8,9 +8,9 @@ pub struct Bounds<T> {
     pub high: Point2d<T>,
 }
 
-impl<T: Ord + Copy + AddAssign + SubAssign> Bounds<T> {
+impl<T: Copy + Sub<Output = T>> Bounds<T> {
     pub fn size(&self) -> Point2d<T> {
-        self.high.sub(&self.low)
+        self.high - self.low
     }
 }
 
@@ -45,11 +45,8 @@ where
 
 pub fn normalize_with_bounds<T>(points: &[Point2d<T>], bounds: &Bounds<T>) -> Vec<Point2d<T>>
 where
-    T: Ord + Copy + AddAssign + SubAssign,
+    T: Copy + Sub<Output = T>,
 {
     let a = bounds.low;
-    points
-        .iter()
-        .map(|p| p.sub(&a))
-        .collect::<Vec<Point2d<T>>>()
+    points.iter().map(|p| *p - a).collect()
 }

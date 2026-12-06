@@ -17,9 +17,9 @@ fn part1(program: &[Int]) -> Result<Int> {
     let sum = map
         .keys()
         .filter(|p| {
-            Direction::all()
+            Direction::ALL
                 .iter()
-                .map(|dir| p.moved_by(dir))
+                .map(|dir| p.step(*dir))
                 .map(|adj| map.contains_key(&adj) as u8)
                 .sum::<u8>()
                 > 2
@@ -159,9 +159,9 @@ fn build_path(
         }
 
         // get adjacent
-        let adjacent = Direction::all()
+        let adjacent = Direction::ALL
             .iter()
-            .map(|dir| (*dir, node.position.moved_by(dir)))
+            .map(|dir| (*dir, node.position.step(*dir)))
             .filter(|(_, p)| map.get(p).is_some())
             .collect::<HashMap<_, _>>();
 

@@ -46,15 +46,15 @@ fn part1(vault: &Vault) -> Result<usize> {
 
 fn part2(vault: &Vault) -> Result<usize> {
     let start = vault.start;
-    let adjacent = Direction::all()
+    let adjacent = Direction::ALL
         .iter()
-        .map(|dir| start.moved_by(dir))
+        .map(|dir| start.step(*dir))
         .collect::<Vec<_>>();
     let start_points = [
-        start.moved_by(&Direction::Up).moved_by(&Direction::Left),
-        start.moved_by(&Direction::Up).moved_by(&Direction::Right),
-        start.moved_by(&Direction::Down).moved_by(&Direction::Left),
-        start.moved_by(&Direction::Down).moved_by(&Direction::Right),
+        start.step(Direction::Up).step(Direction::Left),
+        start.step(Direction::Up).step(Direction::Right),
+        start.step(Direction::Down).step(Direction::Left),
+        start.step(Direction::Down).step(Direction::Right),
     ];
 
     let is_valid_area = adjacent.iter().chain(start_points.iter()).all(|p| {
@@ -173,8 +173,8 @@ fn get_available_points(map: &Maze, start: Point, keys: &Keys) -> PointDataColle
         let mut next = HashSet::new();
         for point in &current {
             seen.insert(*point);
-            for dir in Direction::all() {
-                let adjacent = point.moved_by(&dir);
+            for dir in Direction::ALL {
+                let adjacent = point.step(dir);
                 if seen.contains(&adjacent) {
                     continue;
                 }

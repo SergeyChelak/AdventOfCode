@@ -93,10 +93,10 @@ fn branch_points(maze: &[Vec<char>], provider: &DirectionProvider) -> Result<Vec
 fn adjacent(maze: &[Vec<char>], pos: Position, provider: &DirectionProvider) -> Vec<Position> {
     let rows = maze.len();
     let cols = maze[rows - 1].len();
-    let possible = Direction::all()
+    let possible = Direction::ALL
         .iter()
         .filter_map(|dir| {
-            let p = pos.safe_moved_by(dir)?;
+            let p = pos.checked_step(*dir)?;
             Some((*dir, p))
         })
         .filter(|(_, p)| p.x < cols && p.y < rows)

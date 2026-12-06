@@ -26,7 +26,7 @@ fn parse(input: &str) -> Result<Vec<Point>> {
     let points = input
         .lines()
         .map(|s| {
-            Point::parse_csv(s)
+            s.parse::<Point>()
                 .map_err(|err| format!("failed to parse coordinate from `{s}`: {err}").into())
         })
         .collect::<Result<Vec<Point>>>()?;
@@ -39,7 +39,7 @@ fn parse(input: &str) -> Result<Vec<Point>> {
 fn normalized_input(points: &[Point]) -> (Vec<Point>, Point) {
     let bounds = bounds(points).expect("Bounds input is empty");
     let norm_points = normalize_with_bounds(points, &bounds);
-    let dim = bounds.size().add(&Point { x: 1, y: 1 });
+    let dim = bounds.size() + Point { x: 1, y: 1 };
     (norm_points, dim)
 }
 

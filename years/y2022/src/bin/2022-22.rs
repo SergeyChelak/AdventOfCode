@@ -47,7 +47,7 @@ fn parse(data: &str) -> Result<Notes> {
 fn part1(notes: &Notes) -> Result<Int> {
     simulate_movement(&notes.map_data, &notes.route, |point, dir| {
         let data = &notes.map_data;
-        let mut next = point.moved_by(dir);
+        let mut next = point.step(*dir);
         if !data.map.contains_key(&next) {
             let (min_x, max_x) = data.col_range.get(&point.y).expect("x range is missing");
             let (min_y, max_y) = data.row_range.get(&point.x).expect("y range is missing");
@@ -64,7 +64,7 @@ fn part1(notes: &Notes) -> Result<Int> {
 
 fn part2(notes: &Notes) -> Result<Int> {
     simulate_movement(&notes.map_data, &notes.route, |point, dir| {
-        let mut next = point.moved_by(dir);
+        let mut next = point.step(*dir);
         let mut next_dir = *dir;
 
         if !notes.map_data.map.contains_key(&next) {

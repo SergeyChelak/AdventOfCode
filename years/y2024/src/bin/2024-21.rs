@@ -160,8 +160,8 @@ fn find_paths(map: &KeyMap, from: Position, to: Position) -> Vec<String> {
         let paths = path_map.get(&elem).expect("Bug (1)").clone();
         let len = paths.first().map(|x| x.len()).expect("Bug (2)");
 
-        for direction in Direction::all() {
-            let next = elem.moved_by(&direction);
+        for direction in Direction::ALL {
+            let next = elem.step(direction);
             if !map.contains_key(&next) {
                 continue;
             }

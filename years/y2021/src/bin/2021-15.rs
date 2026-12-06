@@ -87,9 +87,9 @@ fn risk(area: impl Fn(&Point) -> Option<Int>, start: Point) -> HashMap<Point, In
     queue.push_front(start);
     while let Some(point) = queue.pop_back() {
         let weight = dp.get(&point).copied().unwrap();
-        for (adj_p, adj_w) in Direction::all()
+        for (adj_p, adj_w) in Direction::ALL
             .iter()
-            .filter_map(|dir| point.safe_moved_by(dir))
+            .filter_map(|dir| point.checked_step(*dir))
             .filter_map(|p| {
                 let w = area(&p)?;
                 Some((p, w))

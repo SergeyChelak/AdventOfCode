@@ -53,10 +53,10 @@ fn is_visible(map: &Vec2<Int>, point: &Point) -> bool {
 
     let current = map[point.y][point.x];
 
-    for dir in Direction::all() {
+    for dir in Direction::ALL {
         let mut p = *point;
         let mut is_lower = true;
-        while let Some(next) = p.safe_moved_by(&dir) {
+        while let Some(next) = p.checked_step(dir) {
             if next.y >= rows || next.x >= cols {
                 break;
             }
@@ -78,12 +78,12 @@ fn scenic_score(map: &Vec2<Int>, point: &Point) -> usize {
     let rows = map.len();
     let cols = map[point.y].len();
     let current = map[point.y][point.x];
-    Direction::all()
+    Direction::ALL
         .iter()
         .map(|dir| {
             let mut p = *point;
             let mut steps = 0;
-            while let Some(next) = p.safe_moved_by(dir) {
+            while let Some(next) = p.checked_step(*dir) {
                 if next.y >= rows || next.x >= cols {
                     break;
                 }

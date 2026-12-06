@@ -101,9 +101,9 @@ fn bfs_fewest_steps(grid: &Grid) -> Result<usize> {
 }
 
 fn adjacent_nodes(grid: &Grid, position: &Coordinate) -> Vec<Coordinate> {
-    Direction::all()
+    Direction::ALL
         .iter()
-        .filter_map(|dir| position.safe_moved_by(dir))
+        .filter_map(|dir| position.checked_step(*dir))
         .filter(|pos| grid.contains_key(pos))
         .collect()
 }

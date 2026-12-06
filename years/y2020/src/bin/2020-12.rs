@@ -73,8 +73,8 @@ impl Navigation for SimpleNavigation {
             Command::South => self.pos.y += value,
             Command::East => self.pos.x += value,
             Command::West => self.pos.x -= value,
-            Command::Left => self.rotate_direction(Direction::turn_left, value),
-            Command::Right => self.rotate_direction(Direction::turn_right, value),
+            Command::Left => self.rotate_direction(|dir| dir.turn_left(), value),
+            Command::Right => self.rotate_direction(|dir| dir.turn_right(), value),
             Command::Forward => self.move_in_direction(value),
         }
     }

@@ -30,7 +30,7 @@ impl Point {
             .ok_or_else(|| format!("'=' not found in `{s}`"))?
             .1;
         s = remove_first_and_last(s);
-        Ok(PointElem::parse_csv(s)?)
+        Ok(s.parse()?)
     }
 }
 
@@ -59,7 +59,7 @@ fn wait_for_message(points: &[Point], viewer: Option<&mut Context>) -> usize {
             time -= 1;
             if let Some(ctx) = viewer {
                 data.iter_mut().for_each(|elem| {
-                    elem.position = elem.position.sub(&elem.speed);
+                    elem.position -= elem.speed;
                 });
                 let points = data.iter().map(|x| x.position).collect::<Vec<PointElem>>();
                 ctx.show(picture(&points, &bounds));
@@ -68,7 +68,7 @@ fn wait_for_message(points: &[Point], viewer: Option<&mut Context>) -> usize {
         }
         min_square = min_square.min(square);
         data.iter_mut().for_each(|elem| {
-            elem.position = elem.position.add(&elem.speed);
+            elem.position += elem.speed;
         });
         time += 1;
     }
@@ -85,7 +85,7 @@ fn part2(points: &[Point]) -> Result<usize> {
 }
 
 fn picture(points: &[PointElem], bounds: &Bounds<i32>) -> String {
-    let size = bounds.size().add(&PointElem { x: 1, y: 1 });
+    let size = bounds.size() + PointElem { x: 1, y: 1 };
     let cols = size.x as usize;
     let rows = size.y as usize;
     let mut matrix = vec![vec![0; cols]; rows];

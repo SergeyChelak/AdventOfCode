@@ -105,7 +105,7 @@ fn next_position(
     position: Position,
     direction: Direction,
 ) -> Option<Position> {
-    let result = position.safe_moved_by(&direction)?;
+    let result = position.checked_step(direction)?;
     if result.y < matrix.len() && result.x < matrix[position.y].len() {
         return Some(result);
     }

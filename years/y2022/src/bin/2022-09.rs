@@ -48,7 +48,7 @@ fn simulate(movements: &[Movement], knots: usize) -> usize {
     let mut rope = vec![Point::zero(); knots];
     for movement in movements.iter() {
         for _ in 0..movement.count {
-            rope[0] = rope[0].moved_by(&movement.dir);
+            rope[0] = rope[0].step(movement.dir);
             for i in 1..knots {
                 rope[i] = next_tail_position(&rope[i - 1], &rope[i]);
             }

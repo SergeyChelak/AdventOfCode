@@ -98,8 +98,8 @@ fn bfs(
             return Some(elem.length);
         }
 
-        for dir in Direction::all() {
-            let next_point = elem.point.moved_by(&dir);
+        for dir in Direction::ALL {
+            let next_point = elem.point.step(dir);
             if seen.contains(&next_point) {
                 continue;
             }

@@ -36,7 +36,7 @@ fn parse(input: &str) -> Result<Cave> {
         .ok_or_else(|| format!("unknown depth `{depth}`"))?;
     let target = target
         .strip_prefix("target: ")
-        .and_then(|value| Coordinate::parse_csv(value).ok())
+        .and_then(|value| value.parse::<Coordinate>().ok())
         .ok_or_else(|| format!("unknown target `{target}`"))?;
     Ok(Cave { depth, target })
 }

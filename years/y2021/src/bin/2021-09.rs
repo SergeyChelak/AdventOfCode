@@ -29,9 +29,9 @@ fn part1(heightmap: &Vec2<Int>) -> Result<Int> {
     for (row, arr) in heightmap.iter().enumerate() {
         for (col, val) in arr.iter().enumerate() {
             let pos = Point::new(col, row);
-            let low_point = Direction::all()
+            let low_point = Direction::ALL
                 .iter()
-                .filter_map(|dir| pos.safe_moved_by(dir))
+                .filter_map(|dir| pos.checked_step(*dir))
                 .filter_map(|adj| heightmap.get(adj.y).and_then(|r| r.get(adj.x)))
                 .all(|adj| adj > val);
             if low_point {
@@ -71,9 +71,9 @@ fn search(matrix: &Vec2<Int>, start: Point, seen: &mut HashSet<Point>) -> usize 
             continue;
         }
         seen.insert(p);
-        let mut adjacent = Direction::all()
+        let mut adjacent = Direction::ALL
             .iter()
-            .filter_map(|dir| p.safe_moved_by(dir))
+            .filter_map(|dir| p.checked_step(*dir))
             .filter(|adj| !seen.contains(adj))
             .filter(|adj| {
                 let Some(adj_val) = matrix.get(adj.y).and_then(|r| r.get(adj.x)) else {

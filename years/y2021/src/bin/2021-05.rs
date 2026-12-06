@@ -59,7 +59,7 @@ fn fill(area: &mut HashMap<Point, usize>, line: &Line) {
     for _ in 0..=steps {
         let entry = area.entry(p).or_default();
         *entry += 1;
-        p = p.add(&delta);
+        p += delta;
     }
 }
 
@@ -70,8 +70,8 @@ impl FromStr for Line {
         let (begin, end) = value
             .split_once(" -> ")
             .ok_or_else(|| format!("unknown line `{value}`"))?;
-        let begin = Point::parse_csv(begin)?;
-        let end = Point::parse_csv(end)?;
+        let begin = begin.parse::<Point>()?;
+        let end = end.parse::<Point>()?;
         Ok(Self { begin, end })
     }
 }

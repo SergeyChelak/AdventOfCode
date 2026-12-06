@@ -36,7 +36,7 @@ fn solve(positions: &HashSet<Position>, aligned_only: bool) -> usize {
     let mut count = 0;
     for p in positions.iter() {
         for q in positions.iter() {
-            let Position { x, y } = p.sub(q);
+            let Position { x, y } = *p - *q;
 
             if x <= 0 || y < 0 {
                 continue;
@@ -49,7 +49,7 @@ fn solve(positions: &HashSet<Position>, aligned_only: bool) -> usize {
             let shift = Position::new(-y, x);
             if [p, q]
                 .into_iter()
-                .map(|v| v.add(&shift))
+                .map(|v| *v + shift)
                 .all(|v| positions.contains(&v))
             {
                 count += 1;

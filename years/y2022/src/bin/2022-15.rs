@@ -103,7 +103,7 @@ fn part2(elements: &[Element]) -> Result<Int> {
                 [(dx, dy), (dx, -dy), (-dx, dy), (-dx, -dy)]
             };
             for (dx, dy) in moves {
-                let p = sensor.add(&Point::new(dx, dy));
+                let p = sensor + Point::new(dx, dy);
                 if !in_range(&p) {
                     continue;
                 }

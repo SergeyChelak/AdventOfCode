@@ -134,7 +134,7 @@ fn simple_move(map: &mut [Vec<char>], pos: &mut Position, direction: Direction) 
     let mut current = *pos;
     let mut box_position: Option<Position> = None;
     loop {
-        current = current.moved_by(&direction);
+        current = current.step(direction);
         match map[current.y][current.x] {
             WALL => {
                 return;
@@ -168,20 +168,20 @@ fn wide_move(map: &mut [Vec<char>], robot_position: &mut Position, direction: Di
         };
         let mut cells = Vec::new();
         for pos in layer {
-            let next = pos.moved_by(&direction);
+            let next = pos.step(direction);
             match map[next.y][next.x] {
                 WALL => return,
                 BOX => panic!("Only wide boxes are expected"),
                 BOX_L => {
                     cells.push(next);
                     if direction.is_vertical() {
-                        cells.push(next.moved_by(&Direction::Right));
+                        cells.push(next.step(Direction::Right));
                     }
                 }
                 BOX_R => {
                     cells.push(next);
                     if direction.is_vertical() {
-                        cells.push(next.moved_by(&Direction::Left));
+                        cells.push(next.step(Direction::Left));
                     }
                 }
                 _ => {
@@ -207,12 +207,12 @@ fn wide_move(map: &mut [Vec<char>], robot_position: &mut Position, direction: Di
     while let Some(layer) = layers.pop() {
         for p in layer {
             let val = preserved_values.get(&p).expect("Preserved value not found");
-            let next = p.moved_by(&direction);
+            let next = p.step(direction);
             map[next.y][next.x] = *val;
             map[p.y][p.x] = EMPTY;
         }
     }
-    *robot_position = robot_position.moved_by(&direction);
+    *robot_position = robot_position.step(direction);
 }
 
 fn calc_gps_sum(map: &[Vec<char>]) -> usize {

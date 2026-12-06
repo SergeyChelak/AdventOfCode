@@ -47,7 +47,7 @@ fn wire_positions(wire: &Wire) -> WirePositions {
     for node in wire {
         let times = node.value;
         for _ in 0..times {
-            position = position.moved_by(&node.direction);
+            position = position.step(node.direction);
             steps += 1;
             if positions.contains_key(&position) {
                 continue;

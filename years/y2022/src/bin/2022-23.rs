@@ -111,7 +111,7 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
                 let index = (rule_id + step) % rules.len();
                 let (adj, dir) = &rules[index];
                 if all_empty(adj) {
-                    destination = Some(p.moved_by(dir));
+                    destination = Some(p.step(*dir));
                     break;
                 }
             }

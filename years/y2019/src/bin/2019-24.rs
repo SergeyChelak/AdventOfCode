@@ -92,7 +92,7 @@ impl GridOps for Grid {
         prev: &Grid,
         next: &Grid,
     ) -> usize {
-        let point = Point2d::new(x, y).moved_by(direction);
+        let point = Point2d::new(x, y).step(*direction);
         let dim = GRID_SIZE as isize;
         match (*direction, point.x, point.y) {
             // check for prev layer
@@ -177,7 +177,7 @@ impl GridArea {
                 if x == 2 && y == 2 {
                     continue;
                 }
-                let bugs = Direction::all()
+                let bugs = Direction::ALL
                     .iter()
                     .map(|dir| {
                         level.adjacent_count(x as isize, y as isize, dir, prev_level, next_level)
@@ -217,9 +217,9 @@ fn generate_next_grid(input: &Grid) -> Grid {
         let cols = row.len();
         for (x, ch) in row.iter().enumerate() {
             let pos = Position::new(x, y);
-            let bugs = Direction::all()
+            let bugs = Direction::ALL
                 .iter()
-                .filter_map(|dir| pos.safe_moved_by(dir))
+                .filter_map(|dir| pos.checked_step(*dir))
                 .filter(|p| p.x < cols && p.y < rows)
                 .filter(|p| (input[p.y].as_ref())[p.x] == TILE_BUG)
                 .count();

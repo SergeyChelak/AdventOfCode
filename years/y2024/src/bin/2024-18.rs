@@ -109,9 +109,9 @@ fn dfs(map: &[Vec<bool>], target: Position) -> Option<usize> {
             }
             visited.insert(pos);
             let cols = map[pos.y as usize].len() as isize;
-            Direction::all()
+            Direction::ALL
                 .iter()
-                .map(|dir| pos.moved_by(dir))
+                .map(|dir| pos.step(*dir))
                 .filter(|p| (0..rows).contains(&p.y) && (0..cols).contains(&p.x))
                 .filter(|p| !map[p.y as usize][p.x as usize])
                 .for_each(|p| {

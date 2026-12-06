@@ -116,7 +116,7 @@ fn part2(grid: &Grid) -> Result<usize> {
             State::Clean => dir.turn_left(),
             State::Weakened => dir,
             State::Infected => dir.turn_right(),
-            State::Flagged => dir.reverse(),
+            State::Flagged => dir.opposite(),
         };
         *state = state.next_state();
         if *state == State::Infected {

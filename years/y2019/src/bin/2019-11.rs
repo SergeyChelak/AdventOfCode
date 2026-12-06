@@ -42,7 +42,7 @@ fn paint(program: &[Int], initial_color: Option<Int>) -> Result<HashMap<Position
             1 => direction.turn_right(),
             _ => return Err(format!("unexpected movement value {movement}").into()),
         };
-        position = position.moved_by(&direction);
+        position = position.step(direction);
     }
     Ok(panels)
 }

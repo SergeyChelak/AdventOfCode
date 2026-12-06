@@ -140,9 +140,9 @@ fn calc_steps_ex(
         }
         let occupied = &state_cache[next_state_id].points;
 
-        for point in Direction::all()
+        for point in Direction::ALL
             .iter()
-            .map(|dir| step_state.position.moved_by(dir))
+            .map(|dir| step_state.position.step(*dir))
             .chain([step_state.position])
         {
             let next = StepState {
@@ -177,7 +177,7 @@ fn calc_steps_ex(
 fn calc_next_state(state: &BlizzardState, rows: Int, cols: Int) -> BlizzardState {
     let mut next_state = BlizzardState::new();
     for (point, dir) in state.iter() {
-        let mut next_point = point.moved_by(dir);
+        let mut next_point = point.step(*dir);
         // wrap
         if next_point.x == 0 {
             next_point.x = cols - 2;

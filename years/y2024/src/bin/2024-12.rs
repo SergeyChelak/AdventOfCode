@@ -96,9 +96,9 @@ fn find_perimeter(area: &HashSet<Position>) -> usize {
     let mut perimeter = 0;
     for pos in area {
         // let Position { y: row, x: col } = *pos;
-        perimeter += 4 - Direction::all()
+        perimeter += 4 - Direction::ALL
             .iter()
-            .filter_map(|dir| pos.safe_moved_by(dir))
+            .filter_map(|dir| pos.checked_step(*dir))
             .filter(|p| area.contains(p))
             .count();
     }
@@ -121,9 +121,9 @@ fn find_area(
         visited.insert(pos);
         area.insert(pos);
         let cols = region[pos.y].len();
-        for adj in Direction::all()
+        for adj in Direction::ALL
             .iter()
-            .filter_map(|dir| pos.safe_moved_by(dir))
+            .filter_map(|dir| pos.checked_step(*dir))
             .filter(|p| p.y < rows && p.x < cols)
         {
             if region[adj.y][adj.x] != plot_id || visited.contains(&adj) {

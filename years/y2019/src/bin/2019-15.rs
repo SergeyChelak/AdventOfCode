@@ -75,15 +75,15 @@ fn traverse_environment(input: &[Int]) -> Result<Environment> {
     loop {
         let mut is_backtracking = false;
         // has adjacent?
-        if let Some(dir) = Direction::all().iter().find(|dir| {
-            let p = position.moved_by(dir);
+        if let Some(dir) = Direction::ALL.iter().find(|dir| {
+            let p = position.step(**dir);
             let distance = distance_map.get(&p).unwrap_or(&Int::MAX);
             *distance > path.len() as Int + 1
         }) {
             path.push(*dir);
         } else if let Some(dir) = path.pop() {
             // backtrack
-            path.push(dir.reverse());
+            path.push(dir.opposite());
             is_backtracking = true;
         }
         let Some(dir) = path.pop() else {
@@ -98,7 +98,7 @@ fn traverse_environment(input: &[Int]) -> Result<Environment> {
             return Err("empty output".into());
         };
 
-        let next = position.moved_by(&dir);
+        let next = position.step(dir);
         map.insert(next, output);
         if output != TILE_WALL {
             position = next;
@@ -127,9 +127,9 @@ fn fill(map: &mut TileMap, start: Position) -> usize {
     while !positions.is_empty() {
         let mut next = HashSet::new();
         for p in positions.iter() {
-            Direction::all()
+            Direction::ALL
                 .iter()
-                .map(|dir| p.moved_by(dir))
+                .map(|dir| p.step(*dir))
                 .filter(|p| {
                     let tile = map.get(p).unwrap_or(&TILE_UNDEFINED);
                     *tile == TILE_FREE

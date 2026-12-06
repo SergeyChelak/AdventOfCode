@@ -1,3 +1,4 @@
+/// A direction on a map as it is printed: `Up` is towards the first row.
 #[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Direction {
     Up,
@@ -7,10 +8,7 @@ pub enum Direction {
 }
 
 impl Direction {
-    pub fn all() -> [Self; 4] {
-        use Direction::*;
-        [Up, Down, Left, Right]
-    }
+    pub const ALL: [Self; 4] = [Self::Up, Self::Down, Self::Left, Self::Right];
 
     pub fn circular_directions() -> Vec<Vec<Direction>> {
         vec![
@@ -25,11 +23,11 @@ impl Direction {
         ]
     }
 
-    pub fn is_vertical(&self) -> bool {
+    pub fn is_vertical(self) -> bool {
         matches!(self, Self::Down | Self::Up)
     }
 
-    pub fn turn_left(&self) -> Self {
+    pub fn turn_left(self) -> Self {
         match self {
             Self::Up => Self::Left,
             Self::Left => Self::Down,
@@ -38,7 +36,7 @@ impl Direction {
         }
     }
 
-    pub fn turn_right(&self) -> Self {
+    pub fn turn_right(self) -> Self {
         match self {
             Self::Up => Self::Right,
             Self::Right => Self::Down,
@@ -47,16 +45,12 @@ impl Direction {
         }
     }
 
-    pub fn reverse(&self) -> Self {
+    pub fn opposite(self) -> Self {
         match self {
             Self::Up => Self::Down,
             Self::Down => Self::Up,
             Self::Right => Self::Left,
             Self::Left => Self::Right,
         }
-    }
-
-    pub fn is_reversed(&self, other: &Self) -> bool {
-        self.reverse() == *other
     }
 }

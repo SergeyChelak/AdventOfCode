@@ -95,9 +95,9 @@ fn get_adjacent(map: &[Vec<u8>], coordinate: Coordinate) -> Vec<Coordinate> {
     let rows = map.len();
     let cols = map[row].len();
     let expected_value = map[row][col] + 1;
-    Direction::all()
+    Direction::ALL
         .iter()
-        .filter_map(|dir| coordinate.safe_moved_by(dir))
+        .filter_map(|dir| coordinate.checked_step(*dir))
         .filter(|p| p.x < cols && p.y < rows)
         .filter(|c| map[c.y][c.x] == expected_value)
         .collect::<Vec<_>>()

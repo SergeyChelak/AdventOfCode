@@ -101,7 +101,7 @@ fn calc_lower_cost(
 
         let is_vertical = dir.is_vertical();
 
-        for next in Direction::all().iter().map(|dir| (p.moved_by(dir), *dir)) {
+        for next in Direction::ALL.iter().map(|dir| (p.step(*dir), *dir)) {
             let (n_pos, n_dir) = next;
             if map[n_pos.y][n_pos.x] == WALL {
                 continue;
@@ -133,7 +133,7 @@ fn calc_lower_cost(
     }
     ///////
     let mut result: Option<(usize, Direction)> = None;
-    for dir in Direction::all() {
+    for dir in Direction::ALL {
         let pos = (end, dir);
         let Some(val) = table.get(&pos) else {
             continue;
@@ -147,7 +147,7 @@ fn calc_lower_cost(
         }
     }
     result
-    // Direction::all()
+    // Direction::ALL
     //     .iter()
     //     .map(|dir| (end, *dir))
     //     .filter_map(|tuple| table.get(&tuple))

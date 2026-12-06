@@ -96,9 +96,9 @@ fn distances_with_bfs(map: &[Vec<char>], start: Position) -> HashMap<Position, u
 
     while let Some(elem) = queue.pop_front() {
         let dist = *distances.get(&elem).expect("check code (1)");
-        for next in Direction::all()
+        for next in Direction::ALL
             .iter()
-            .filter_map(|dir| elem.safe_moved_by(dir))
+            .filter_map(|dir| elem.checked_step(*dir))
             .filter(|p| p.x < cols && p.y < rows)
         {
             if map[next.y][next.x] == WALL {
