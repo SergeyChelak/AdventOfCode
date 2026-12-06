@@ -15,25 +15,15 @@ struct Pots {
 }
 
 fn parse(input: &str) -> Result<Pots> {
-    let input = input.lines().collect::<Vec<_>>();
-    let [first, _, lines @ ..] = input.as_slice() else {
-        return Err("an initial state, an empty line and mutations are expected".into());
-    };
-    let (_, initial_state) = first
-        .split_once(": ")
-        .ok_or_else(|| format!("unknown initial state `{first}`"))?;
-    let initial_state = initial_state.chars().collect::<Chars>();
-    let mut mutations: MutationMap = HashMap::new();
-    for s in lines {
-        let unknown = || format!("unknown mutation `{s}`");
-        let (pattern, output) = s.split_once(" => ").ok_or_else(unknown)?;
-        let pattern = pattern.chars().collect::<Chars>();
-        let output = output.parse::<char>().map_err(|_| unknown())?;
-        mutations.insert(pattern, output);
-    }
+    let [initial_state, mutations] = parsing::sections(input)?;
+    let (_, initial_state) = parsing::pair(initial_state, ": ")?;
+    let mutations = parsing::lines_with(mutations, |line| -> Result<(Chars, char)> {
+        let (pattern, output) = parsing::pair(line, " => ")?;
+        Ok((pattern.chars().collect(), parsing::value(output)?))
+    })?;
     Ok(Pots {
-        initial_state,
-        mutations,
+        initial_state: initial_state.chars().collect(),
+        mutations: mutations.into_iter().collect(),
     })
 }
 
