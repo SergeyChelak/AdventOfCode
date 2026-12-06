@@ -1,6 +1,8 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 14: One-Time Pad", parse, part1, part2)
+}
 
 struct HashInfo {
     symbol: char,
@@ -119,63 +121,37 @@ fn find_key_index(salt: &str, hasher: &'static FnHasher) -> Option<usize> {
     }
 }
 
-pub struct AoC2016_14 {
-    salt: String,
+fn parse(input: &str) -> Result<String> {
+    Ok(input.trim_end().to_string())
 }
 
-impl AoC2016_14 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self {
-            salt: "ihaygndm".to_string(),
-        })
-    }
+fn part1(salt: &str) -> Result<usize> {
+    find_key_index(salt, &hash).ok_or("corresponding hash index not found".into())
 }
 
-impl Solution for AoC2016_14 {
-    fn part_one(&self) -> String {
-        find_key_index(&self.salt, &hash)
-            .expect("Corresponding hash index not found")
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        find_key_index(&self.salt, &stretched_hash)
-            .expect("Corresponding hash index not found")
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 14: One-Time Pad".to_string()
-    }
+fn part2(salt: &str) -> Result<usize> {
+    find_key_index(salt, &stretched_hash).ok_or("corresponding hash index not found".into())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_14_correctness() -> io::Result<()> {
-        let sol = AoC2016_14::new()?;
-        assert_eq!(sol.part_one(), "15035");
-        assert_eq!(sol.part_two(), "19968");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_14_find_char_sequence() {
+    fn find_char_sequence_examples() {
         assert_eq!(find_char_sequence("cc38887a5"), (3, '8'));
         assert_eq!(find_char_sequence("abbccc"), (3, 'c'));
         assert_eq!(find_char_sequence("aaaabbbccd"), (4, 'a'));
     }
 
     #[test]
-    fn aoc2016_14_example() {
+    fn example() {
         let index = find_key_index("abc", &hash);
         assert_eq!(index.unwrap(), 22728);
     }
 
     #[test]
-    fn aoc2016_14_calc_stretched_hash() {
+    fn calc_stretched_hash() {
         let hash = stretched_hash("abc", 0);
         assert_eq!(hash, "a107ff634856bb300138cac6568c0f24");
     }
