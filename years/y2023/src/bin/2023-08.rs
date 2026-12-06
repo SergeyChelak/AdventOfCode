@@ -1,4 +1,3 @@
-use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
 use num_integer::lcm;
 
@@ -18,9 +17,7 @@ impl FromStr for Maneuver {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (left, right) = remove_first_and_last(value)
-            .split_once(", ")
-            .ok_or_else(|| format!("unknown maneuver `{value}`"))?;
+        let (left, right) = parsing::pair(parsing::enclosed(value, '(', ')')?, ", ")?;
         Ok(Self {
             left: left.to_string(),
             right: right.to_string(),
