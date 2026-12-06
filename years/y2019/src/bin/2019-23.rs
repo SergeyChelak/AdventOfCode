@@ -1,74 +1,58 @@
-use crate::solution::Solution;
-use crate::utils::not_found;
+use launcher::{ExitCode, Result};
+use y2019::intcode_computer::{ExecutionStatus, Int, IntcodeComputer, Memory, parse_program};
 
 use std::collections::{HashSet, VecDeque};
-use std::fs::read_to_string;
-use std::io;
 
-use super::intcode_computer::*;
+fn main() -> ExitCode {
+    launcher::run("Day 23: Category Six", parse, part1, part2)
+}
 
 const IDLE_THRESHOLD: usize = 5_000;
 
-pub struct AoC2019_23 {
-    program: Memory,
+fn parse(input: &str) -> Result<Memory> {
+    Ok(parse_program(input))
 }
 
-impl AoC2019_23 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2019_23")?;
-        Ok(Self::with_str(&input))
-    }
-
-    fn with_str(input: &str) -> Self {
-        Self {
-            program: parse_program(input),
-        }
-    }
-}
-
-impl Solution for AoC2019_23 {
-    fn part_one(&self) -> String {
-        let count: usize = 50;
-        let mut computers = setup_network(count, &self.program);
-        let mut nic = NetworkInterfaceController::new(count, false);
-        while nic.nat_data.is_none() {
-            computers.iter_mut().for_each(|comp| {
-                assert!(comp.is_alive());
-                comp.execute_step();
-            });
-            _ = nic.process(&mut computers);
-        }
-        nic.nat_data
-            .map(|(_, val)| val.to_string())
-            .unwrap_or(not_found())
-    }
-
-    fn part_two(&self) -> String {
-        let count: usize = 50;
-        let mut computers = setup_network(count, &self.program);
-        let mut nic = NetworkInterfaceController::new(count, true);
-
-        let mut prev_data: Option<PackageData> = None;
-        loop {
-            computers.iter_mut().for_each(|comp| {
-                assert!(comp.is_alive());
-                comp.execute_step();
-            });
-            let status = nic.process(&mut computers);
-            if matches!(status, NicStatus::Normal) {
-                continue;
+fn part1(program: &[Int]) -> Result<Int> {
+    let count: usize = 50;
+    let mut computers = setup_network(count, program);
+    let mut nic = NetworkInterfaceController::new(count, false);
+    while nic.nat_data.is_none() {
+        for comp in computers.iter_mut() {
+            if !comp.is_alive() {
+                return Err("a computer of the network stopped".into());
             }
-            match (nic.nat_data, prev_data) {
-                (Some(data), Some(prev_data)) if data.1 == prev_data.1 => break data.1,
-                _ => {}
-            };
-            prev_data = nic.nat_data;
+            comp.execute_step();
         }
-        .to_string()
+        _ = nic.process(&mut computers)?;
     }
+    nic.nat_data
+        .map(|(_, val)| val)
+        .ok_or("no package for address 255".into())
+}
 
-    fn description(&self) -> String {
-        "Day 23: Category Six".to_string()
+fn part2(program: &[Int]) -> Result<Int> {
+    let count: usize = 50;
+    let mut computers = setup_network(count, program);
+    let mut nic = NetworkInterfaceController::new(count, true);
+
+    let mut prev_data: Option<PackageData> = None;
+    loop {
+        for comp in computers.iter_mut() {
+            if !comp.is_alive() {
+                return Err("a computer of the network stopped".into());
+            }
+            comp.execute_step();
+        }
+        let status = nic.process(&mut computers)?;
+        if matches!(status, NicStatus::Normal) {
+            continue;
+        }
+        match (nic.nat_data, prev_data) {
+            (Some(data), Some(prev_data)) if data.1 == prev_data.1 => break Ok(data.1),
+            _ => {}
+        };
+        prev_data = nic.nat_data;
     }
 }
 
@@ -106,12 +90,12 @@ impl NetworkInterfaceController {
         }
     }
 
-    fn process(&mut self, computers: &mut [Computer]) -> NicStatus {
+    fn process(&mut self, computers: &mut [Computer]) -> Result<NicStatus> {
         self.receive(computers);
         self.send(computers)
     }
 
-    fn send(&mut self, computers: &mut [Computer]) -> NicStatus {
+    fn send(&mut self, computers: &mut [Computer]) -> Result<NicStatus> {
         let mut status = NicStatus::Normal;
         let mut packages = Vec::<Package>::new();
         for queue in self.message_queue.iter_mut() {
@@ -148,7 +132,10 @@ impl NetworkInterfaceController {
             self.idle_counter = 0;
             let addr = package.addr as usize;
             no_input_addresses.remove(&addr);
-            computers[addr].send_package(package.data);
+            computers
+                .get_mut(addr)
+                .ok_or_else(|| format!("package for unknown address {}", package.addr))?
+                .send_package(package.data);
         }
 
         for addr in no_input_addresses {
@@ -157,7 +144,7 @@ impl NetworkInterfaceController {
             }
             computers[addr].send(-1);
         }
-        status
+        Ok(status)
     }
 
     fn receive(&mut self, computers: &mut [Computer]) {
@@ -235,35 +222,5 @@ impl Computer {
 
     fn is_halted(&self) -> bool {
         matches!(self.state, ComputerState::Halted)
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2019_23_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.program.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_23_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "18513");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_23_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "13286");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_23> {
-        AoC2019_23::new()
     }
 }
