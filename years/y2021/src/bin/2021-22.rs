@@ -24,9 +24,7 @@ impl FromStr for Cube {
         let arr = value
             .split(',')
             .map(|s| {
-                let (_, s) = s
-                    .split_once('=')
-                    .ok_or_else(|| format!("invalid interval format: `{s}`"))?;
+                let (_, s) = parsing::pair(s, '=')?;
                 let interval = Interval::parse(s, "..")?;
                 if interval.is_empty() {
                     return Err(format!("the interval `{s}` ends before it begins").into());
@@ -35,7 +33,7 @@ impl FromStr for Cube {
             })
             .collect::<Result<Vec<_>>>()?;
         let &[x, y, z] = arr.as_slice() else {
-            return Err(format!("three intervals are expected: `{value}`").into());
+            return Err("three intervals are expected".into());
         };
         Ok(Self { x, y, z })
     }
@@ -71,9 +69,7 @@ impl FromStr for Cuboid {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (is_on, interval) = value
-            .split_once(' ')
-            .ok_or_else(|| format!("invalid entry format: `{value}`"))?;
+        let (is_on, interval) = parsing::pair(value, ' ')?;
         let cube = interval.parse()?;
         let weight = if is_on == "on" { 1 } else { -1 };
         Ok(Self { weight, cube })
@@ -81,7 +77,7 @@ impl FromStr for Cuboid {
 }
 
 fn parse(input: &str) -> Result<Vec<Cuboid>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(cuboids: &[Cuboid]) -> Result<Int> {
