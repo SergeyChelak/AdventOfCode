@@ -21,18 +21,16 @@ impl FromStr for Movement {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown movement `{value}`");
-        let (dir, steps) = value.split_once(' ').ok_or_else(unknown)?;
-        let dir = dir.parse::<Direction>().map_err(|_| unknown())?;
-
-        let count = steps.parse::<usize>().map_err(|_| unknown())?;
-
-        Ok(Self { dir, count })
+        let (dir, steps) = parsing::pair(value, ' ')?;
+        Ok(Self {
+            dir: parsing::value(dir)?,
+            count: parsing::value(steps)?,
+        })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Movement>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn simulate(movements: &[Movement], knots: usize) -> usize {
