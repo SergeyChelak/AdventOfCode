@@ -1,12 +1,13 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
+use y2017::vm_utils::{Op, OpValue, Value};
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::io;
 use std::rc::Rc;
 
-use super::vm_utils::*;
+fn main() -> ExitCode {
+    launcher::run("Day 18: Duet", parse, part1, part2)
+}
 
 trait Module {
     fn op_snd(&mut self, value: Value);
@@ -226,76 +227,59 @@ impl<'a> Machine<'a> {
     }
 }
 
-pub struct AoC2017_18 {
-    ops: Vec<Op>,
+fn parse(input: &str) -> Result<Vec<Op>> {
+    input
+        .lines()
+        .map(|s| match Op::from_str(s) {
+            Op::Sub(..) | Op::Jnz(..) => Err(format!("unsupported operation `{s}`").into()),
+            op => Ok(op),
+        })
+        .collect()
 }
 
-impl AoC2017_18 {
-    pub fn new() -> io::Result<Self> {
-        let ops = read_file_as_lines("input/aoc2017_18")?
-            .iter()
-            .map(|s| Op::from_str(s))
-            .collect();
-        Ok(Self { ops })
-    }
+fn part1(ops: &[Op]) -> Result<Value> {
+    let mut machine = Machine::new(ops, Box::<SoundModule>::default());
+    machine.run();
+    Ok(machine.module_output().ok_or("no sound was played")?)
 }
 
-impl Solution for AoC2017_18 {
-    fn part_one(&self) -> String {
-        let mut machine = Machine::new(&self.ops, Box::<SoundModule>::default());
-        machine.run();
-        machine.module_output().unwrap().to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let message_queue = Rc::new(RefCell::new(MessageQueue::new()));
-        let create_vm = |program_id: Value| {
-            let module = MessageQueueModule::new(program_id, message_queue.clone());
-            let mut machine = Machine::new(&self.ops, Box::new(module));
-            machine.set_program_id(program_id);
-            machine
-        };
-        let vm_0 = create_vm(0);
-        let vm_1 = create_vm(1);
-        let vms = [RefCell::new(vm_0), RefCell::new(vm_1)];
-        loop {
-            let mut is_deadlock = true;
-            for vm in &vms {
-                let mut vm = vm.borrow_mut();
-                let before = vm.loop_count;
-                vm.run();
-                let after = vm.loop_count;
-                if after - before > 1 {
-                    is_deadlock = false;
-                }
-                vm.is_suspended = false;
+fn part2(ops: &[Op]) -> Result<Value> {
+    let message_queue = Rc::new(RefCell::new(MessageQueue::new()));
+    let create_vm = |program_id: Value| {
+        let module = MessageQueueModule::new(program_id, message_queue.clone());
+        let mut machine = Machine::new(ops, Box::new(module));
+        machine.set_program_id(program_id);
+        machine
+    };
+    let vm_0 = create_vm(0);
+    let vm_1 = create_vm(1);
+    let vms = [RefCell::new(vm_0), RefCell::new(vm_1)];
+    loop {
+        let mut is_deadlock = true;
+        for vm in &vms {
+            let mut vm = vm.borrow_mut();
+            let before = vm.loop_count;
+            vm.run();
+            let after = vm.loop_count;
+            if after - before > 1 {
+                is_deadlock = false;
             }
-            if is_deadlock {
-                break;
-            }
+            vm.is_suspended = false;
         }
-        let result = vms[1].borrow().module_output();
-        result.unwrap().to_string()
+        if is_deadlock {
+            break;
+        }
     }
-
-    fn description(&self) -> String {
-        "AoC 2017/Day 18: Duet".to_string()
-    }
+    let result = vms[1].borrow().module_output();
+    Ok(result.unwrap())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2017_18_input_load_test() -> io::Result<()> {
-        let sol = AoC2017_18::new()?;
-        assert!(!sol.ops.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2017_18_example1() {
+    fn example1() -> Result<()> {
         let ops = str2ops(
             "
             set a 1
@@ -310,12 +294,12 @@ mod test {
             jgz a -2",
         );
         assert_eq!(ops.len(), 10);
-        let sol = AoC2017_18 { ops };
-        assert_eq!(sol.part_one(), "4")
+        assert_eq!(part1(&ops)?, 4);
+        Ok(())
     }
 
     #[test]
-    fn aoc2017_18_example2() {
+    fn example2() -> Result<()> {
         let ops = str2ops(
             "
             snd 1
@@ -326,8 +310,8 @@ mod test {
             rcv c
             rcv d",
         );
-        let sol = AoC2017_18 { ops };
-        assert_eq!(sol.part_two(), "3")
+        assert_eq!(part2(&ops)?, 3);
+        Ok(())
     }
 
     fn str2ops(s: &str) -> Vec<Op> {
@@ -336,13 +320,5 @@ mod test {
             .filter(|s| !s.is_empty())
             .map(Op::from_str)
             .collect()
-    }
-
-    #[test]
-    fn aoc2017_18_correctness() -> io::Result<()> {
-        let sol = AoC2017_18::new()?;
-        assert_eq!(sol.part_one(), "9423");
-        assert_eq!(sol.part_two(), "7620");
-        Ok(())
     }
 }
