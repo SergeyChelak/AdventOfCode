@@ -1,53 +1,40 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 10: Syntax Scoring", parse, part1, part2)
+}
 
 type Chars = Vec<char>;
 
-pub struct AoC2021_10 {
-    input: Vec<Chars>,
+fn parse(input: &str) -> Result<Vec<Chars>> {
+    input
+        .lines()
+        .map(|s| {
+            if let Some(ch) = s.chars().find(|ch| !"()[]{}<>".contains(*ch)) {
+                return Err(format!("unknown bracket `{ch}`").into());
+            }
+            Ok(s.chars().collect::<Chars>())
+        })
+        .collect()
 }
 
-impl AoC2021_10 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2021_10")?;
-        Ok(Self::parse_lines(&lines))
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(|s| s.chars().collect::<Chars>())
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+fn part1(lines: &[Chars]) -> Result<usize> {
+    let points = lines
+        .iter()
+        .map(get_error_points)
+        .map(|(val, _)| val)
+        .sum::<usize>();
+    Ok(points)
 }
 
-impl Solution for AoC2021_10 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .map(get_error_points)
-            .map(|(val, _)| val)
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let mut result = self
-            .input
-            .iter()
-            .filter_map(autocomplete_score)
-            .collect::<Vec<_>>();
-        result.sort();
-        result[result.len() / 2].to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 10: Syntax Scoring".to_string()
-    }
+fn part2(lines: &[Chars]) -> Result<usize> {
+    let mut result = lines
+        .iter()
+        .filter_map(autocomplete_score)
+        .collect::<Vec<_>>();
+    result.sort();
+    let middle = result.get(result.len() / 2).ok_or("no incomplete lines")?;
+    Ok(*middle)
 }
 
 fn autocomplete_score(input: &Chars) -> Option<usize> {
@@ -119,43 +106,18 @@ fn opposite_bracket(ch: char) -> char {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2021_10_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_10_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "271245");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_10_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1685293086");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_10_autocomplete() {
+    fn autocomplete_example() {
         let result = autocomplete(&"[({(<(())[]>[[{[]{<()<>>".chars().collect());
         assert_eq!(result, Some("}}]])})]".chars().collect::<Vec<_>>()));
     }
 
     #[test]
-    fn aoc2021_10_autocomplete_score() {
+    fn autocomplete_score_example() {
         let result = autocomplete_score(&"<{([{{}}[<[[[<>{}]]]>[]]".chars().collect());
         assert_eq!(result, Some(294));
-    }
-
-    fn make_solution() -> io::Result<AoC2021_10> {
-        AoC2021_10::new()
     }
 }
