@@ -9,13 +9,7 @@ fn main() -> ExitCode {
 type Int = isize;
 
 fn parse(data: &str) -> Result<Vec<Int>> {
-    data.trim()
-        .split(',')
-        .map(|s| {
-            s.parse::<Int>()
-                .map_err(|_| format!("input must be numbers: `{s}`").into())
-        })
-        .collect()
+    Ok(parsing::list(data, ',')?)
 }
 
 fn part1(timers: &[Int]) -> Result<Int> {
