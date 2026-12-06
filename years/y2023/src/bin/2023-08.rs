@@ -1,5 +1,6 @@
-use algo::{lcm, remove_first_and_last};
+use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
+use num_integer::lcm;
 
 use std::collections::HashMap;
 use std::str::FromStr;
