@@ -1,66 +1,53 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::{io, iter::Peekable};
+use std::iter::Peekable;
+use std::str::FromStr;
 
-pub struct AoC2022_13 {
-    input: Vec<String>,
+fn main() -> ExitCode {
+    launcher::run("Day 13: Distress Signal", parse, part1, part2)
 }
 
-impl AoC2022_13 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2022_13")?;
-        Ok(Self::parse_data(&data))
+fn parse(data: &str) -> Result<Vec<Node>> {
+    let packets = data
+        .split("\n")
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(str::parse)
+        .collect::<Result<Vec<Node>>>()?;
+    if packets.len() % 2 != 0 {
+        return Err("the last pair of packets is incomplete".into());
     }
-
-    fn parse_data(data: &str) -> Self {
-        let input = data
-            .split("\n")
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+    Ok(packets)
 }
 
-impl Solution for AoC2022_13 {
-    fn part_one(&self) -> String {
-        self.input
-            .chunks(2)
-            .enumerate()
-            .filter(|(_, chunk)| Node::from(chunk[0].as_str()) <= Node::from(chunk[1].as_str()))
-            .map(|(i, _)| i + 1)
-            .sum::<usize>()
-            .to_string()
-    }
+fn part1(packets: &[Node]) -> Result<usize> {
+    let sum = packets
+        .chunks(2)
+        .enumerate()
+        .filter(|(_, chunk)| chunk[0] <= chunk[1])
+        .map(|(i, _)| i + 1)
+        .sum::<usize>();
+    Ok(sum)
+}
 
-    fn part_two(&self) -> String {
-        let mut array = self
-            .input
-            .iter()
-            .map(|x| Node::from(x.as_str()))
-            .collect::<Vec<_>>();
+fn part2(packets: &[Node]) -> Result<usize> {
+    let mut array = packets.to_vec();
 
-        let div1 = Node::from("[[2]]");
-        let div2 = Node::from("[[6]]");
+    let div1 = "[[2]]".parse::<Node>()?;
+    let div2 = "[[6]]".parse::<Node>()?;
 
-        array.push(div1.clone());
-        array.push(div2.clone());
+    array.push(div1.clone());
+    array.push(div2.clone());
 
-        array.sort();
+    array.sort();
 
-        array
-            .iter()
-            .enumerate()
-            .filter(|(_, x)| **x == div1 || **x == div2)
-            .map(|(i, _)| i + 1)
-            .product::<usize>()
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 13: Distress Signal".to_string()
-    }
+    let product = array
+        .iter()
+        .enumerate()
+        .filter(|(_, x)| **x == div1 || **x == div2)
+        .map(|(i, _)| i + 1)
+        .product::<usize>();
+    Ok(product)
 }
 
 type Int = u32;
@@ -97,19 +84,21 @@ impl PartialOrd for Node {
     }
 }
 
-impl From<&str> for Node {
-    fn from(value: &str) -> Self {
+impl FromStr for Node {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
         let mut iter = tokenize(value).into_iter().peekable();
         parse_node_iter(&mut iter)
     }
 }
 
-fn parse_node_iter<I>(iter: &mut Peekable<I>) -> Node
+fn parse_node_iter<I>(iter: &mut Peekable<I>) -> Result<Node>
 where
     I: Iterator<Item = Token>,
 {
-    match iter.next().unwrap() {
-        Token::Number(val) => Node::Number(val),
+    match iter.next().ok_or("a packet without a value")? {
+        Token::Number(val) => Ok(Node::Number(val)),
         Token::Open => {
             let mut array = Vec::new();
             while let Some(token) = iter.peek() {
@@ -118,15 +107,15 @@ where
                         break;
                     }
                     _ => {
-                        let node = parse_node_iter(iter);
+                        let node = parse_node_iter(iter)?;
                         array.push(node);
                     }
                 }
             }
             iter.next();
-            Node::List(array)
+            Ok(Node::List(array))
         }
-        _ => unreachable!(),
+        Token::Close => Err("a packet starts with `]`".into()),
     }
 }
 
@@ -163,47 +152,22 @@ fn tokenize(s: &str) -> Vec<Token> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2022_13_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 13);
         Ok(())
     }
 
     #[test]
-    fn aoc2022_13_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "4809");
+    fn case_2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 140);
         Ok(())
     }
 
-    #[test]
-    fn aoc2022_13_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "22600");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_13_case_1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "13")
-    }
-
-    #[test]
-    fn aoc2022_13_case_2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "140")
-    }
-
-    fn make_solution() -> io::Result<AoC2022_13> {
-        AoC2022_13::new()
-    }
-
-    fn make_test_solution() -> AoC2022_13 {
+    fn example() -> Result<Vec<Node>> {
         let input = "[1,1,3,1,1]
         [1,1,5,1,1]
 
@@ -228,6 +192,6 @@ mod test {
         [1,[2,[3,[4,[5,6,7]]]],8,9]
         [1,[2,[3,[4,[5,6,0]]]],8,9]
 ";
-        AoC2022_13::parse_data(input)
+        parse(input)
     }
 }
