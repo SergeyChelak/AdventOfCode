@@ -36,18 +36,11 @@ impl Profile {
     }
 
     pub fn from_str(s: &str) -> Result<Self> {
-        let tokens = s
-            .split_once(": ")
-            .ok_or_else(|| format!("separator not found in `{s}`"))?;
-        let mut profile = Profile::default(tokens.0);
-        let tokens = tokens.1.split(", ").collect::<Vec<&str>>();
-        for token in tokens {
-            let pair = token.split(": ").collect::<Vec<&str>>();
-            if pair.len() < 2 {
-                return Err(format!("unknown property `{token}`").into());
-            }
-            let property = pair[0];
-            let value = pair[1].parse::<i32>().ok();
+        let (title, properties) = parsing::pair(s, ": ")?;
+        let mut profile = Profile::default(title);
+        for token in properties.split(", ") {
+            let (property, value) = parsing::pair(token, ": ")?;
+            let value = Some(parsing::value::<i32>(value)?);
             match property {
                 "children" => profile.children = value,
                 "cats" => profile.cats = value,
@@ -150,12 +143,8 @@ struct Aunts {
 }
 
 fn parse(input: &str) -> Result<Aunts> {
-    let profiles = input
-        .lines()
-        .map(Profile::from_str)
-        .collect::<Result<Vec<Profile>>>()?;
     Ok(Aunts {
-        profiles,
+        profiles: parsing::lines_with(input, Profile::from_str)?,
         sender: Profile::sender(),
     })
 }
