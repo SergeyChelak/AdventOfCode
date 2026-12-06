@@ -53,8 +53,7 @@ struct Guests {
 fn parse(input: &str) -> Result<Guests> {
     let mut graph = Graph::new();
     let mut id_mapper = String2IdMapper::new();
-    for line in input.lines() {
-        let (name_from, name_to, value) = parse_line(line)?;
+    for (name_from, name_to, value) in parsing::lines_with(input, parse_line)? {
         let from = id_mapper.get_id(&name_from);
         let to = id_mapper.get_id(&name_to);
         graph.insert((from, to), value);
@@ -66,19 +65,13 @@ fn parse(input: &str) -> Result<Guests> {
 }
 
 fn parse_line(line: &str) -> Result<(String, String, i32)> {
-    let unknown = || format!("unknown happiness change `{line}`");
-    let sentence = line.strip_suffix('.').ok_or_else(unknown)?;
-    let arr = sentence.split(' ').collect::<Vec<&str>>();
-    if arr.len() < 4 {
-        return Err(unknown().into());
-    }
-    let from = arr[0].to_string();
-    let to = arr[arr.len() - 1].to_string();
-    let sign = if arr[2] == "lose" { -1 } else { 1 };
-    let value = arr[3]
-        .parse::<i32>()
-        .map_err(|_| format!("integer value is expected in `{line}`"))?;
-    Ok((from, to, sign * value))
+    let sentence = line.strip_suffix('.').ok_or("there is no '.' at the end")?;
+    let (from, change) = parsing::pair(sentence, " would ")?;
+    let (change, to) = parsing::pair(change, " happiness units by sitting next to ")?;
+    let (direction, value) = parsing::pair(change, ' ')?;
+    let sign = if direction == "lose" { -1 } else { 1 };
+    let value = parsing::value::<i32>(value)?;
+    Ok((from.to_string(), to.to_string(), sign * value))
 }
 
 fn part1(guests: &Guests) -> Result<i32> {
