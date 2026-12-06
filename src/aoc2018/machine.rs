@@ -408,6 +408,14 @@ impl Machine {
         true
     }
 
+    /// Continues the program from the given instruction.
+    pub fn jump(&mut self, ip: usize) {
+        self.ip = ip;
+        if let Some(bind_reg) = self.bind_reg {
+            self.set_reg(bind_reg, ip as MachineInt);
+        }
+    }
+
     pub fn instructions_count(&self) -> usize {
         self.instruction.len()
     }

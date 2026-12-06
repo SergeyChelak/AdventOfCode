@@ -19,11 +19,27 @@ impl AoC2018_21 {
     }
 }
 
+// Instructions 17..=25 divide R1 by 256 with a loop of increments (see the listing below):
+// the quotient ends up in R2, R3 is left set and the program goes on from instruction 26.
+const DIVISION_BEGIN: usize = 17;
+const DIVISION_END: usize = 26;
+
+/// Executes one instruction; the division loop is executed at once.
+fn exec_cycle(machine: &mut Machine) -> bool {
+    if machine.ip() != DIVISION_BEGIN {
+        return machine.exec_cycle();
+    }
+    machine.set_reg(2, machine.reg(1) / 256);
+    machine.set_reg(3, 1);
+    machine.jump(DIVISION_END);
+    true
+}
+
 impl Solution for AoC2018_21 {
     fn part_one(&self) -> String {
         let mut value: Option<isize> = None;
         let mut machine = Machine::with_program(&self.input);
-        while machine.exec_cycle() {
+        while exec_cycle(&mut machine) {
             if machine.ip() == 28 {
                 value = Some(machine.reg(4));
                 break;
@@ -45,7 +61,7 @@ impl Solution for AoC2018_21 {
                 set.insert(reg);
                 value = Some(reg);
             }
-            if !machine.exec_cycle() {
+            if !exec_cycle(&mut machine) {
                 break;
             }
         }
