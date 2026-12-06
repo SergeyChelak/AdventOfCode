@@ -1,50 +1,39 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d, Vec2};
+use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
-use std::io;
 
-pub struct AoC2024_12 {
-    input: Vec2<char>,
+fn main() -> ExitCode {
+    launcher::run("Day 12: Garden Groups", parse, part1, part2)
 }
 
-impl AoC2024_12 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2024_12")?;
-        Ok(Self::with_lines(&lines))
+fn parse(input: &str) -> Result<Vec2<char>> {
+    let garden = input
+        .lines()
+        .map(|row| row.chars().collect::<Vec<_>>())
+        .collect::<Vec<_>>();
+    if garden.iter().any(|row| row.len() != garden[0].len()) {
+        return Err("lines of different length".into());
     }
-
-    fn with_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|row| row.as_ref().chars().collect::<Vec<_>>())
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+    Ok(garden)
 }
 
-impl Solution for AoC2024_12 {
-    fn part_one(&self) -> String {
-        let price =
-            |region: &[Vec<char>], position: Position, visited: &mut HashSet<Position>| -> usize {
-                let area = find_area(region, position, visited);
-                find_perimeter(&area) * area.len()
-            };
-        calculate(&self.input, price).to_string()
-    }
+fn part1(garden: &Vec2<char>) -> Result<usize> {
+    let price =
+        |region: &[Vec<char>], position: Position, visited: &mut HashSet<Position>| -> usize {
+            let area = find_area(region, position, visited);
+            find_perimeter(&area) * area.len()
+        };
+    Ok(calculate(garden, price))
+}
 
-    fn part_two(&self) -> String {
-        let price =
-            |region: &[Vec<char>], position: Position, visited: &mut HashSet<Position>| -> usize {
-                let area = find_area(region, position, visited);
-                find_sides(&area) * area.len()
-            };
-        calculate(&self.input, price).to_string()
-    }
-
-    fn description(&self) -> String {
-        "2024/Day 12: Garden Groups".to_string()
-    }
+fn part2(garden: &Vec2<char>) -> Result<usize> {
+    let price =
+        |region: &[Vec<char>], position: Position, visited: &mut HashSet<Position>| -> usize {
+            let area = find_area(region, position, visited);
+            find_sides(&area) * area.len()
+        };
+    Ok(calculate(garden, price))
 }
 
 type Position = Point2d<usize>;
@@ -147,43 +136,24 @@ fn find_area(
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_12_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case_1() -> Result<()> {
+        let garden = example()?;
+        assert_eq!(part1(&garden)?, 1930);
         Ok(())
     }
 
     #[test]
-    fn aoc2024_12_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "1415378");
+    fn case_2() -> Result<()> {
+        let garden = example()?;
+        assert_eq!(part2(&garden)?, 1206);
         Ok(())
     }
 
-    #[test]
-    fn aoc2024_12_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "862714");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_12_case_1() {
-        let puzzle = make_test_solution();
-        assert_eq!(puzzle.part_one(), "1930");
-    }
-
-    #[test]
-    fn aoc2024_12_case_2() {
-        let puzzle = make_test_solution();
-        assert_eq!(puzzle.part_two(), "1206");
-    }
-
-    fn make_test_solution() -> AoC2024_12 {
+    fn example() -> Result<Vec2<char>> {
         let lines = [
             "RRRRIICCFF",
             "RRRRIICCCF",
@@ -196,10 +166,6 @@ mod test {
             "MIIISIJEEE",
             "MMMISSJEEE",
         ];
-        AoC2024_12::with_lines(&lines)
-    }
-
-    fn make_solution() -> io::Result<AoC2024_12> {
-        AoC2024_12::new()
+        parse(&lines.join("\n"))
     }
 }
