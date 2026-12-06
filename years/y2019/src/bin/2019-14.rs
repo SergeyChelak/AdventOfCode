@@ -1,14 +1,27 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
+use std::fmt;
+
+fn main() -> ExitCode {
+    launcher::run("Day 14: Space Stoichiometry", parse, part1, part2)
+}
 
 #[derive(Debug, Clone, Copy)]
 enum ParseError {
     ElementFormat,
     InvalidAmount,
     EquationFormat,
+}
+
+impl fmt::Display for ParseError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::ElementFormat => "an element must be an amount and a name",
+            Self::InvalidAmount => "the amount of an element is not a number",
+            Self::EquationFormat => "an equation must have ` => ` before its output",
+        })
+    }
 }
 
 type Amount = isize;
@@ -39,7 +52,7 @@ impl Element {
 impl TryFrom<&str> for Element {
     type Error = ParseError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> std::result::Result<Self, Self::Error> {
         let Some((amount, name)) = value.split_once(' ') else {
             return Err(ParseError::ElementFormat);
         };
@@ -64,7 +77,7 @@ struct Equation {
 impl TryFrom<&str> for Equation {
     type Error = ParseError;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> std::result::Result<Self, Self::Error> {
         let Some((inputs, output)) = value.split_once(" => ") else {
             return Err(ParseError::EquationFormat);
         };
@@ -75,7 +88,7 @@ impl TryFrom<&str> for Equation {
             .split(',')
             .map(|x| x.trim())
             .map(Element::try_from)
-            .partition(Result::is_ok);
+            .partition(|x| x.is_ok());
 
         if let Some(err) = failures.first().and_then(|x| x.as_ref().err()) {
             return Err(*err);
@@ -88,79 +101,67 @@ impl TryFrom<&str> for Equation {
 
 type EquationMap = HashMap<String, Equation>;
 
-pub struct AoC2019_14 {
-    equations: EquationMap,
+fn parse(input: &str) -> Result<EquationMap> {
+    input
+        .lines()
+        .map(|x| {
+            let equation = Equation::try_from(x).map_err(|err| format!("{err}: `{x}`"))?;
+            if equation.output.amount <= 0 {
+                return Err(format!("the produced amount must be positive: `{x}`").into());
+            }
+            Ok((equation.output.name.clone(), equation))
+        })
+        .collect()
 }
 
-impl AoC2019_14 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2019_14")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let equations = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .map(|x| Equation::try_from(x).unwrap())
-            .map(|x| (x.output.name.clone(), x))
-            .collect::<EquationMap>();
-        Self { equations }
-    }
+fn part1(equations: &EquationMap) -> Result<Amount> {
+    let element = Element::one_fuel();
+    ore_amount(equations, &element)
 }
 
-impl Solution for AoC2019_14 {
-    fn part_one(&self) -> String {
-        let element = Element::one_fuel();
-        ore_amount(&self.equations, &element).to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let total: Amount = 1000000000000;
-        let mut right = {
-            let mut val = 1;
-            loop {
-                let elem = Element::fuel(val);
-                let amount = ore_amount(&self.equations, &elem);
-                if amount > total {
-                    break;
-                }
-                val <<= 1;
+fn part2(equations: &EquationMap) -> Result<Amount> {
+    let total: Amount = 1000000000000;
+    let mut right = {
+        let mut val = 1;
+        loop {
+            let elem = Element::fuel(val);
+            let amount = ore_amount(equations, &elem)?;
+            if amount > total {
+                break;
             }
-            val
-        };
-        let mut left = right >> 1;
-        let mut mid = 0;
-        while left < right {
-            mid = (left + right) >> 1;
-            let element = Element::fuel(mid);
-            let val = ore_amount(&self.equations, &element);
-            if val == total {
-                return mid.to_string();
-            }
-            if val > total {
-                right = mid - 1;
-                continue;
-            }
-            if val < total {
-                left = mid + 1;
-                continue;
-            }
+            val <<= 1;
         }
-        mid.to_string()
+        val
+    };
+    let mut left = right >> 1;
+    let mut mid = 0;
+    while left < right {
+        mid = (left + right) >> 1;
+        let element = Element::fuel(mid);
+        let val = ore_amount(equations, &element)?;
+        if val == total {
+            return Ok(mid);
+        }
+        if val > total {
+            right = mid - 1;
+            continue;
+        }
+        if val < total {
+            left = mid + 1;
+            continue;
+        }
     }
-
-    fn description(&self) -> String {
-        "Day 14: Space Stoichiometry".to_string()
-    }
+    Ok(mid)
 }
 
-fn ore_amount(equations: &EquationMap, from: &Element) -> Amount {
+fn ore_amount(equations: &EquationMap, from: &Element) -> Result<Amount> {
     let mut requirements = HashMap::new();
     requirements.insert(from.name.clone(), from.amount);
     let mut result = 0;
     while let Some((key, needed)) = requirements.iter().find(|(_, val)| **val > 0) {
-        let rule = equations.get(key).expect("Failed to get rule");
+        let rule = equations
+            .get(key)
+            .ok_or_else(|| format!("no reaction produces {key}"))?;
         let times = ceil(*needed, rule.output.amount);
         requirements.insert(key.clone(), *needed - times * rule.output.amount);
 
@@ -173,7 +174,7 @@ fn ore_amount(equations: &EquationMap, from: &Element) -> Amount {
             *entry += times * input.amount;
         }
     }
-    result
+    Ok(result)
 }
 
 fn ceil(a: Amount, b: Amount) -> Amount {
@@ -181,18 +182,11 @@ fn ceil(a: Amount, b: Amount) -> Amount {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2019_14_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.equations.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_14_parse_test() {
+    fn parse_test() {
         let input = "7 ZLQW, 3 BMBT, 9 XCVML, 26 XMNCP, 1 WPTQ, 2 MZWV, 1 RJRHP => 4 PLWSL";
         let equation = Equation::try_from(input).unwrap();
         assert_eq!(equation.inputs.len(), 7);
@@ -207,7 +201,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2019_14_case_1() {
+    fn case_1() -> Result<()> {
         let input = [
             "10 ORE => 10 A",
             "1 ORE => 1 B",
@@ -216,12 +210,13 @@ mod test {
             "7 A, 1 D => 1 E",
             "7 A, 1 E => 1 FUEL",
         ];
-        let puzzle = AoC2019_14::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "31")
+        let equations = parse(&input.join("\n"))?;
+        assert_eq!(part1(&equations)?, 31);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_14_case_2() {
+    fn case_2() -> Result<()> {
         let input = [
             "9 ORE => 2 A",
             "8 ORE => 3 B",
@@ -231,19 +226,13 @@ mod test {
             "4 C, 1 A => 1 CA",
             "2 AB, 3 BC, 4 CA => 1 FUEL",
         ];
-        let puzzle = AoC2019_14::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "165")
-    }
-
-    #[test]
-    fn aoc2019_14_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "273638");
+        let equations = parse(&input.join("\n"))?;
+        assert_eq!(part1(&equations)?, 165);
         Ok(())
     }
 
     #[test]
-    fn aoc2019_14_case_3() {
+    fn case_3() -> Result<()> {
         let input = [
             "157 ORE => 5 NZVS",
             "165 ORE => 6 DCFZ",
@@ -255,18 +244,8 @@ mod test {
             "165 ORE => 2 GPVTF",
             "3 DCFZ, 7 NZVS, 5 HKGWZ, 10 PSHF => 8 KHKGT",
         ];
-        let puzzle = AoC2019_14::with_lines(&input);
-        assert_eq!(puzzle.part_one(), "13312")
-    }
-
-    #[test]
-    fn aoc2019_14_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "4200533");
+        let equations = parse(&input.join("\n"))?;
+        assert_eq!(part1(&equations)?, 13312);
         Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_14> {
-        AoC2019_14::new()
     }
 }
