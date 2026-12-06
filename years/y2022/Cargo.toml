@@ -7,4 +7,5 @@ publish = false
 [dependencies]
 algo.workspace = true
 launcher.workspace = true
+parsing.workspace = true
 regex.workspace = true

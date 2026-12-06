@@ -8,6 +8,7 @@ edition = "2024"
 [workspace.dependencies]
 algo = { path = "infra/algo" }
 launcher = { path = "infra/launcher" }
+parsing = { path = "infra/parsing" }
 
 chrono = "0.4.41"
 md5 = "0.7.0"
