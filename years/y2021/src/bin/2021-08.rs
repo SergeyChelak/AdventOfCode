@@ -1,4 +1,4 @@
-use algo::PermutationIterator;
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -65,8 +65,7 @@ impl FromStr for Record {
 
 impl Record {
     fn deduce(&self, display_map: &HashMap<usize, usize>) -> Option<usize> {
-        let arr = "abcdefg".chars().collect::<Chars>();
-        for mapping in PermutationIterator::from_array(&arr) {
+        for mapping in "abcdefg".chars().permutations(7) {
             let is_valid = self
                 .pattern
                 .iter()
