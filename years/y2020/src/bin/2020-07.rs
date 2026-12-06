@@ -1,6 +1,7 @@
+use algo::search;
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashMap;
 use std::str::FromStr;
 
 fn main() -> ExitCode {
@@ -70,24 +71,19 @@ fn parse(input: &str) -> Result<HashMap<Color, Vec<Content>>> {
 }
 
 fn part1(bags: &HashMap<Color, Vec<Content>>) -> Result<usize> {
-    let mut colors = VecDeque::new();
-    colors.push_back(SHINY_GOLD);
-    let mut seen = HashSet::<&str>::new();
-    let mut count = 0;
-    while let Some(color) = colors.pop_front() {
-        for (k, v) in bags.iter() {
-            if seen.contains(k.as_str()) {
-                continue;
-            }
-            let hit = v.iter().map(|x| x.color.as_str()).any(|x| x == color);
-            if hit {
-                seen.insert(k);
-                count += 1;
-                colors.push_back(k);
-            }
-        }
-    }
-    Ok(count)
+    let holders_of_gold = holders(bags, SHINY_GOLD);
+    let outer_bags = search::reachable(holders_of_gold, |color| holders(bags, color));
+    Ok(outer_bags.count())
+}
+
+/// The colors of the bags that contain a bag of the given color directly.
+fn holders<'a>(
+    bags: &'a HashMap<Color, Vec<Content>>,
+    color: &'a str,
+) -> impl Iterator<Item = &'a str> {
+    bags.iter()
+        .filter(move |(_, contains)| contains.iter().any(|inner| inner.color == color))
+        .map(|(holder, _)| holder.as_str())
 }
 
 fn part2(bags: &HashMap<Color, Vec<Content>>) -> Result<usize> {
