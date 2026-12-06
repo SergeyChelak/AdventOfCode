@@ -45,16 +45,10 @@ impl LevelParams {
 }
 
 fn parse(input: &str) -> Result<Vec<(usize, usize)>> {
-    let layers = input
-        .lines()
-        .map(|s| {
-            let unknown = || format!("unknown layer `{s}`");
-            let (depth, range) = s.split_once(": ").ok_or_else(unknown)?;
-            let depth = depth.parse::<usize>().map_err(|_| unknown())?;
-            let range = range.parse::<usize>().map_err(|_| unknown())?;
-            Ok((depth, range))
-        })
-        .collect::<Result<Vec<(usize, usize)>>>()?;
+    let layers = parsing::lines_with(input, |line| -> Result<(usize, usize)> {
+        let (depth, range) = parsing::pair(line, ": ")?;
+        Ok((parsing::value(depth)?, parsing::value(range)?))
+    })?;
     if layers.is_empty() {
         return Err("no layers".into());
     }
