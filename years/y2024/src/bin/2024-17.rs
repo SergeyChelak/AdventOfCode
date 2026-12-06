@@ -75,44 +75,19 @@ impl FromStr for Machine {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (registers, program) = value
-            .split_once("\n\n")
-            .ok_or("no empty line between the registers and the program")?;
-        // parse registers
-        let mut regs = [0; 4];
-        let names = ["A", "B", "C"];
-        for s in registers.split('\n') {
-            let unknown = || format!("unknown register `{s}`");
-            let (prefix, value) = s.split_once(": ").ok_or_else(unknown)?;
-            let value = value.parse::<Int>().map_err(|_| unknown())?;
-            for (i, name) in names.iter().enumerate() {
-                if prefix.ends_with(name) {
-                    regs[i] = value;
-                    break;
-                }
-            }
-        }
-        // parse program
-        let program = program
-            .split_once(": ")
-            .ok_or("invalid program format")?
-            .1
-            .split(',')
-            .map(|s| s.trim())
-            .map(|x| {
-                x.parse::<Int>()
-                    .map_err(|_| format!("invalid program value `{x}`"))
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let [registers, program] = parsing::sections(value)?;
+        let [ra, rb, rc]: [Int; 3] = parsing::exact_numbers(registers)?;
+        let (_, program) = parsing::pair(program, ": ")?;
+        let program = parsing::list::<Int>(program, ',')?;
         // `run` reads an opcode together with its operand
         if program.len() < 2 {
             return Err("the program is shorter than one instruction".into());
         }
 
         Ok(Self {
-            ra: regs[0],
-            rb: regs[1],
-            rc: regs[2],
+            ra,
+            rb,
+            rc,
             pc: 0,
             output: Vec::new(),
             memory: program,
