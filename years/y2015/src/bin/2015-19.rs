@@ -13,15 +13,14 @@ struct Replacement {
 
 impl Replacement {
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown replacement `{s}`");
-        let pair = s.split_once(" => ").ok_or_else(unknown)?;
+        let (value, substitute) = parsing::pair(s, " => ")?;
         // part 2 looks for the substitutes in the molecule, and an empty one is found forever
-        if pair.1.is_empty() {
-            return Err(unknown().into());
+        if substitute.is_empty() {
+            return Err("the substitute is empty".into());
         }
         Ok(Self {
-            value: pair.0.to_string(),
-            substitute: pair.1.to_string(),
+            value: value.to_string(),
+            substitute: substitute.to_string(),
         })
     }
 
@@ -39,19 +38,10 @@ struct Plant {
 }
 
 fn parse(input: &str) -> Result<Plant> {
-    let lines = input.lines().collect::<Vec<&str>>();
-    let index = lines
-        .iter()
-        .position(|elem| elem.is_empty())
-        .ok_or("no empty line between replacements and the molecule")?;
-    let replacement = lines[..index]
-        .iter()
-        .map(|elem| Replacement::from_str(elem))
-        .collect::<Result<Vec<Replacement>>>()?;
-    let molecule = lines[lines.len() - 1].to_string();
+    let [replacements, molecule] = parsing::sections(input)?;
     Ok(Plant {
-        molecule,
-        replacement,
+        molecule: molecule.trim_end().to_string(),
+        replacement: parsing::lines_with(replacements, Replacement::from_str)?,
     })
 }
 
