@@ -1,7 +1,7 @@
-use algo::{Direction, Point2d};
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::{HashSet, VecDeque};
 
 fn main() -> ExitCode {
     launcher::run("Day 12: Hill Climbing Algorithm", parse, part1, part2)
@@ -10,7 +10,7 @@ fn main() -> ExitCode {
 type Int = isize;
 type Point = Point2d<Int>;
 
-type Map = HashMap<Point, char>;
+type Map = Grid<char, Int>;
 
 struct Heightmap {
     map: Map,
@@ -19,29 +19,18 @@ struct Heightmap {
 }
 
 fn parse(input: &str) -> Result<Heightmap> {
-    let mut map = input
-        .lines()
-        .enumerate()
-        .flat_map(|(row, line)| {
-            line.chars()
-                .enumerate()
-                .map(|(col, ch)| (Point::new(col as Int, row as Int), ch))
-                .collect::<Vec<_>>()
-        })
-        .collect::<Map>();
-    if let Some(ch) = map.values().find(|ch| !ch.is_ascii()) {
+    let mut map: Map = input.parse()?;
+    if let Some(ch) = map.cells().find(|ch| !ch.is_ascii()) {
         return Err(format!("unknown height `{ch}`").into());
     }
 
-    let find_point = |map: &Map, ch: char| -> Option<Point> {
-        map.iter().find(|(_, v)| **v == ch).map(|(k, _)| k).cloned()
-    };
+    let find_point = |map: &Map, ch: char| map.position(|cell| *cell == ch);
 
     let start = find_point(&map, 'S').ok_or("starting point not found")?;
-    map.insert(start, 'a');
+    map[start] = 'a';
 
     let end = find_point(&map, 'E').ok_or("end point not found")?;
-    map.insert(end, 'z');
+    map[end] = 'z';
 
     Ok(Heightmap { map, start, end })
 }
@@ -61,7 +50,7 @@ fn part2(heightmap: &Heightmap) -> Result<usize> {
         &heightmap.map,
         heightmap.end,
         can_move_backward,
-        |map, p| map.get(&p) == Some(&'a'),
+        |map, p| map[p] == 'a',
     )
     .ok_or("no path from the lowest elevation".into())
 }
@@ -90,24 +79,18 @@ fn bfs(
             continue;
         }
 
-        let Some(value) = map.get(&elem.point) else {
-            unreachable!()
-        };
+        let value = map[elem.point];
 
         if is_target(map, elem.point) {
             return Some(elem.length);
         }
 
-        for dir in Direction::ALL {
-            let next_point = elem.point.step(dir);
+        for (next_point, next_value) in map.neighbors(elem.point) {
             if seen.contains(&next_point) {
                 continue;
             }
-            let Some(next_value) = map.get(&next_point) else {
-                continue;
-            };
 
-            if can_move(*value, *next_value) {
+            if can_move(value, *next_value) {
                 dequeue.push_front(Elem {
                     point: next_point,
                     length: 1 + elem.length,
