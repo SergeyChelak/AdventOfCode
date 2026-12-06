@@ -1,7 +1,8 @@
+use algo::search;
 use launcher::{ExitCode, Result};
 use regex::Regex;
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 16: Proboscidea Volcanium", parse, part1, part2)
@@ -96,26 +97,12 @@ fn calculate_distances<'l>(graph: &'l Graph) -> DistanceMap<'l> {
     let mut distances = DistanceMap::new();
 
     for start in graph.keys().map(|x| x.as_str()) {
-        let mut queue = VecDeque::new();
-        queue.push_back((start, 0));
-
-        while let Some((name, distance)) = queue.pop_back() {
-            let Some(info) = graph.get(name) else {
-                continue;
-            };
-            let key = (start, name);
-            if distances.contains_key(&key) {
-                continue;
-            }
-            distances.insert(key, distance);
-
-            for adj in info.connections.iter().map(|x| x.as_str()) {
-                if distances.contains_key(&(start, adj)) {
-                    continue;
-                }
-                queue.push_front((adj, distance + 1));
-            }
-        }
+        let reached = search::reachable([start], |name| {
+            let valve = graph.get(*name);
+            let tunnels = valve.into_iter().flat_map(|valve| &valve.connections);
+            tunnels.map(|x| x.as_str())
+        });
+        distances.extend(reached.map(|(name, distance)| ((start, name), distance as Int)));
     }
     distances
 }
