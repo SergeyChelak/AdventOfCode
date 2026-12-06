@@ -1,6 +1,7 @@
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
+use std::str::FromStr;
 
 fn main() -> ExitCode {
     launcher::run("Day 1: No Time for a Taxicab", parse, part1, part2)
@@ -11,15 +12,16 @@ enum Maneuver {
     Right(i32),
 }
 
-impl Maneuver {
-    fn with_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown maneuver `{s}`");
-        let (dir, steps) = s.split_at_checked(1).ok_or_else(unknown)?;
-        let steps = steps.parse::<i32>().map_err(|_| unknown())?;
+impl FromStr for Maneuver {
+    type Err = launcher::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        let (dir, steps) = s.split_at_checked(1).ok_or("unknown maneuver")?;
+        let steps = parsing::value(steps)?;
         match dir {
             "L" => Ok(Maneuver::Left(steps)),
             "R" => Ok(Maneuver::Right(steps)),
-            _ => Err(unknown().into()),
+            _ => Err(format!("unknown turn `{dir}`").into()),
         }
     }
 }
@@ -124,7 +126,7 @@ impl Iterator for NavigationIterator<'_> {
 }
 
 fn parse(input: &str) -> Result<Vec<Maneuver>> {
-    input.trim().split(", ").map(Maneuver::with_str).collect()
+    Ok(parsing::list(input, ", ")?)
 }
 
 fn part1(route: &[Maneuver]) -> Result<i32> {
