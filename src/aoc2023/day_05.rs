@@ -11,6 +11,46 @@ struct MapItem {
 }
 
 type Int = u64;
+type Interval = PlainInterval<Int>;
+
+impl MapItem {
+    fn source(&self) -> Interval {
+        Interval::new(self.src_start, self.src_start + self.length - 1)
+    }
+
+    fn convert(&self, interval: &Interval) -> Interval {
+        Interval::new(
+            interval.begin - self.src_start + self.dest_start,
+            interval.end - self.src_start + self.dest_start,
+        )
+    }
+}
+
+/// Converts intervals with one map: the parts covered by map items are moved, the rest stays.
+fn convert(map: &[MapItem], intervals: Vec<Interval>) -> Vec<Interval> {
+    let mut converted = Vec::new();
+    let mut pending = intervals;
+    for item in map.iter().filter(|item| item.length > 0) {
+        let source = item.source();
+        let mut uncovered = Vec::new();
+        for interval in pending {
+            let Some(common) = interval.intersection(&source) else {
+                uncovered.push(interval);
+                continue;
+            };
+            converted.push(item.convert(&common));
+            if interval.begin < common.begin {
+                uncovered.push(Interval::new(interval.begin, common.begin - 1));
+            }
+            if common.end < interval.end {
+                uncovered.push(Interval::new(common.end + 1, interval.end));
+            }
+        }
+        pending = uncovered;
+    }
+    converted.extend(pending);
+    converted
+}
 
 pub struct AoC2023_05 {
     seeds: Vec<Int>,
@@ -65,38 +105,40 @@ impl AoC2023_05 {
         (seeds, map)
     }
 
-    fn convert(&self, map_id: usize, value: Int) -> Int {
-        for item in &self.mapping[map_id] {
-            if (item.src_start..=item.src_start + item.length).contains(&value) {
-                let delta = value - item.src_start;
-                return delta + item.dest_start;
-            }
-        }
-        value
+    fn lowest_location(&self, seeds: Vec<Interval>) -> Option<Int> {
+        self.mapping
+            .iter()
+            .fold(seeds, |intervals, map| convert(map, intervals))
+            .iter()
+            .map(|interval| interval.begin)
+            .min()
     }
 }
 
 impl Solution for AoC2023_05 {
     fn part_one(&self) -> String {
-        let mut values = self.seeds.clone();
-        for i in 0..self.mapping.len() {
-            values.iter_mut().for_each(|x| *x = self.convert(i, *x));
-        }
-        values.iter().min().expect("Incorrect state").to_string()
+        let seeds = self
+            .seeds
+            .iter()
+            .map(|seed| Interval::new(*seed, *seed))
+            .collect();
+        self.lowest_location(seeds)
+            .map(|x| x.to_string())
+            .unwrap_or_else(not_found)
     }
 
     fn part_two(&self) -> String {
-        let mut result = Int::MAX;
-        for chunk in self.seeds.chunks(2) {
-            for i in 0..chunk[1] {
-                let mut val = chunk[0] + i;
-                for i in 0..self.mapping.len() {
-                    val = self.convert(i, val);
-                }
-                result = result.min(val);
-            }
-        }
-        result.to_string()
+        let seeds = self
+            .seeds
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .filter(|[_, length]| *length > 0)
+            .map(|[start, length]| Interval::new(*start, start + length - 1))
+            .collect();
+        self.lowest_location(seeds)
+            .map(|x| x.to_string())
+            .unwrap_or_else(not_found)
     }
 
     fn description(&self) -> String {
@@ -117,7 +159,16 @@ mod test {
     }
 
     #[test]
+    fn aoc2023_05_ex1() {
+        assert_eq!("35", make_test_solution().part_one());
+    }
+
+    #[test]
     fn aoc2023_05_ex2() {
+        assert_eq!("46", make_test_solution().part_two());
+    }
+
+    fn make_test_solution() -> AoC2023_05 {
         let inp = [
             "seeds: 79 14 55 13",
             "",
@@ -157,8 +208,7 @@ mod test {
         .map(|x| x.to_string())
         .collect::<Vec<_>>();
         let (seeds, mapping) = AoC2023_05::parse_input(&inp);
-        let sol = AoC2023_05 { seeds, mapping };
-        assert_eq!("46", sol.part_two());
+        AoC2023_05 { seeds, mapping }
     }
 
     #[test]
