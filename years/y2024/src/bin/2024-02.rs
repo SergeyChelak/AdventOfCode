@@ -1,4 +1,3 @@
-use algo::Vec2;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -7,7 +6,7 @@ fn main() -> ExitCode {
 
 type Int = i32;
 
-fn parse(input: &str) -> Result<Vec2<Int>> {
+fn parse(input: &str) -> Result<Vec<Vec<Int>>> {
     let mut reports = Vec::new();
     for line in input.lines() {
         let report = parse_report(line)?;
@@ -16,15 +15,15 @@ fn parse(input: &str) -> Result<Vec2<Int>> {
     Ok(reports)
 }
 
-fn part1(reports: &Vec2<Int>) -> Result<usize> {
+fn part1(reports: &[Vec<Int>]) -> Result<usize> {
     Ok(safe_count(reports, is_safe))
 }
 
-fn part2(reports: &Vec2<Int>) -> Result<usize> {
+fn part2(reports: &[Vec<Int>]) -> Result<usize> {
     Ok(safe_count(reports, is_tolerate_safe))
 }
 
-fn safe_count(reports: &Vec2<Int>, predicate: impl Fn(&[Int]) -> bool) -> usize {
+fn safe_count(reports: &[Vec<Int>], predicate: impl Fn(&[Int]) -> bool) -> usize {
     reports.iter().filter(|rep| predicate(rep)).count()
 }
 
