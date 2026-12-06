@@ -1,7 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{Context, ExitCode, NoAnswer, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 8: Two-Factor Authentication", parse, part1, part2)
+}
+
+const DISPLAY_WIDE: usize = 50;
+const DISPLAY_TALL: usize = 6;
 
 enum Operation {
     Rect(usize, usize),
@@ -10,40 +14,45 @@ enum Operation {
 }
 
 impl Operation {
-    fn from_str(s: &str) -> Self {
-        let (cmd, rest) = s.split_once(' ').expect("Incorrect input format");
+    fn from_str(s: &str) -> Result<Self> {
+        let (cmd, rest) = s
+            .split_once(' ')
+            .ok_or_else(|| format!("unknown operation `{s}`"))?;
         match cmd {
             "rect" => Self::rect_from(rest),
             "rotate" => Self::rotate_from(rest),
-            _ => panic!("Unexpected instruction {cmd}"),
+            _ => Err(format!("unexpected instruction `{cmd}`").into()),
         }
     }
 
-    fn rect_from(s: &str) -> Self {
-        let (wide, tall) = s
-            .split_once('x')
-            .expect("Incorrect format for 'rect' operation");
-        let wide = wide.parse::<usize>().expect("wide should be unsigned int");
-        let tall = tall.parse::<usize>().expect("tall should be unsigned int");
-        Self::Rect(wide, tall)
+    fn rect_from(s: &str) -> Result<Self> {
+        let unknown = || format!("unknown rect `{s}`");
+        let (wide, tall) = s.split_once('x').ok_or_else(unknown)?;
+        let wide = wide.parse::<usize>().map_err(|_| unknown())?;
+        let tall = tall.parse::<usize>().map_err(|_| unknown())?;
+        Ok(Self::Rect(wide, tall))
     }
 
-    fn rotate_from(s: &str) -> Self {
-        let (dir, rest) = s
-            .split_once('=')
-            .expect("Incorrect format for 'rotate' operation");
+    fn rotate_from(s: &str) -> Result<Self> {
+        let unknown = || format!("unknown rotation `{s}`");
+        let (dir, rest) = s.split_once('=').ok_or_else(unknown)?;
         let is_row = dir.starts_with("row");
-        let (number, count) = rest
-            .split_once(" by ")
-            .expect("Incorrect parameters for 'rotate' operation");
-        let number = number
-            .parse::<usize>()
-            .expect("row/col number should be int");
-        let count = count.parse::<usize>().expect("'by' count should be int");
+        let (number, count) = rest.split_once(" by ").ok_or_else(unknown)?;
+        let number = number.parse::<usize>().map_err(|_| unknown())?;
+        let count = count.parse::<usize>().map_err(|_| unknown())?;
         if is_row {
-            Self::RotateRow(number, count)
+            Ok(Self::RotateRow(number, count))
         } else {
-            Self::RotateCol(number, count)
+            Ok(Self::RotateCol(number, count))
+        }
+    }
+
+    /// Whether the operation stays inside a display of the given size.
+    fn fits(&self, wide: usize, tall: usize) -> bool {
+        match self {
+            Operation::Rect(w, t) => *w <= wide && *t <= tall,
+            Operation::RotateCol(x, _) => *x < wide,
+            Operation::RotateRow(y, _) => *y < tall,
         }
     }
 }
@@ -67,6 +76,7 @@ impl Display {
         }
     }
 
+    #[allow(clippy::needless_range_loop)]
     fn execute_rect(&mut self, wide: usize, tall: usize) {
         for r in 0..tall {
             for c in 0..wide {
@@ -109,72 +119,53 @@ impl Display {
             .map(|row| row.iter().filter(|&px| *px).count())
             .sum()
     }
-}
 
-pub struct AoC2016_08 {
-    ops: Vec<Operation>,
-}
-
-impl AoC2016_08 {
-    pub fn new() -> io::Result<Self> {
-        let ops = read_file_as_lines("input/aoc2016_08")?
-            .iter()
-            .map(|s| Operation::from_str(s))
-            .collect();
-        Ok(Self { ops })
-    }
-}
-
-impl Solution for AoC2016_08 {
-    fn part_one(&self) -> String {
-        let mut display = Display::new(50, 6);
-        self.ops.iter().for_each(|op| {
-            display.execute(op);
+    fn picture(&self) -> String {
+        let rows = self.pixels.iter().map(|row| {
+            row.iter()
+                .map(|px| if *px { '#' } else { ' ' })
+                .collect::<String>()
         });
-        print(&display.pixels);
-        display.lit_pixels_count().to_string()
-    }
-
-    fn part_two(&self) -> String {
-        "EOARGPHYAO".to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 8: Two-Factor Authentication".to_string()
+        rows.collect::<Vec<_>>().join("\n")
     }
 }
 
-#[allow(clippy::needless_range_loop)]
-fn print(inp: &[Vec<bool>]) {
-    for i in 0..inp.len() {
-        for ch in &inp[i] {
-            print!("{}", if *ch { '#' } else { ' ' });
-        }
-        println!()
-    }
+fn parse(input: &str) -> Result<Vec<Operation>> {
+    input
+        .lines()
+        .map(|s| {
+            let op = Operation::from_str(s)?;
+            if !op.fits(DISPLAY_WIDE, DISPLAY_TALL) {
+                return Err(format!("`{s}` is outside of the display").into());
+            }
+            Ok(op)
+        })
+        .collect()
+}
+
+fn part1(operations: &[Operation]) -> Result<usize> {
+    Ok(execute_all(operations).lit_pixels_count())
+}
+
+fn part2(operations: &[Operation], ctx: &mut Context) -> Result<NoAnswer> {
+    ctx.show(execute_all(operations).picture());
+    Ok(NoAnswer)
+}
+
+fn execute_all(operations: &[Operation]) -> Display {
+    let mut display = Display::new(DISPLAY_WIDE, DISPLAY_TALL);
+    operations.iter().for_each(|op| {
+        display.execute(op);
+    });
+    display
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_08_input_load_test() -> io::Result<()> {
-        let sol = AoC2016_08::new()?;
-        assert!(!sol.ops.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_08_correctness() -> io::Result<()> {
-        let sol = AoC2016_08::new()?;
-        assert_eq!(sol.part_one(), "128");
-        assert_eq!(sol.part_two(), "EOARGPHYAO");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_08_operations() {
+    fn operations() {
         let mut display = Display::new(7, 3);
         {
             display.execute(&Operation::Rect(3, 2));
