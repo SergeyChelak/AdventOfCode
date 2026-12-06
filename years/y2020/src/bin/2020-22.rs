@@ -1,10 +1,13 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
 use std::{
     collections::{HashSet, VecDeque},
     hash::Hash,
-    io,
 };
+
+fn main() -> ExitCode {
+    launcher::run("Day 22: Crab Combat", parse, part1, part2)
+}
 
 type Int = usize;
 type Queue = VecDeque<Int>;
@@ -15,58 +18,58 @@ enum Outcome {
     SecondWin,
 }
 
-pub struct AoC2020_22 {
+struct Decks {
     player1: Queue,
     player2: Queue,
 }
 
-impl AoC2020_22 {
-    pub fn new() -> io::Result<Self> {
-        let input = std::fs::read_to_string("input/aoc2020_22")?;
-        Ok(Self::parse(&input))
+fn parse(input: &str) -> Result<Decks> {
+    let (inp1, inp2) = input
+        .split_once("\n\n")
+        .ok_or("no empty line between the decks")?;
+
+    let parse = |s: &str| -> Result<Queue> {
+        s.split('\n')
+            .map(|s| s.trim())
+            .filter(|s| !s.is_empty())
+            .skip(1)
+            .map(|s| {
+                s.parse::<Int>()
+                    .map_err(|_| format!("invalid player card value `{s}`").into())
+            })
+            .collect()
+    };
+
+    let decks = Decks {
+        player1: parse(inp1)?,
+        player2: parse(inp2)?,
+    };
+
+    let mut cards = HashSet::new();
+    let mut all_cards = decks.player1.iter().chain(&decks.player2);
+    if let Some(card) = all_cards.find(|card| !cards.insert(**card)) {
+        return Err(format!("card {card} occurs twice").into());
     }
 
-    fn parse(input: &str) -> Self {
-        let (inp1, inp2) = input.split_once("\n\n").expect("Invalid input format");
-
-        let parse = |s: &str| -> Queue {
-            s.split('\n')
-                .map(|s| s.trim())
-                .filter(|s| !s.is_empty())
-                .skip(1)
-                .map(|s| s.parse::<Int>().expect("Invalid player card value"))
-                .collect()
-        };
-
-        Self {
-            player1: parse(inp1),
-            player2: parse(inp2),
-        }
-    }
-
-    fn simulate(&self, combat: impl Fn(&mut Queue, &mut Queue) -> Outcome) -> String {
-        let mut queue1 = self.player1.clone();
-        let mut queue2 = self.player2.clone();
-        let q = match combat(&mut queue1, &mut queue2) {
-            Outcome::FirstWin => queue1,
-            Outcome::SecondWin => queue2,
-        };
-        scores(&q).to_string()
-    }
+    Ok(decks)
 }
 
-impl Solution for AoC2020_22 {
-    fn part_one(&self) -> String {
-        self.simulate(regular_combat)
-    }
+fn simulate(decks: &Decks, combat: impl Fn(&mut Queue, &mut Queue) -> Outcome) -> Int {
+    let mut queue1 = decks.player1.clone();
+    let mut queue2 = decks.player2.clone();
+    let q = match combat(&mut queue1, &mut queue2) {
+        Outcome::FirstWin => queue1,
+        Outcome::SecondWin => queue2,
+    };
+    scores(&q)
+}
 
-    fn part_two(&self) -> String {
-        self.simulate(recursive_combat)
-    }
+fn part1(decks: &Decks) -> Result<Int> {
+    Ok(simulate(decks, regular_combat))
+}
 
-    fn description(&self) -> String {
-        "Day 22: Crab Combat".to_string()
-    }
+fn part2(decks: &Decks) -> Result<Int> {
+    Ok(simulate(decks, recursive_combat))
 }
 
 fn regular_combat(queue1: &mut Queue, queue2: &mut Queue) -> Outcome {
@@ -174,48 +177,22 @@ fn scores(queue: &Queue) -> Int {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2020_22_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.player1.is_empty());
-        assert!(!sol.player2.is_empty());
+    fn case1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 306);
         Ok(())
     }
 
     #[test]
-    fn aoc2020_22_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "35397");
+    fn case2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 291);
         Ok(())
     }
 
-    #[test]
-    fn aoc2020_22_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "31120");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2020_22> {
-        AoC2020_22::new()
-    }
-
-    #[test]
-    fn aoc2020_22_case1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "306");
-    }
-
-    #[test]
-    fn aoc2020_22_case2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "291");
-    }
-
-    fn make_test_solution() -> AoC2020_22 {
+    fn example() -> Result<Decks> {
         let input = "Player 1:
         9
         2
@@ -229,6 +206,6 @@ mod test {
         4
         7
         10";
-        AoC2020_22::parse(input)
+        parse(input)
     }
 }
