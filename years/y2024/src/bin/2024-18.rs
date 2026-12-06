@@ -33,18 +33,7 @@ fn parse(input: &str) -> Result<MemorySpace> {
 }
 
 fn parse_memory_space(input: &str, target: Position, limit: usize) -> Result<MemorySpace> {
-    let coordinates = input
-        .lines()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(|s| {
-            let unknown = || format!("unknown coordinates `{s}`");
-            let (x, y) = s.split_once(',').ok_or_else(unknown)?;
-            let x = x.parse::<Int>().map_err(|_| unknown())?;
-            let y = y.parse::<Int>().map_err(|_| unknown())?;
-            Ok(Position { x, y })
-        })
-        .collect::<Result<Vec<_>>>()?;
+    let coordinates = parsing::lines::<Position>(input)?;
     // part 2 begins its search after `limit` coordinates
     if coordinates.len() < limit {
         let count = coordinates.len();
