@@ -169,10 +169,7 @@ fn min_steps(facility: &Facility) -> usize {
 /// generator and its microchip; the elements go in the order the text names them.
 fn parse(input: &str) -> Result<Facility> {
     let mut elements = String2IdMapper::new();
-    let mut floors = Vec::new();
-    for line in input.lines() {
-        floors.push(parse_floor(line, &mut elements)?);
-    }
+    let floors = parsing::lines_with(input, |line| parse_floor(line, &mut elements))?;
     if floors.is_empty() {
         return Err("the facility has no floors".into());
     }
@@ -192,9 +189,10 @@ fn parse(input: &str) -> Result<Facility> {
 
 /// The items of a floor, each with its cell in the level.
 fn parse_floor(line: &str, elements: &mut String2IdMapper) -> Result<Vec<(usize, bool)>> {
-    let unknown = || format!("unknown floor `{line}`");
-    let (_, items) = line.split_once(" floor contains ").ok_or_else(unknown)?;
-    let items = items.strip_suffix('.').ok_or_else(unknown)?;
+    let (_, items) = parsing::pair(line, " floor contains ")?;
+    let items = items
+        .strip_suffix('.')
+        .ok_or("there is no '.' at the end")?;
     if items == "nothing relevant" {
         return Ok(Vec::new());
     }
@@ -207,10 +205,12 @@ fn parse_floor(line: &str, elements: &mut String2IdMapper) -> Result<Vec<(usize,
         .map(|item| match item {
             [element, "generator"] => Ok((2 * elements.get_id(element), G)),
             [chip, "microchip"] => {
-                let element = chip.strip_suffix("-compatible").ok_or_else(unknown)?;
+                let element = chip
+                    .strip_suffix("-compatible")
+                    .ok_or_else(|| format!("microchip `{chip}` is compatible with no element"))?;
                 Ok((2 * elements.get_id(element) + 1, M))
             }
-            _ => Err(unknown().into()),
+            _ => Err(format!("unknown item `{}`", item.join(" ")).into()),
         })
         .collect()
 }
