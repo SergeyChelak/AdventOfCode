@@ -41,27 +41,27 @@ struct Ground {
 }
 
 fn parse(input: &str) -> Result<Ground> {
+    let veins = parsing::lines_with(input, parse_vein)?;
     let mut clay = HashSet::new();
     let mut max_y: Int = 0;
     let mut min_y: Int = Int::MAX;
-    for line in input.lines() {
-        let unknown = || format!("unknown vein of clay `{line}`");
-        let (part1, part2) = line.split_once(", ").ok_or_else(unknown)?;
-        let (axe, val_1) = part1.split_once('=').ok_or_else(unknown)?;
-        let (_, val_2) = part2.split_once('=').ok_or_else(unknown)?;
-        let (range_start, range_end) = val_2.split_once("..").ok_or_else(unknown)?;
-        let start = range_start.parse::<Int>().map_err(|_| unknown())?;
-        let end = range_end.parse::<Int>().map_err(|_| unknown())?;
-        let val = val_1.parse::<Int>().map_err(|_| unknown())?;
-        for i in start..=end {
-            let (x, y) = if axe == "x" { (val, i) } else { (i, val) };
-            let coord = Coordinate { x, y };
-            clay.insert(coord);
-            min_y = min_y.min(y);
-            max_y = max_y.max(y);
-        }
+    for coord in veins.into_iter().flatten() {
+        clay.insert(coord);
+        min_y = min_y.min(coord.y);
+        max_y = max_y.max(coord.y);
     }
     Ok(Ground { clay, min_y, max_y })
+}
+
+/// The squares of a vein of clay, which is written like `x=495, y=2..7`.
+fn parse_vein(line: &str) -> Result<Vec<Coordinate>> {
+    let [val, start, end]: [Int; 3] = parsing::exact_numbers(line)?;
+    let is_vertical = line.starts_with('x');
+    let square = |i| {
+        let (x, y) = if is_vertical { (val, i) } else { (i, val) };
+        Coordinate { x, y }
+    };
+    Ok((start..=end).map(square).collect())
 }
 
 fn start_coord() -> Coordinate {
