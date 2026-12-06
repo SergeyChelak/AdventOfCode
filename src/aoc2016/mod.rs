@@ -1,15 +1,7 @@
 use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
-#[path = "../../years/y2016/src/assembunny_vm.rs"]
-// a part of it is used only by the days that have their own programs now
-#[allow(dead_code)]
-mod assembunny_vm;
-
-mod day_25;
-use day_25::*;
 
 pub fn puzzle_factory_2016() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2016_25::new()?)),
     ];
     PuzzleFactory::new(2016, producers)
 }
