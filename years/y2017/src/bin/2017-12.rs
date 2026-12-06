@@ -1,3 +1,4 @@
+use algo::search;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -45,28 +46,19 @@ fn parse_line(s: &str) -> Result<(usize, Vec<usize>)> {
     Ok((node, connections))
 }
 
-fn group_size(graph: &Graph, node: usize, visited: &mut HashSet<usize>) -> usize {
-    let mut count = 0;
-    let mut nodes = vec![node];
-    while !nodes.is_empty() {
-        count += nodes.len();
-        let mut next = Vec::new();
-        for n in nodes {
-            visited.insert(n);
-            for (i, val) in graph[n].iter().enumerate() {
-                if !val || visited.contains(&i) {
-                    continue;
-                }
-                next.push(i);
-            }
-        }
-        nodes = next;
-    }
-    count
+fn group(graph: &Graph, node: usize) -> Vec<usize> {
+    let connected = |from: &usize| {
+        let nodes = graph[*from].iter().enumerate();
+        nodes
+            .filter(|(_, is_connected)| **is_connected)
+            .map(|(to, _)| to)
+    };
+    let nodes = search::reachable([node], connected);
+    nodes.map(|(node, _)| node).collect()
 }
 
 fn part1(graph: &Graph) -> Result<usize> {
-    Ok(group_size(graph, 0, &mut HashSet::new()))
+    Ok(group(graph, 0).len())
 }
 
 fn part2(graph: &Graph) -> Result<usize> {
@@ -77,7 +69,7 @@ fn part2(graph: &Graph) -> Result<usize> {
         if visited.contains(&i) {
             continue;
         }
-        _ = group_size(graph, i, &mut visited);
+        visited.extend(group(graph, i));
         count += 1;
     }
     Ok(count)
