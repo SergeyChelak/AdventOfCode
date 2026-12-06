@@ -13,19 +13,9 @@ type Point = Point2d<Int>;
 type Rocks = HashSet<Point>;
 
 fn parse(data: &str) -> Result<Vec2<Point>> {
-    data.lines()
-        .map(|s| {
-            s.split(" -> ")
-                .map(|p| {
-                    let unknown = || format!("unknown point `{p}`");
-                    let (x, y) = p.split_once(',').ok_or_else(unknown)?;
-                    let x = x.parse::<Int>().map_err(|_| unknown())?;
-                    let y = y.parse::<Int>().map_err(|_| unknown())?;
-                    Ok(Point::new(x, y))
-                })
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect()
+    Ok(parsing::lines_with(data, |path| {
+        parsing::list(path, " -> ")
+    })?)
 }
 
 fn part1(paths: &Vec2<Point>) -> Result<usize> {
