@@ -7,4 +7,4 @@ publish = false
 [dependencies]
 algo.workspace = true
 launcher.workspace = true
-regex = "1.11.1"
+regex.workspace = true
