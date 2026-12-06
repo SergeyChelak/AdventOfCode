@@ -1,8 +1,8 @@
-use algo::{Direction, Point2d};
+use algo::{Direction, Point2d, search};
 use launcher::{ExitCode, Result};
 use y2019::intcode_computer::{ExecutionStatus, Int, IntcodeComputer, Memory, parse_program};
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 15: Oxygen System", parse, part1, part2)
@@ -22,11 +22,11 @@ fn part1(program: &[Int]) -> Result<Int> {
 }
 
 fn part2(program: &[Int]) -> Result<usize> {
-    let mut data = traverse_environment(program)?;
+    let data = traverse_environment(program)?;
     let start = data
         .oxygen_position
         .ok_or("the oxygen system is not found")?;
-    Ok(fill(&mut data.map, start))
+    Ok(fill(&data.map, start))
 }
 
 type Position = Point2d<isize>;
@@ -119,32 +119,16 @@ fn traverse_environment(input: &[Int]) -> Result<Environment> {
     })
 }
 
-fn fill(map: &mut TileMap, start: Position) -> usize {
-    let mut positions: HashSet<Position> = HashSet::new();
-    positions.insert(start);
-    let mut steps = 0;
-
-    while !positions.is_empty() {
-        let mut next = HashSet::new();
-        for p in positions.iter() {
-            Direction::ALL
-                .iter()
-                .map(|dir| p.step(*dir))
-                .filter(|p| {
-                    let tile = map.get(p).unwrap_or(&TILE_UNDEFINED);
-                    *tile == TILE_FREE
-                })
-                .for_each(|p| {
-                    next.insert(p);
-                });
-        }
-        next.iter().for_each(|p| {
-            map.insert(*p, TILE_OXYGEN);
-        });
-        positions = next;
-        if !positions.is_empty() {
-            steps += 1;
-        }
-    }
-    steps
+fn fill(map: &TileMap, start: Position) -> usize {
+    let free_tiles = |&from: &Position| {
+        Direction::ALL
+            .iter()
+            .map(move |dir| from.step(*dir))
+            .filter(|p| {
+                let tile = map.get(p).unwrap_or(&TILE_UNDEFINED);
+                *tile == TILE_FREE
+            })
+    };
+    let steps = search::reachable([start], free_tiles).map(|(_, steps)| steps);
+    steps.max().unwrap_or(0)
 }
