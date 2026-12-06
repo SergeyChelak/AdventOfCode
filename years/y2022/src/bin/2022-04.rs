@@ -9,7 +9,7 @@ type Interval = algo::Interval<Int>;
 type Pair = (Interval, Interval);
 
 fn parse(input: &str) -> Result<Vec<Pair>> {
-    input.lines().map(parse_pair).collect()
+    Ok(parsing::lines_with(input, parse_pair)?)
 }
 
 fn part1(pairs: &[Pair]) -> Result<usize> {
@@ -21,9 +21,7 @@ fn part2(pairs: &[Pair]) -> Result<usize> {
 }
 
 fn parse_pair(value: &str) -> Result<Pair> {
-    let (first, second) = value
-        .split_once(',')
-        .ok_or_else(|| format!("unknown pair of intervals `{value}`"))?;
+    let (first, second) = parsing::pair(value, ',')?;
     Ok((Interval::parse(first, "-")?, Interval::parse(second, "-")?))
 }
 
