@@ -22,9 +22,8 @@ impl Solution for AoC2024_09 {
     }
 
     fn part_two(&self) -> String {
-        let (mut blocks, mut info) = extract_with_info(&self.input);
-        compact_whole_file(&mut blocks, &mut info);
-        checksum(&blocks).to_string()
+        let (_, info) = extract_with_info(&self.input);
+        files_checksum(&compact_whole_files(&info)).to_string()
     }
 
     fn description(&self) -> String {
@@ -88,81 +87,32 @@ fn extract_with_info(s: &str) -> (Vec<Block>, Vec<BlockInfo>) {
     (blocks, blocks_info)
 }
 
-fn compact_whole_file(blocks: &mut [Block], block_info: &mut Vec<BlockInfo>) {
-    loop {
-        let mut matched: Option<(usize, usize)> = None;
-
-        for (occupy_idx, len) in block_info
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, val)| !val.is_free())
-            .map(|(idx, val)| (idx, val.len))
-        {
-            let pos = block_info
-                .iter()
-                .enumerate()
-                .filter(|(idx, val)| val.is_free() && *idx < occupy_idx)
-                .find(|(_, val)| val.len >= len);
-            let Some((free_idx, _)) = pos else {
-                continue;
-            };
-            matched = Some((free_idx, occupy_idx));
-            break;
+/// Moves each file once, in order of decreasing ID, to the leftmost free span that fits.
+fn compact_whole_files(info: &[BlockInfo]) -> Vec<BlockInfo> {
+    let (mut free, mut files): (Vec<BlockInfo>, Vec<BlockInfo>) =
+        info.iter().partition(|block| block.is_free());
+    for file in files.iter_mut().rev() {
+        let span = free
+            .iter_mut()
+            .take_while(|span| span.start < file.start)
+            .find(|span| span.len >= file.len);
+        if let Some(span) = span {
+            file.start = span.start;
+            span.start += file.len;
+            span.len -= file.len;
         }
-
-        // no more movements
-        let Some((free_idx, occupy_idx)) = matched else {
-            break;
-        };
-
-        // update blocks
-        {
-            let occupy = block_info[occupy_idx];
-            assert!(!occupy.is_free());
-            let free = block_info[free_idx];
-            assert!(free.is_free());
-            for i in 0..occupy.len {
-                blocks.swap(occupy.start + i, free.start + i);
-            }
-        }
-
-        // update existing block info
-        {
-            block_info[free_idx].len -= block_info[occupy_idx].len;
-            block_info[free_idx].start += block_info[occupy_idx].len;
-
-            let element = BlockInfo {
-                start: block_info[free_idx].start,
-                ..block_info[occupy_idx]
-            };
-            block_info.insert(free_idx, element);
-        }
-
-        // merge free space
-        // let mut ptr = occupy_idx + 1;
-        // block_info[ptr].block = Block::Free;
-        // loop {
-        //     if ptr > 0 {
-        //         let idx = ptr - 1;
-        //         if block_info[idx].is_free() {
-        //             block_info[idx].len += block_info[ptr].len;
-        //             block_info.remove(ptr);
-        //             ptr = idx;
-        //             continue;
-        //         }
-        //     }
-        //     if ptr < block_info.len() - 1 {
-        //         let idx = ptr + 1;
-        //         if block_info[idx].is_free() {
-        //             block_info[ptr].len += block_info[idx].len;
-        //             block_info.remove(idx);
-        //             continue;
-        //         }
-        //     }
-        //     break;
-        // }
     }
+    files
+}
+
+fn files_checksum(files: &[BlockInfo]) -> usize {
+    files
+        .iter()
+        .map(|file| match file.block {
+            Block::Free => 0,
+            Block::File(id) => (file.start..file.start + file.len).sum::<usize>() * id as usize,
+        })
+        .sum()
 }
 
 fn compact(arr: &mut [Block]) {
