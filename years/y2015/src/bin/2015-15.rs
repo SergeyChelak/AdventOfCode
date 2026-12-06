@@ -14,26 +14,13 @@ impl FromStr for Ingredient {
     type Err = launcher::Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown ingredient `{s}`");
-        let elems = s.split(": ").collect::<Vec<&str>>();
-        let elems = elems
-            .get(1)
-            .ok_or_else(unknown)?
-            .split(", ")
-            .collect::<Vec<&str>>();
-        let values = elems
-            .iter()
-            .map(|item| {
-                let props = item.split(' ').collect::<Vec<&str>>();
-                let value = props.get(1).ok_or_else(unknown)?;
-                Ok(value.parse::<i32>().map_err(|_| unknown())?)
-            })
-            .collect::<Result<Vec<i32>>>()?;
+        let (_name, properties) = parsing::pair(s, ": ")?;
+        let components = parsing::numbers::<i32>(properties)?;
         // the four properties of a cookie and the calories are taken by their index
-        if values.len() < 5 {
-            return Err(unknown().into());
+        if components.len() < 5 {
+            return Err("an ingredient has four properties and calories".into());
         }
-        Ok(Self { components: values })
+        Ok(Self { components })
     }
 }
 
@@ -112,10 +99,7 @@ impl Iterator for IndexSumIterator {
 }
 
 fn parse(input: &str) -> Result<Vec<Ingredient>> {
-    let ingredients = input
-        .lines()
-        .map(str::parse)
-        .collect::<Result<Vec<Ingredient>>>()?;
+    let ingredients = parsing::lines::<Ingredient>(input)?;
     if ingredients.is_empty() {
         return Err("no ingredients".into());
     }
