@@ -1,4 +1,4 @@
-use algo::Point2d;
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
@@ -10,8 +10,8 @@ fn main() -> ExitCode {
 
 type UInt = usize;
 type Coordinate = Point2d<UInt>;
-type GeologicMap = Vec<Vec<UInt>>;
-type ErosionMap = Vec<Vec<RegionErosion>>;
+type GeologicMap = Grid<UInt, UInt>;
+type ErosionMap = Grid<RegionErosion, UInt>;
 
 #[derive(Copy, Clone, Debug)]
 enum RegionErosion {
@@ -47,7 +47,7 @@ fn part1(cave: &Cave) -> Result<UInt> {
         cave.target.x + 1,
         cave.depth,
         cave.target,
-    );
+    )?;
     Ok(risk(&map, cave.depth))
 }
 
@@ -58,68 +58,50 @@ fn part2(cave: &Cave) -> Result<usize> {
         1 + rate * cave.target.x,
         cave.depth,
         cave.target,
-    );
-    let erosion_map = erosion_map(&geologic_map, cave.depth);
+    )?;
+    let erosion_map = erosion_map(geologic_map, cave.depth);
     // dump(&erosion_map);
     // the way starts with the torch, which cannot be used in a wet region
-    if matches!(erosion_map[0][0], RegionErosion::Wet) {
+    if matches!(erosion_map[Coordinate::zero()], RegionErosion::Wet) {
         return Err("the mouth of the cave is wet".into());
     }
     find(&erosion_map, cave.target).ok_or("the target is not reachable".into())
 }
 
-fn geologic_map(rows: usize, cols: usize, depth: UInt, target: Coordinate) -> GeologicMap {
-    let (x, y) = (target.x, target.y);
-    let mut regions = GeologicMap::with_capacity(rows);
-    for row in 0..rows {
-        let mut arr = Vec::with_capacity(cols);
-        for col in 0..cols {
-            if (col, row) == (0, 0) || (col, row) == (x, y) {
-                arr.push(0);
-                continue;
-            }
+fn geologic_map(rows: usize, cols: usize, depth: UInt, target: Coordinate) -> Result<GeologicMap> {
+    let mut regions = GeologicMap::filled(cols, rows, 0)?;
+    for region in regions.points() {
+        regions[region] = if region == Coordinate::zero() || region == target {
+            0
+        } else if region.y == 0 {
             // If the region's Y coordinate is 0, the geologic index is its X coordinate times 16807.
-            if row == 0 {
-                arr.push(col * 16807);
-                continue;
-            }
+            region.x * 16807
+        } else if region.x == 0 {
             // If the region's X coordinate is 0, the geologic index is its Y coordinate times 48271.
-            if col == 0 {
-                arr.push(row * 48271);
-                continue;
-            }
-            let gi_1 = erosion_level(arr[col - 1], depth);
-            let gi_2 = erosion_level(regions.last().unwrap()[col], depth);
-            arr.push(gi_1 * gi_2);
-        }
-        regions.push(arr);
+            region.y * 48271
+        } else {
+            let gi_1 = erosion_level(regions[region.left()], depth);
+            let gi_2 = erosion_level(regions[region.up()], depth);
+            gi_1 * gi_2
+        };
     }
-    regions
+    Ok(regions)
 }
 
 fn risk(regions: &GeologicMap, depth: UInt) -> UInt {
     regions
-        .iter()
-        .flatten()
+        .cells()
         .map(|val| erosion_level(*val, depth) % 3)
         .sum()
 }
 
-fn erosion_map(geologic_map: &GeologicMap, depth: UInt) -> ErosionMap {
-    geologic_map
-        .iter()
-        .map(|row| {
-            row.iter()
-                .map(|x| erosion_level(*x, depth) % 3)
-                .map(|val| match val {
-                    0 => RegionErosion::Rocky,
-                    1 => RegionErosion::Wet,
-                    2 => RegionErosion::Narrow,
-                    _ => panic!("Unexpected value {val}"),
-                })
-                .collect::<Vec<RegionErosion>>()
-        })
-        .collect()
+fn erosion_map(geologic_map: GeologicMap, depth: UInt) -> ErosionMap {
+    geologic_map.map(|x| match erosion_level(x, depth) % 3 {
+        0 => RegionErosion::Rocky,
+        1 => RegionErosion::Wet,
+        2 => RegionErosion::Narrow,
+        val => panic!("Unexpected value {val}"),
+    })
 }
 
 fn erosion_level(val: UInt, depth: UInt) -> UInt {
@@ -170,27 +152,8 @@ fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
     weights.insert(start, 0);
 
     // ---- here should be functions but I'm too lazy to forward context
-    let rows = erosion_map.len();
-    let cols = erosion_map[rows - 1].len();
-    let get_adjacent = |coord: Coordinate| {
-        let mut arr = Vec::new();
-        if coord.x > 0 {
-            arr.push(modified_coordinate(coord, Some(Modification::Dec), None));
-        }
-        if coord.x < cols - 1 {
-            arr.push(modified_coordinate(coord, Some(Modification::Inc), None));
-        }
-        if coord.y > 0 {
-            arr.push(modified_coordinate(coord, None, Some(Modification::Dec)));
-        }
-        if coord.y < rows - 1 {
-            arr.push(modified_coordinate(coord, None, Some(Modification::Inc)));
-        }
-        arr
-    };
-
     let toggle_equipment = |cur: Equipment, coordinate: Coordinate| -> Equipment {
-        let region = erosion_map[coordinate.y][coordinate.x];
+        let region = erosion_map[coordinate];
         use Equipment::*;
         use RegionErosion::*;
         match (region, cur) {
@@ -208,7 +171,7 @@ fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
         if coordinate == target {
             return equipment == Equipment::Torch;
         }
-        let region = erosion_map[coordinate.y][coordinate.x];
+        let region = erosion_map[coordinate];
         use Equipment::*;
         use RegionErosion::*;
         match region {
@@ -231,9 +194,8 @@ fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
         let state_time = *weights
             .get(&state)
             .expect("that should be unreachable of something wrong with implementation");
-        let adjacent = get_adjacent(state.coordinate);
         let mut equip = state.equipment;
-        for region in adjacent {
+        for (region, _) in erosion_map.neighbors(state.coordinate) {
             for step_time in [1, 8] {
                 if is_applicable(equip, region) {
                     let adj_state = State {
@@ -255,30 +217,6 @@ fn find(erosion_map: &ErosionMap, target: Coordinate) -> Option<usize> {
         }
     }
     None
-}
-
-enum Modification {
-    Inc,
-    Dec,
-}
-
-fn modified_coordinate(
-    coordinate: Coordinate,
-    x_mod: Option<Modification>,
-    y_mod: Option<Modification>,
-) -> Coordinate {
-    let mut new = coordinate;
-    let calc = |val: UInt, modification: Modification| match modification {
-        Modification::Dec => val - 1,
-        Modification::Inc => val + 1,
-    };
-    if let Some(m) = x_mod {
-        new.x = calc(new.x, m);
-    }
-    if let Some(m) = y_mod {
-        new.y = calc(new.y, m);
-    }
-    new
 }
 
 #[cfg(test)]
