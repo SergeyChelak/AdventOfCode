@@ -1,3 +1,4 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -6,17 +7,13 @@ fn main() -> ExitCode {
     launcher::run("Day 12: Passage Pathing", parse, part1, part2)
 }
 
-type Graph = HashMap<String, Vec<String>>;
+type Graph = UnweightedGraph<String>;
 
 const START: &str = "start";
 const END: &str = "end";
 
 fn parse(input: &str) -> Result<Graph> {
     let mut graph = Graph::new();
-    let insert = |graph: &mut Graph, from: &str, to: &str| {
-        let entry = graph.entry(from.to_string()).or_default();
-        entry.push(to.to_string());
-    };
     let is_big = |name: &str| name != name.to_lowercase();
 
     for line in input.lines() {
@@ -28,8 +25,7 @@ fn parse(input: &str) -> Result<Graph> {
         if is_big(from) && is_big(to) {
             return Err(format!("big caves are linked to each other: `{line}`").into());
         }
-        insert(&mut graph, from, to);
-        insert(&mut graph, to, from);
+        graph.add_undirected_edge(from.to_string(), to.to_string());
     }
     Ok(graph)
 }
@@ -72,7 +68,7 @@ type Visits<'l> = HashMap<&'l str, usize>;
 
 fn setup_minor_visits<'l>(graph: &'l Graph) -> Visits<'l> {
     let mut visits = Visits::new();
-    for node in graph.keys() {
+    for node in graph.vertices() {
         let key = node.as_str();
         if key == key.to_lowercase() {
             visits.insert(key, 0);
@@ -93,7 +89,7 @@ fn paths_count<'a>(
         *count += 1;
         return;
     }
-    let Some(nodes) = graph.get(current) else {
+    let Some(nodes) = graph.neighbors(current) else {
         return;
     };
 
