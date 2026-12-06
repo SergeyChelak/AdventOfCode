@@ -19,13 +19,9 @@ struct Point3d {
 
 impl Point3d {
     fn from_csv(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown point `{s}`");
-        let values = s
-            .split(',')
-            .map(|x| x.parse::<Int>().map_err(|_| unknown()))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let values = parsing::list::<Int>(s, ',')?;
         let [x, y, z] = values[..] else {
-            return Err(unknown().into());
+            return Err(format!("point `{s}` does not have three coordinates").into());
         };
         Ok(Self { x, y, z })
     }
@@ -73,19 +69,17 @@ impl FromStr for Brick {
     type Err = launcher::Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        let (a, b) = s
-            .split_once('~')
-            .ok_or_else(|| format!("unknown brick `{s}`"))?;
+        let (a, b) = parsing::pair(s, '~')?;
         let (a, b) = (Point3d::from_csv(a)?, Point3d::from_csv(b)?);
         if a.x > b.x || a.y > b.y || a.z > b.z {
-            return Err(format!("the ends of brick `{s}` are not in ascending order").into());
+            return Err("the ends of the brick are not in ascending order".into());
         }
         Ok(Self(a, b))
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Brick>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(bricks: &[Brick]) -> Result<usize> {
