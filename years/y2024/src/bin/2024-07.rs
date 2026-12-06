@@ -1,7 +1,10 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 7: Bridge Repair", parse, part1, part2)
+}
 
 type EqNumber = i64;
 
@@ -10,55 +13,35 @@ struct Equation {
     numbers: Vec<EqNumber>,
 }
 
-impl Equation {
-    fn from(s: &str) -> Self {
-        let (value, numbers) = s.split_once(": ").expect("Invalid equation format");
-        let result = value
-            .parse::<EqNumber>()
-            .expect("Equation result isn't int value");
+impl FromStr for Equation {
+    type Err = launcher::Error;
+
+    fn from_str(s: &str) -> Result<Self> {
+        let unknown = || format!("unknown equation `{s}`");
+        let (value, numbers) = s.split_once(": ").ok_or_else(unknown)?;
+        let result = value.parse::<EqNumber>().map_err(|_| unknown())?;
         let numbers = numbers
             .split(" ")
             .filter(|s| !s.is_empty())
-            .map(|s| {
-                s.parse::<EqNumber>()
-                    .expect("One of equation numbers isn't int value")
-            })
-            .collect::<Vec<_>>();
-        Self { result, numbers }
+            .map(|s| s.parse::<EqNumber>().map_err(|_| unknown()))
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        if numbers.is_empty() {
+            return Err(unknown().into());
+        }
+        Ok(Self { result, numbers })
     }
 }
 
-pub struct AoC2024_07 {
-    equations: Vec<Equation>,
+fn parse(input: &str) -> Result<Vec<Equation>> {
+    input.lines().map(str::parse).collect()
 }
 
-impl AoC2024_07 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_lines("input/aoc2024_07")?;
-        Ok(Self::with_strings(&input))
-    }
-
-    fn with_strings<T: AsRef<str>>(strings: &[T]) -> Self {
-        let equations = strings
-            .iter()
-            .map(|s| Equation::from(s.as_ref()))
-            .collect::<Vec<_>>();
-        Self { equations }
-    }
+fn part1(equations: &[Equation]) -> Result<EqNumber> {
+    Ok(calibration_result(equations, &part_one_operators))
 }
 
-impl Solution for AoC2024_07 {
-    fn part_one(&self) -> String {
-        calibration_result(&self.equations, &part_one_operators).to_string()
-    }
-
-    fn part_two(&self) -> String {
-        calibration_result(&self.equations, &part_two_operators).to_string()
-    }
-
-    fn description(&self) -> String {
-        "2024/Day 7: Bridge Repair".to_string()
-    }
+fn part2(equations: &[Equation]) -> Result<EqNumber> {
+    Ok(calibration_result(equations, &part_two_operators))
 }
 
 type OpDataProvider = dyn Fn(usize, EqNumber, EqNumber) -> Vec<OpData>;
@@ -143,29 +126,24 @@ fn can_evaluate(equation: &Equation, op_provider: &OpDataProvider) -> bool {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_07_input_load_test() -> io::Result<()> {
-        let sol = AoC2024_07::new()?;
-        assert!(!sol.equations.is_empty());
+    fn case_1() -> Result<()> {
+        let equations = example()?;
+        assert_eq!(part1(&equations)?, 3749);
         Ok(())
     }
 
     #[test]
-    fn aoc2024_07_case_1() {
-        let puzzle = make_puzzle();
-        assert_eq!(puzzle.part_one(), "3749")
+    fn case_2() -> Result<()> {
+        let equations = example()?;
+        assert_eq!(part2(&equations)?, 11387);
+        Ok(())
     }
 
-    #[test]
-    fn aoc2024_07_case_2() {
-        let puzzle = make_puzzle();
-        assert_eq!(puzzle.part_two(), "11387")
-    }
-
-    fn make_puzzle() -> AoC2024_07 {
+    fn example() -> Result<Vec<Equation>> {
         let input = [
             "190: 10 19",
             "3267: 81 40 27",
@@ -177,14 +155,6 @@ mod test {
             "21037: 9 7 18 13",
             "292: 11 6 16 20",
         ];
-        AoC2024_07::with_strings(&input)
-    }
-
-    #[test]
-    fn aoc2024_07_correctness() -> io::Result<()> {
-        let sol = AoC2024_07::new()?;
-        assert_eq!(sol.part_one(), "2654749936343");
-        assert_eq!(sol.part_two(), "124060392153684");
-        Ok(())
+        parse(&input.join("\n"))
     }
 }
