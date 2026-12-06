@@ -17,23 +17,18 @@ impl FromStr for Equation {
     type Err = launcher::Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown equation `{s}`");
-        let (value, numbers) = s.split_once(": ").ok_or_else(unknown)?;
-        let result = value.parse::<EqNumber>().map_err(|_| unknown())?;
-        let numbers = numbers
-            .split(" ")
-            .filter(|s| !s.is_empty())
-            .map(|s| s.parse::<EqNumber>().map_err(|_| unknown()))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let (result, numbers) = parsing::pair(s, ": ")?;
+        let result = parsing::value(result)?;
+        let numbers = parsing::list::<EqNumber>(numbers, ' ')?;
         if numbers.is_empty() {
-            return Err(unknown().into());
+            return Err("an equation without numbers".into());
         }
         Ok(Self { result, numbers })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Equation>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(equations: &[Equation]) -> Result<EqNumber> {
