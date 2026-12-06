@@ -18,7 +18,7 @@ enum CommandType {
 }
 
 fn parse(input: &str) -> Result<Vec<Command>> {
-    input.lines().map(Command::try_from).collect()
+    Ok(parsing::lines_with(input, Command::try_from)?)
 }
 
 fn part1(commands: &[Command]) -> Result<Int> {
@@ -51,13 +51,9 @@ impl TryFrom<&str> for Command {
     type Error = launcher::Error;
 
     fn try_from(value: &str) -> Result<Self> {
-        let Some((cmd_type, amount)) = value.split_once(' ') else {
-            return Err(format!("unknown command `{value}`").into());
-        };
+        let (cmd_type, amount) = parsing::pair(value, ' ')?;
         let cmd_type = CommandType::try_from(cmd_type)?;
-        let amount = amount
-            .parse::<Int>()
-            .map_err(|_| format!("Invalid amount value {amount}"))?;
+        let amount = parsing::value::<Int>(amount)?;
         Ok(Self { cmd_type, amount })
     }
 }
