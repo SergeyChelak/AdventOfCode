@@ -111,32 +111,14 @@ fn parse_nodes(lines: &[&str]) -> Result<Grid> {
 }
 
 fn parse_node_info(s: &str) -> Result<(Coordinate, StorageInfo)> {
-    let unknown = || format!("unknown node `{s}`");
-    let tokens = s.split_whitespace().collect::<Vec<&str>>();
-    let position = {
-        let name = tokens
-            .first()
-            .ok_or_else(unknown)?
-            .split('-')
-            .collect::<Vec<&str>>();
-        let coordinate_of =
-            |index: usize| -> Option<usize> { name.get(index)?.get(1..)?.parse::<usize>().ok() };
-        let x = coordinate_of(1).ok_or_else(unknown)?;
-        let y = coordinate_of(2).ok_or_else(unknown)?;
-        Coordinate { x, y }
+    let numbers = parsing::numbers::<usize>(s)?;
+    let &[x, y, size, used, ..] = numbers.as_slice() else {
+        return Err(format!("unknown node `{s}`").into());
     };
-    let value_of = |index: usize| -> Option<usize> {
-        let token = tokens.get(index)?;
-        token.get(0..token.len() - 1)?.parse::<usize>().ok()
-    };
-
-    let size = value_of(1).ok_or_else(unknown)?;
-    let used = value_of(2).ok_or_else(unknown)?;
     if used > size {
-        return Err(unknown().into());
+        return Err(format!("node `{s}` uses more than its size").into());
     }
-    let info = StorageInfo { size, used };
-    Ok((position, info))
+    Ok((Coordinate { x, y }, StorageInfo { size, used }))
 }
 
 fn part1(grid: &Grid) -> Result<usize> {
