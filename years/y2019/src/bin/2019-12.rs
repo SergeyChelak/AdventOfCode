@@ -1,5 +1,5 @@
-use algo::lcm;
 use launcher::{ExitCode, Result};
+use num_integer::lcm;
 
 fn main() -> ExitCode {
     launcher::run("Day 12: The N-Body Problem", parse, part1, part2)
