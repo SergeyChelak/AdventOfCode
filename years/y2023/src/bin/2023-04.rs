@@ -22,14 +22,11 @@ impl FromStr for Card {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown card `{value}`");
-        let (_, card_info) = value.split_once(": ").ok_or_else(unknown)?;
-        let (win_numbers, card_numbers) = card_info.split_once(" | ").ok_or_else(unknown)?;
+        let (_, card_info) = parsing::pair(value, ": ")?;
+        let (win_numbers, card_numbers) = parsing::pair(card_info, " | ")?;
 
-        let parse_numbers = |s: &str| -> Result<HashSet<u32>> {
-            s.split_whitespace()
-                .map(|x| x.parse::<u32>().map_err(|_| unknown().into()))
-                .collect::<Result<HashSet<_>>>()
+        let parse_numbers = |s: &str| -> parsing::Result<HashSet<u32>> {
+            s.split_whitespace().map(parsing::value).collect()
         };
         Ok(Card {
             win_numbers: parse_numbers(win_numbers)?,
@@ -39,10 +36,7 @@ impl FromStr for Card {
 }
 
 fn parse(input: &str) -> Result<Vec<Card>> {
-    let cards = input
-        .lines()
-        .map(str::parse)
-        .collect::<Result<Vec<Card>>>()?;
+    let cards = parsing::lines::<Card>(input)?;
     let wins_missing_cards = cards
         .iter()
         .enumerate()
