@@ -7,13 +7,6 @@ fn main() -> ExitCode {
 type Int = isize;
 type Interval = algo::Interval<Int>;
 
-fn interval(value: &str) -> Result<Interval> {
-    let (_, rng) = value
-        .split_once('=')
-        .ok_or_else(|| format!("unknown interval `{value}`"))?;
-    Ok(Interval::parse(rng, "..")?)
-}
-
 struct TargetArea {
     x_range: Interval,
     y_range: Interval,
@@ -21,12 +14,10 @@ struct TargetArea {
 
 fn parse(data: &str) -> Result<TargetArea> {
     // target area: x=156..202, y=-110..-69
-    let unknown = || format!("unknown target area `{}`", data.trim());
-    let data = data.strip_prefix("target area: ").ok_or_else(unknown)?;
-    let (x_rng, y_rng) = data.trim().split_once(", ").ok_or_else(unknown)?;
+    let [x_start, x_end, y_start, y_end]: [Int; 4] = parsing::exact_numbers(data)?;
     Ok(TargetArea {
-        x_range: interval(x_rng)?,
-        y_range: interval(y_rng)?,
+        x_range: Interval::new(x_start, x_end),
+        y_range: Interval::new(y_start, y_end),
     })
 }
 
