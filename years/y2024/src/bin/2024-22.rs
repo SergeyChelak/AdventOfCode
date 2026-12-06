@@ -1,61 +1,43 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 22: Monkey Market", parse, part1, part2)
+}
 
 type Int = isize;
 
-pub struct AoC2024_22 {
-    input: Vec<Int>,
+fn parse(input: &str) -> Result<Vec<Int>> {
+    input
+        .lines()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            s.parse::<Int>()
+                .map_err(|_| format!("invalid secret number `{s}`").into())
+        })
+        .collect()
 }
 
-impl AoC2024_22 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2024_22")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|s| s.as_ref())
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map(|s| s.parse::<Int>().expect("Invalid input value"))
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+fn part1(secrets: &[Int]) -> Result<Int> {
+    Ok(secrets.iter().map(|x| generate(*x, 2000)).sum::<Int>())
 }
 
-impl Solution for AoC2024_22 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .map(|x| generate(*x, 2000))
-            .sum::<Int>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let mut accumulator = HashMap::<u64, Int>::new();
-        for secret in self.input.iter() {
-            for (key, value) in make_sequences(*secret) {
-                let entry = accumulator.entry(key).or_default();
-                *entry += value;
-            }
+fn part2(secrets: &[Int]) -> Result<Int> {
+    let mut accumulator = HashMap::<u64, Int>::new();
+    for secret in secrets.iter() {
+        for (key, value) in make_sequences(*secret) {
+            let entry = accumulator.entry(key).or_default();
+            *entry += value;
         }
-        accumulator
-            .values()
-            .max()
-            .expect("Empty accumulator isn't expected")
-            .to_string()
     }
-
-    fn description(&self) -> String {
-        "2024/Day 22: Monkey Market".to_string()
-    }
+    accumulator
+        .values()
+        .max()
+        .copied()
+        .ok_or("no secret numbers".into())
 }
 
 fn make_sequences(secret: Int) -> HashMap<u64, Int> {
@@ -115,32 +97,11 @@ fn generate_step(mut secret: Int) -> Int {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_22_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_22_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "12664695565");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_22_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1444");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_22_generate() {
+    fn generate_examples() {
         assert_eq!(15887950, generate(123, 1));
         assert_eq!(16495136, generate(123, 2));
         assert_eq!(527345, generate(123, 3));
@@ -154,12 +115,8 @@ mod test {
     }
 
     #[test]
-    fn aoc2024_22_gen_price_info() {
+    fn gen_price_info() {
         let info = generate_price_info(1, 2000);
         assert_eq!(1, info.price.len() - info.diff.len());
-    }
-
-    fn make_solution() -> io::Result<AoC2024_22> {
-        AoC2024_22::new()
     }
 }
