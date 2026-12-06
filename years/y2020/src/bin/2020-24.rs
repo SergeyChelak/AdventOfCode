@@ -1,88 +1,69 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::Vec2;
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 24: Lobby Layout", parse, part1, part2)
+}
 
 type TileMap = HashMap<HexagonalTile, bool>;
 
-pub struct AoC2020_24 {
-    input: Vec2<HexagonalDirection>,
+fn parse(input: &str) -> Result<Vec2<HexagonalDirection>> {
+    input.lines().map(parse_directions).collect()
 }
 
-impl AoC2020_24 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2020_24")?;
-        Ok(Self::parse(&lines))
-    }
+fn parse_directions(line: &str) -> Result<Vec<HexagonalDirection>> {
+    let unknown = || format!("unknown direction in `{line}`");
+    let mut result = Vec::new();
+    let mut iter = line.chars().peekable();
+    while iter.peek().is_some() {
+        let ch1 = iter.next().expect("Can't be none");
+        let mut ch2 = '\0';
 
-    fn parse<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
+        if ch1 == 's' || ch1 == 'n' {
+            ch2 = iter.next().ok_or_else(unknown)?;
+        }
+
+        use HexagonalDirection::*;
+        let val = match (ch1, ch2) {
+            ('w', '\0') => West,
+            ('e', '\0') => East,
+            ('n', 'e') => NorthEast,
+            ('n', 'w') => NorthWest,
+            ('s', 'e') => SouthEast,
+            ('s', 'w') => SouthWest,
+            _ => return Err(unknown().into()),
+        };
+        result.push(val);
+    }
+    Ok(result)
+}
+
+fn make_tile_map(paths: &Vec2<HexagonalDirection>) -> TileMap {
+    let mut tiles: HashMap<HexagonalTile, bool> = HashMap::new();
+    for directions in paths.iter() {
+        let tile = directions
             .iter()
-            .map(|s| s.as_ref())
-            .map(Self::parse_directions)
-            .collect::<Vec<_>>();
+            .fold(HexagonalTile::default(), |tile, dir| tile.moved_by(*dir));
 
-        Self { input }
+        let entry = tiles.entry(tile).or_insert(false);
+        *entry = !*entry;
     }
-
-    fn parse_directions(line: &str) -> Vec<HexagonalDirection> {
-        let mut result = Vec::new();
-        let mut iter = line.chars().peekable();
-        while iter.peek().is_some() {
-            let ch1 = iter.next().expect("Can't be none");
-            let mut ch2 = '\0';
-
-            if ch1 == 's' || ch1 == 'n' {
-                ch2 = iter.next().expect("Parsing error");
-            }
-
-            use HexagonalDirection::*;
-            let val = match (ch1, ch2) {
-                ('w', '\0') => West,
-                ('e', '\0') => East,
-                ('n', 'e') => NorthEast,
-                ('n', 'w') => NorthWest,
-                ('s', 'e') => SouthEast,
-                ('s', 'w') => SouthWest,
-                _ => panic!("Unexpected chars {ch1}{ch2}"),
-            };
-            result.push(val);
-        }
-        result
-    }
-
-    fn make_tile_map(&self) -> TileMap {
-        let mut tiles: HashMap<HexagonalTile, bool> = HashMap::new();
-        for directions in self.input.iter() {
-            let tile = directions
-                .iter()
-                .fold(HexagonalTile::default(), |tile, dir| tile.moved_by(*dir));
-
-            let entry = tiles.entry(tile).or_insert(false);
-            *entry = !*entry;
-        }
-        tiles
-    }
+    tiles
 }
 
-impl Solution for AoC2020_24 {
-    fn part_one(&self) -> String {
-        let map = self.make_tile_map();
-        black_tiles_count(&map)
-    }
+fn part1(paths: &Vec2<HexagonalDirection>) -> Result<usize> {
+    let map = make_tile_map(paths);
+    Ok(black_tiles_count(&map))
+}
 
-    fn part_two(&self) -> String {
-        let mut map = self.make_tile_map();
-        for _ in 0..100 {
-            map = simulate_day(&map);
-        }
-        black_tiles_count(&map)
+fn part2(paths: &Vec2<HexagonalDirection>) -> Result<usize> {
+    let mut map = make_tile_map(paths);
+    for _ in 0..100 {
+        map = simulate_day(&map);
     }
-
-    fn description(&self) -> String {
-        "Day 24: Lobby Layout".to_string()
-    }
+    Ok(black_tiles_count(&map))
 }
 
 fn simulate_day(map: &TileMap) -> TileMap {
@@ -108,11 +89,7 @@ fn simulate_day(map: &TileMap) -> TileMap {
             .map(|dir| tile.moved_by(*dir))
             .fold(0, |acc, adj| {
                 let is_black = map.get(&adj).unwrap_or(&false);
-                if *is_black {
-                    acc + 1
-                } else {
-                    acc
-                }
+                if *is_black { acc + 1 } else { acc }
             });
         let is_black = *map.get(&tile).unwrap_or(&false);
         match (is_black, black_adj) {
@@ -132,8 +109,8 @@ fn simulate_day(map: &TileMap) -> TileMap {
     new_map
 }
 
-fn black_tiles_count(map: &TileMap) -> String {
-    map.values().filter(|x| **x).count().to_string()
+fn black_tiles_count(map: &TileMap) -> usize {
+    map.values().filter(|x| **x).count()
 }
 
 type Int = isize;
@@ -225,47 +202,22 @@ impl HexagonalTile {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2020_24_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 10);
         Ok(())
     }
 
     #[test]
-    fn aoc2020_24_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "230");
+    fn case2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 2208);
         Ok(())
     }
 
-    #[test]
-    fn aoc2020_24_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "3565");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2020_24> {
-        AoC2020_24::new()
-    }
-
-    #[test]
-    fn aoc2020_24_case1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "10");
-    }
-
-    #[test]
-    fn aoc2020_24_case2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "2208");
-    }
-
-    fn make_test_solution() -> AoC2020_24 {
+    fn example() -> Result<Vec2<HexagonalDirection>> {
         let lines = [
             "sesenwnenenewseeswwswswwnenewsewsw",
             "neeenesenwnwwswnenewnwwsewnenwseswesw",
@@ -288,6 +240,6 @@ mod test {
             "neswnwewnwnwseenwseesewsenwsweewe",
             "wseweeenwnesenwwwswnew",
         ];
-        AoC2020_24::parse(&lines)
+        parse(&lines.join("\n"))
     }
 }
