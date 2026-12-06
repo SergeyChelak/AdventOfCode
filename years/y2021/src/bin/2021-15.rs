@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, VecDeque};
@@ -8,54 +8,38 @@ fn main() -> ExitCode {
 }
 
 type Int = u32;
+type RiskLevels = Grid<Int, usize>;
 
-fn parse(input: &str) -> Result<Vec2<Int>> {
+fn parse(input: &str) -> Result<RiskLevels> {
     let risk_levels = input
-        .lines()
-        .map(|x| {
-            x.chars()
-                .map(|ch| {
-                    // the levels of the full map wrap from 9 to 1, there is no level 0
-                    ch.to_digit(10).filter(|level| *level > 0).ok_or_else(|| {
-                        format!("input must be digits from 1 to 9 only: `{x}`").into()
-                    })
-                })
-                .collect::<Result<Vec<_>>>()
-        })
-        .collect::<Result<Vec2<_>>>()?;
-    let cols = risk_levels.first().map_or(0, Vec::len);
-    if cols == 0 {
+        .parse::<Grid<char, usize>>()?
+        .try_map(|ch| -> Result<Int> {
+            // the levels of the full map wrap from 9 to 1, there is no level 0
+            ch.to_digit(10)
+                .filter(|level| *level > 0)
+                .ok_or_else(|| format!("input must be digits from 1 to 9 only: `{ch}`").into())
+        })?;
+    if risk_levels.is_empty() {
         return Err("the map of risk levels is empty".into());
-    }
-    if risk_levels.iter().any(|row| row.len() != cols) {
-        return Err("lines of different length".into());
     }
     Ok(risk_levels)
 }
 
 type Point = Point2d<usize>;
 
-fn part1(risk_levels: &Vec2<Int>) -> Result<Int> {
-    let rows = risk_levels.len();
-    let cols = risk_levels[0].len();
+fn part1(risk_levels: &RiskLevels) -> Result<Int> {
+    let rows = risk_levels.height();
+    let cols = risk_levels.width();
 
-    let dp = risk(
-        |p| {
-            if p.y < rows && p.x < cols {
-                return Some(risk_levels[p.y][p.x]);
-            }
-            None
-        },
-        Point::zero(),
-    );
+    let dp = risk(|p| risk_levels.get(*p).copied(), Point::zero());
     dp.get(&Point::new(cols - 1, rows - 1))
         .copied()
         .ok_or("no path to the bottom right corner".into())
 }
 
-fn part2(risk_levels: &Vec2<Int>) -> Result<Int> {
-    let tile_rows = risk_levels.len();
-    let tile_cols = risk_levels[0].len();
+fn part2(risk_levels: &RiskLevels) -> Result<Int> {
+    let tile_rows = risk_levels.height();
+    let tile_cols = risk_levels.width();
 
     let rows = 5 * tile_rows;
     let cols = 5 * tile_cols;
@@ -68,7 +52,7 @@ fn part2(risk_levels: &Vec2<Int>) -> Result<Int> {
             let times_row = (p.y / tile_rows) as Int;
             let times_col = (p.x / tile_cols) as Int;
 
-            let mut value = risk_levels[p.y % tile_rows][p.x % tile_cols];
+            let mut value = risk_levels[Point::new(p.x % tile_cols, p.y % tile_rows)];
             value = (value - 1 + times_col + times_row) % 9 + 1;
             Some(value)
         },
@@ -120,7 +104,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<Int>> {
+    fn example() -> Result<RiskLevels> {
         let lines = [
             "1163751742",
             "1381373672",
