@@ -30,23 +30,18 @@ impl FromStr for PlanItem {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown plan item `{value}`");
-        let tokens = value.split(' ').collect::<Vec<_>>();
-        let [dir, depth, color, ..] = tokens.as_slice() else {
-            return Err(unknown().into());
-        };
-        let direction = direction(dir)?;
-        let depth = depth.parse::<Int>().map_err(|_| unknown())?;
+        let (dir, rest) = parsing::pair(value, ' ')?;
+        let (depth, color) = parsing::pair(rest, ' ')?;
         Ok(Self {
-            direction,
-            depth,
+            direction: direction(dir)?,
+            depth: parsing::value(depth)?,
             color: color.to_string(),
         })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<PlanItem>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(plan: &[PlanItem]) -> Result<Int> {
