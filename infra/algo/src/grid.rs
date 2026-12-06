@@ -211,6 +211,56 @@ impl<T, C: Coordinate> Grid<T, C> {
         })
     }
 
+    /// A copy mirrored left to right: the cells of every row go in the reverse order.
+    pub fn flipped_horizontally(&self) -> Self
+    where
+        T: Clone,
+    {
+        self.rearranged(self.width, self.height, |x, y| (self.width - 1 - x, y))
+    }
+
+    /// A copy mirrored top to bottom: the rows go in the reverse order.
+    pub fn flipped_vertically(&self) -> Self
+    where
+        T: Clone,
+    {
+        self.rearranged(self.width, self.height, |x, y| (x, self.height - 1 - y))
+    }
+
+    /// A copy whose rows are the columns of this grid.
+    pub fn transposed(&self) -> Self
+    where
+        T: Clone,
+    {
+        self.rearranged(self.height, self.width, |x, y| (y, x))
+    }
+
+    /// A grid of the given size made of copies of the cells of this one: its cell in column `x` of
+    /// row `y` is the cell this grid has at `source(x, y)`.
+    fn rearranged(
+        &self,
+        width: usize,
+        height: usize,
+        source: impl Fn(usize, usize) -> (usize, usize),
+    ) -> Self
+    where
+        T: Clone,
+    {
+        let cells = (0..height)
+            .flat_map(|y| (0..width).map(move |x| (x, y)))
+            .map(|(x, y)| {
+                let (x, y) = source(x, y);
+                self.cells[y * self.width + x].clone()
+            })
+            .collect();
+        Self {
+            cells,
+            width,
+            height,
+            coordinate: PhantomData,
+        }
+    }
+
     fn map_with_points<U>(self, mut cell: impl FnMut(Point2d<C>, T) -> U) -> Grid<U, C> {
         let points = self.points();
         let Self {
@@ -406,6 +456,19 @@ mod tests {
             letters.try_map(|cell| cell.to_digit(10).ok_or(cell)).err(),
             Some('x')
         );
+    }
+
+    #[test]
+    fn grid_is_flipped_and_transposed() {
+        let grid: Grid<char> = MAP.parse().unwrap();
+        assert_eq!(grid.flipped_horizontally().to_string(), "cba\nfed");
+        assert_eq!(grid.flipped_vertically().to_string(), "def\nabc");
+        let transposed = grid.transposed();
+        assert_eq!(transposed.to_string(), "ad\nbe\ncf");
+        assert_eq!((transposed.width(), transposed.height()), (2, 3));
+        assert_eq!(transposed.transposed(), grid);
+        let empty: Grid<char> = "".parse().unwrap();
+        assert_eq!(empty.flipped_horizontally().transposed(), empty);
     }
 
     #[test]
