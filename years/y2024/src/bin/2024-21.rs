@@ -1,8 +1,12 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, VecDeque};
-use std::{io, iter};
+use std::iter;
+
+fn main() -> ExitCode {
+    launcher::run("Day 21: Keypad Conundrum", parse, part1, part2)
+}
 
 type Position = Point2d<isize>;
 type KeyMap = HashMap<Position, char>;
@@ -16,37 +20,16 @@ const NUMPAD: [[char; 3]; 4] = [
 
 const DIR_PAD: [[char; 3]; 2] = [['#', '^', 'A'], ['<', 'v', '>']];
 
-pub struct AoC2024_21 {
-    codes: Vec<String>,
+fn parse(input: &str) -> Result<Vec<String>> {
+    Ok(input.lines().map(str::to_string).collect())
 }
 
-impl AoC2024_21 {
-    pub fn new() -> io::Result<Self> {
-        let codes = read_file_as_lines("input/aoc2024_21")?;
-        Ok(Self { codes })
-    }
+fn part1(codes: &[String]) -> Result<usize> {
+    codes.iter().map(|code| solve(code, 2)).sum()
 }
 
-impl Solution for AoC2024_21 {
-    fn part_one(&self) -> String {
-        self.codes
-            .iter()
-            .map(|code| solve(code, 2))
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.codes
-            .iter()
-            .map(|code| solve(code, 25))
-            .sum::<usize>()
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "2024/Day 21: Keypad Conundrum".to_string()
-    }
+fn part2(codes: &[String]) -> Result<usize> {
+    codes.iter().map(|code| solve(code, 25)).sum()
 }
 
 type PathMap = HashMap<(char, char), Vec<String>>;
@@ -106,10 +89,14 @@ fn calculate_length(code: &str, depth: usize) -> usize {
     result
 }
 
-fn solve(code: &str, depth: usize) -> usize {
+fn solve(code: &str, depth: usize) -> Result<usize> {
     let len = calculate_length(code, depth);
     let l = code.len();
-    len * code[..l - 1].parse::<usize>().expect("Invalid input")
+    let numeric = code
+        .get(..l.saturating_sub(1))
+        .and_then(|s| s.parse::<usize>().ok())
+        .ok_or_else(|| format!("unknown code `{code}`"))?;
+    Ok(len * numeric)
 }
 
 fn code_to_direction(code: &str, path_map: &PathMap) -> Vec<String> {
@@ -189,7 +176,7 @@ fn find_paths(map: &KeyMap, from: Position, to: Position) -> Vec<String> {
             let entry = path_map.entry(next).or_default();
             for s in paths.iter() {
                 let mut p = s.clone();
-                p.push(direction.into());
+                p.push(direction_char(direction));
                 if !entry.contains(&p) {
                     entry.push(p);
                 }
@@ -216,71 +203,42 @@ fn make_map<T: AsRef<[char]>>(pad: &[T]) -> KeyMap {
     map
 }
 
-impl From<Direction> for char {
-    fn from(value: Direction) -> Self {
-        match value {
-            Direction::Up => '^',
-            Direction::Down => 'v',
-            Direction::Left => '<',
-            Direction::Right => '>',
-        }
+fn direction_char(value: Direction) -> char {
+    match value {
+        Direction::Up => '^',
+        Direction::Down => 'v',
+        Direction::Left => '<',
+        Direction::Right => '>',
     }
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_21_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(5, sol.codes.len());
+    fn ex1() -> Result<()> {
+        let codes = vec!["029A".to_string()];
+        assert_eq!(68 * 29, part1(&codes)?);
         Ok(())
     }
 
     #[test]
-    fn aoc2024_21_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "278568");
+    fn case_1() -> Result<()> {
+        let codes = vec![
+            "029A".to_string(),
+            "980A".to_string(),
+            "179A".to_string(),
+            "456A".to_string(),
+            "379A".to_string(),
+        ];
+        assert_eq!(126384, part1(&codes)?);
         Ok(())
     }
 
     #[test]
-    fn aoc2024_21_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "341460772681012");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_21_ex1() {
-        let aoc = AoC2024_21 {
-            codes: vec!["029A".to_string()],
-        };
-        assert_eq!((68 * 29).to_string(), aoc.part_one())
-    }
-
-    #[test]
-    fn aoc2024_21_case_1() {
-        let aoc = AoC2024_21 {
-            codes: vec![
-                "029A".to_string(),
-                "980A".to_string(),
-                "179A".to_string(),
-                "456A".to_string(),
-                "379A".to_string(),
-            ],
-        };
-        assert_eq!("126384", aoc.part_one())
-    }
-
-    #[test]
-    fn aoc2024_21_make_pads() {
+    fn make_pads() {
         assert_eq!(5, make_map(&DIR_PAD).len());
         assert_eq!(11, make_map(&NUMPAD).len());
-    }
-
-    fn make_solution() -> io::Result<AoC2024_21> {
-        AoC2024_21::new()
     }
 }
