@@ -1,3 +1,4 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -34,13 +35,14 @@ fn parse(input: &str) -> Result<Vec<Dependency>> {
 fn part1(dependencies: &[Dependency]) -> Result<String> {
     let mut output: Vec<char> = Vec::new();
     let mut step_data = build_steps_data(dependencies);
+    let steps = step_data.vertices().copied().collect::<Vec<_>>();
     loop {
         let finished = find_finished(&step_data, &output);
         if let Some(ch) = finished.first() {
             output.push(*ch);
-            step_data.iter_mut().for_each(|(_, set)| {
-                set.remove(ch);
-            });
+            for step in &steps {
+                step_data.remove_directed_edge(step, ch);
+            }
         } else {
             break;
         }
@@ -52,15 +54,14 @@ fn part2(dependencies: &[Dependency]) -> Result<usize> {
     distributed_duration(dependencies, 5, 60)
 }
 
-type StepsData = HashMap<char, HashSet<char>>;
+/// An edge leads from a step to a step it waits for.
+type StepsData = UnweightedGraph<char>;
 
 fn build_steps_data(input: &[Dependency]) -> StepsData {
-    let mut steps: StepsData = HashMap::new();
-    input.iter().for_each(|x| {
-        let entry = steps.entry(x.step).or_default();
-        entry.insert(x.dependency);
-        _ = steps.entry(x.dependency).or_default();
-    });
+    let mut steps = StepsData::new();
+    for x in input {
+        steps.add_directed_edge(x.step, x.dependency);
+    }
     steps
 }
 
@@ -85,6 +86,7 @@ fn distributed_duration(
     minimal_step_duration: usize,
 ) -> Result<usize> {
     let mut step_data = build_steps_data(input);
+    let steps = step_data.vertices().copied().collect::<Vec<_>>();
     let mut work_load = vec![0usize; workers];
     let mut deadline: HashMap<char, usize> = HashMap::new();
     let mut in_use: HashSet<char> = HashSet::new();
@@ -133,18 +135,16 @@ fn distributed_duration(
             work_load[idx] = load;
             deadline.insert(ch, load);
             // shift deadline of the dependent steps
-            step_data
-                .iter_mut()
-                .filter(|(_, set)| set.contains(&ch))
-                .for_each(|(x, set)| {
-                    set.remove(&ch);
-                    let entry: &mut usize = deadline.entry(*x).or_insert(load);
+            for step in &steps {
+                if step_data.remove_directed_edge(step, &ch) {
+                    let entry: &mut usize = deadline.entry(*step).or_insert(load);
                     *entry = load.max(*entry);
-                });
+                }
+            }
             in_use.insert(ch);
         }
     }
-    if in_use.len() != step_data.len() {
+    if in_use.len() != step_data.vertex_count() {
         return Err("some steps wait for each other".into());
     }
     Ok(*work_load.iter().max().unwrap())
