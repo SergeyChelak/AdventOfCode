@@ -7,3 +7,4 @@ publish = false
 [dependencies]
 launcher.workspace = true
 md5 = "0.7.0"
+regex = "1.11.1"
