@@ -24,6 +24,9 @@ pub use interval::*;
 pub mod bounds;
 pub use bounds::*;
 
+pub mod graph;
+pub use graph::*;
+
 pub mod grid;
 pub use grid::*;
 

@@ -64,7 +64,7 @@ A day gets the text of its input and returns its answers; it reads no files and 
 
 - `years/yYYYY/src/bin/YYYY-DD.rs` - the days; `years/yYYYY/src/` - code shared by the days of that year.
 - `infra/launcher` - runs a day: reads the input file it is given, measures and prints the answers.
-- `infra/algo` - types and algorithms shared by the days: points and directions, `Grid`, intervals, `search` (bfs, dijkstra).
+- `infra/algo` - types and algorithms shared by the days: points and directions, `Grid`, intervals, `UnweightedGraph`, `search` (bfs, dijkstra).
 - `infra/parsing` - helpers for reading the input; their errors say which line and which piece could not be read. A day may still read its input by hand.
 - `xtask` - the `cargo aoc` tool. `xtask/aoc.toml` holds the current day.
 - `input/` - puzzle inputs, `input/aoc2021_15`. They are not in the repository: the author of Advent of Code asks not to share them.

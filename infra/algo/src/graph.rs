@@ -3,37 +3,56 @@ use std::{
     hash::Hash,
 };
 
-pub struct UnweightedGraph<T: Hash + Eq + Copy> {
+/// A graph whose edges have no weights. Its vertices are values of any type that can be hashed.
+#[derive(Debug, Clone)]
+pub struct UnweightedGraph<T> {
     store: HashMap<T, HashSet<T>>,
 }
 
-impl<T: Hash + Eq + Copy> UnweightedGraph<T> {
-    pub fn new() -> Self {
+impl<T> Default for UnweightedGraph<T> {
+    fn default() -> Self {
         Self {
             store: HashMap::new(),
         }
     }
+}
 
-    pub fn iter(&self) -> std::collections::hash_map::Iter<'_, T, HashSet<T>> {
+impl<T: Hash + Eq> UnweightedGraph<T> {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The vertices, each with the vertices its edges lead to, in no particular order.
+    pub fn iter(&self) -> impl Iterator<Item = (&T, &HashSet<T>)> {
         self.store.iter()
     }
 
-    pub fn add_directed_edge(&mut self, from: T, to: T) -> bool {
-        self.store.entry(to).or_default();
+    /// Adds an edge that leads one way, and its vertices if they are new.
+    /// Returns `false` if the graph already had this edge.
+    pub fn add_directed_edge(&mut self, from: T, to: T) -> bool
+    where
+        T: Clone,
+    {
+        self.store.entry(to.clone()).or_default();
         self.store.entry(from).or_default().insert(to)
     }
 
-    pub fn add_undirected_edge(&mut self, a: T, b: T) -> bool {
-        let forward = self.add_directed_edge(a, b);
+    /// Adds an edge that leads both ways, and its vertices if they are new.
+    /// Returns `false` if the graph already had this edge in both directions.
+    pub fn add_undirected_edge(&mut self, a: T, b: T) -> bool
+    where
+        T: Clone,
+    {
+        let forward = self.add_directed_edge(a.clone(), b.clone());
         let backward = self.add_directed_edge(b, a);
         forward || backward
     }
 
-    #[allow(unused)]
     pub fn is_empty(&self) -> bool {
         self.store.is_empty()
     }
 
+    /// The vertices the edges of a vertex lead to, or `None` if the graph has no such vertex.
     pub fn neighbors(&self, vertex: &T) -> Option<&HashSet<T>> {
         self.store.get(vertex)
     }
