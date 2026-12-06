@@ -81,7 +81,7 @@ mod test {
     #[test]
     fn aoc2026_01_correctness_part_2() -> io::Result<()> {
         let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "");
+        assert_eq!(sol.part_two(), "275757876");
         Ok(())
     }
 

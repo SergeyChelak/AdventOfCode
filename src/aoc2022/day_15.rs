@@ -153,7 +153,7 @@ mod test {
     #[test]
     fn aoc2022_15_correctness_part_1() -> io::Result<()> {
         let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "13267474686239");
+        assert_eq!(sol.part_one(), "4737567");
         Ok(())
     }
 
