@@ -50,7 +50,7 @@ impl Claim {
 }
 
 const SQUARE_SIZE: usize = 1000;
-type Square = [[usize; SQUARE_SIZE]; SQUARE_SIZE];
+type Square = Vec<[usize; SQUARE_SIZE]>;
 
 pub struct AoC2018_03 {
     input: Vec<Claim>,
@@ -67,7 +67,7 @@ impl AoC2018_03 {
 
     #[allow(clippy::needless_range_loop)]
     fn fill_square(&self) -> Square {
-        let mut square = [[0usize; SQUARE_SIZE]; SQUARE_SIZE];
+        let mut square = vec![[0usize; SQUARE_SIZE]; SQUARE_SIZE];
         self.input.iter().for_each(|claim| {
             let top = claim.origin.top;
             let left = claim.origin.left;
