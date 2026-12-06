@@ -84,18 +84,17 @@ impl FromStr for Food {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown food `{value}`");
-        let (part1, part2) = value.split_once(" (").ok_or_else(unknown)?;
-        let ingredients = part1
+        let (ingredients, allergens) = parsing::pair(value, " (")?;
+        let ingredients = ingredients
             .split(' ')
             .map(|s| s.trim())
             .map(|s| s.to_string())
             .collect::<ComponentStore>();
 
-        let part2 = part2.trim();
-        let allergens = part2
+        let allergens = allergens
+            .trim()
             .strip_suffix(')')
-            .ok_or_else(unknown)?
+            .ok_or("no `)` after the allergens")?
             .split(", ")
             .map(|s| s.to_string())
             .collect::<ComponentStore>();
@@ -108,7 +107,7 @@ impl FromStr for Food {
 }
 
 fn parse(input: &str) -> Result<Vec<Food>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn simplified_input(foods: &[Food]) -> Result<Vec<Food>> {
