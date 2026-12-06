@@ -1,4 +1,4 @@
-use algo::PlainInterval;
+use algo::Interval;
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -54,18 +54,18 @@ impl Brick {
 
     fn is_touching(&self, other: &Self) -> bool {
         self.lowest_altitude() == 1 + other.highest_altitude()
-            && self.x_interval().has_intersection(&other.x_interval())
-            && self.y_interval().has_intersection(&other.y_interval())
+            && self.x_interval().intersects(&other.x_interval())
+            && self.y_interval().intersects(&other.y_interval())
     }
 
-    fn x_interval(&self) -> PlainInterval<Int> {
+    fn x_interval(&self) -> Interval<Int> {
         assert!(self.0.x <= self.1.x);
-        PlainInterval::new(self.0.x, self.1.x)
+        Interval::new(self.0.x, self.1.x)
     }
 
-    fn y_interval(&self) -> PlainInterval<Int> {
+    fn y_interval(&self) -> Interval<Int> {
         assert!(self.0.y <= self.1.y);
-        PlainInterval::new(self.0.y, self.1.y)
+        Interval::new(self.0.y, self.1.y)
     }
 }
 

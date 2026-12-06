@@ -27,8 +27,8 @@ pub use math::*;
 pub mod directions;
 pub use directions::*;
 
-pub mod plain_interval;
-pub use plain_interval::*;
+pub mod interval;
+pub use interval::*;
 
 pub mod bounds;
 pub use bounds::*;

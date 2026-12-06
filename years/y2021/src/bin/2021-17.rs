@@ -1,4 +1,3 @@
-use algo::PlainInterval;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -6,7 +5,7 @@ fn main() -> ExitCode {
 }
 
 type Int = isize;
-type Interval = PlainInterval<Int>;
+type Interval = algo::Interval<Int>;
 
 fn interval(value: &str) -> Result<Interval> {
     let (_, rng) = value
@@ -32,25 +31,25 @@ fn parse(data: &str) -> Result<TargetArea> {
 }
 
 fn part1(area: &TargetArea) -> Result<Int> {
-    let y = area.y_range.begin;
+    let y = area.y_range.start;
     Ok(y * (y + 1) / 2)
 }
 
 fn part2(area: &TargetArea) -> Result<usize> {
     let mut count = 0;
-    for vy in area.y_range.begin..=1 - area.y_range.begin {
+    for vy in area.y_range.start..=1 - area.y_range.start {
         for vx in 0..=area.x_range.end {
             let (mut x, mut y) = (0, 0);
 
             for t in 0.. {
                 y += vy - t;
-                if y < area.y_range.begin {
+                if y < area.y_range.start {
                     break;
                 }
                 if vx > t {
                     x += vx - t;
                 }
-                if area.x_range.close_contain(x) && area.y_range.close_contain(y) {
+                if area.x_range.contains(&x) && area.y_range.contains(&y) {
                     count += 1;
                     break;
                 }

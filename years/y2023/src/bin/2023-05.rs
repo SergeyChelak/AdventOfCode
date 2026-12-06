@@ -1,4 +1,3 @@
-use algo::PlainInterval;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -18,7 +17,7 @@ struct MapItem {
 }
 
 type Int = u64;
-type Interval = PlainInterval<Int>;
+type Interval = algo::Interval<Int>;
 
 impl MapItem {
     fn source(&self) -> Interval {
@@ -27,7 +26,7 @@ impl MapItem {
 
     fn convert(&self, interval: &Interval) -> Interval {
         Interval::new(
-            interval.begin - self.src_start + self.dest_start,
+            interval.start - self.src_start + self.dest_start,
             interval.end - self.src_start + self.dest_start,
         )
     }
@@ -41,13 +40,13 @@ fn convert(map: &[MapItem], intervals: Vec<Interval>) -> Vec<Interval> {
         let source = item.source();
         let mut uncovered = Vec::new();
         for interval in pending {
-            let Some(common) = interval.intersection(&source) else {
+            let Some(common) = interval.intersection(source) else {
                 uncovered.push(interval);
                 continue;
             };
             converted.push(item.convert(&common));
-            if interval.begin < common.begin {
-                uncovered.push(Interval::new(interval.begin, common.begin - 1));
+            if interval.start < common.start {
+                uncovered.push(Interval::new(interval.start, common.start - 1));
             }
             if common.end < interval.end {
                 uncovered.push(Interval::new(common.end + 1, interval.end));
@@ -120,7 +119,7 @@ fn lowest_location(mapping: &[Vec<MapItem>], seeds: Vec<Interval>) -> Option<Int
         .iter()
         .fold(seeds, |intervals, map| convert(map, intervals))
         .iter()
-        .map(|interval| interval.begin)
+        .map(|interval| interval.start)
         .min()
 }
 

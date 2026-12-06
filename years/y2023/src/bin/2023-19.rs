@@ -1,4 +1,4 @@
-use algo::{PlainInterval, remove_first_and_last};
+use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
 
 use std::{collections::HashMap, str::FromStr};
@@ -9,7 +9,7 @@ fn main() -> ExitCode {
 
 type Int = u64;
 type Part = [Int; 4];
-type Interval = PlainInterval<Int>;
+type Interval = algo::Interval<Int>;
 type Intervals = [Interval; 4];
 
 const RATING_MIN: Int = 1;
@@ -41,10 +41,6 @@ impl FromStr for Workflow {
 
 fn full_interval() -> Interval {
     Interval::new(RATING_MIN, RATING_MAX)
-}
-
-fn interval_len(interval: &Interval) -> Int {
-    interval.end - interval.begin + 1
 }
 
 enum Criteria {
@@ -205,13 +201,13 @@ fn part2(system: &System) -> Result<Int> {
                 Rule::Jump(next) => stack.push((next.clone(), current)),
                 Rule::Operation(_, idx, _, next) => {
                     let interval = rule.interval().unwrap();
-                    if let Some(intersection) = interval.intersection(&current[*idx]) {
+                    if let Some(intersection) = interval.intersection(current[*idx]) {
                         let mut tmp = current;
                         tmp[*idx] = intersection;
                         stack.push((next.clone(), tmp));
                     }
                     let interval = rule.rev_interval().unwrap();
-                    if let Some(intersection) = interval.intersection(&current[*idx]) {
+                    if let Some(intersection) = interval.intersection(current[*idx]) {
                         current[*idx] = intersection;
                     } else {
                         return Err("a rule leaves no ratings for the rules after it".into());
@@ -222,7 +218,7 @@ fn part2(system: &System) -> Result<Int> {
     }
     Ok(accepted
         .iter()
-        .map(|interval| interval.iter().map(interval_len).product::<Int>())
+        .map(|interval| interval.iter().map(Interval::len).product::<Int>())
         .sum::<Int>())
 }
 

@@ -1,4 +1,4 @@
-use algo::PlainInterval;
+use algo::Interval;
 use launcher::{ExitCode, Result};
 
 use std::str::FromStr;
@@ -9,9 +9,9 @@ fn main() -> ExitCode {
 
 #[derive(Debug, Clone)]
 struct Interval3<T> {
-    x: PlainInterval<T>,
-    y: PlainInterval<T>,
-    z: PlainInterval<T>,
+    x: Interval<T>,
+    y: Interval<T>,
+    z: Interval<T>,
 }
 
 type Int = isize;
@@ -27,8 +27,8 @@ impl FromStr for Cube {
                 let (_, s) = s
                     .split_once('=')
                     .ok_or_else(|| format!("invalid interval format: `{s}`"))?;
-                let interval = PlainInterval::parse(s, "..")?;
-                if interval.begin > interval.end {
+                let interval = Interval::parse(s, "..")?;
+                if interval.is_empty() {
                     return Err(format!("the interval `{s}` ends before it begins").into());
                 }
                 Ok(interval)
@@ -45,27 +45,20 @@ impl Cube {
     fn is_small(&self) -> bool {
         [&self.x, &self.y, &self.z]
             .iter()
-            .all(|i| i.begin >= -50 && i.end <= 50)
+            .all(|i| i.start >= -50 && i.end <= 50)
     }
 
     fn intersection(&self, other: &Self) -> Option<Cube> {
-        let x = self.x.intersection(&other.x)?;
-        let y = self.y.intersection(&other.y)?;
-        let z = self.z.intersection(&other.z)?;
+        let x = self.x.intersection(other.x)?;
+        let y = self.y.intersection(other.y)?;
+        let z = self.z.intersection(other.z)?;
         let cube = Self { x, y, z };
         Some(cube)
     }
 
     fn square(&self) -> Int {
-        [&self.x, &self.y, &self.z]
-            .iter()
-            .map(|int| length(int))
-            .product()
+        [self.x, self.y, self.z].iter().map(Interval::len).product()
     }
-}
-
-fn length(interval: &PlainInterval<Int>) -> isize {
-    interval.end - interval.begin + 1
 }
 
 #[derive(Debug, Clone)]

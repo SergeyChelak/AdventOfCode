@@ -1,4 +1,4 @@
-use algo::PlainInterval;
+use algo::Interval;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -6,7 +6,7 @@ fn main() -> ExitCode {
 }
 
 type Int = usize;
-type RangeInt = PlainInterval<Int>;
+type RangeInt = Interval<Int>;
 
 struct Database {
     ranges: Vec<RangeInt>,
@@ -47,7 +47,7 @@ fn part1(database: &Database) -> Result<usize> {
     let fresh = database
         .ingredients
         .iter()
-        .filter(|elem| database.ranges.iter().any(|rng| rng.close_contain(**elem)))
+        .filter(|elem| database.ranges.iter().any(|rng| rng.contains(elem)))
         .count();
     Ok(fresh)
 }
@@ -58,7 +58,7 @@ fn part2(database: &Database) -> Result<Int> {
         let mut intersection: Option<Intersection> = None;
         'search: for (f, first) in ranges.iter().enumerate() {
             for (s, second) in ranges.iter().enumerate().skip(f + 1) {
-                let Some(merged) = first.union(second) else {
+                let Some(merged) = first.union(*second) else {
                     continue;
                 };
                 intersection = Some(Intersection {
@@ -78,7 +78,7 @@ fn part2(database: &Database) -> Result<Int> {
         ranges.push(intersection.merged);
     }
 
-    Ok(ranges.iter().map(|r| r.end - r.begin + 1).sum::<Int>())
+    Ok(ranges.iter().map(Interval::len).sum::<Int>())
 }
 
 struct Intersection {

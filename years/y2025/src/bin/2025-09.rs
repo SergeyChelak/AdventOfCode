@@ -1,4 +1,4 @@
-use algo::{PlainInterval, Point2d};
+use algo::{Interval, Point2d};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -12,7 +12,7 @@ fn parse(input: &str) -> Result<Vec<Point>> {
     input.lines().map(|s| Ok(Point::parse_csv(s)?)).collect()
 }
 
-fn part1(points: &[Point]) -> Result<usize> {
+fn part1(points: &[Point]) -> Result<Int> {
     let mut result = 0;
     for (i, a) in points.iter().enumerate() {
         for b in points.iter().skip(i + 1) {
@@ -23,7 +23,7 @@ fn part1(points: &[Point]) -> Result<usize> {
     Ok(result)
 }
 
-fn part2(points: &[Point]) -> Result<usize> {
+fn part2(points: &[Point]) -> Result<Int> {
     let len = points.len();
     let intervals = points
         .iter()
@@ -51,15 +51,15 @@ fn part2(points: &[Point]) -> Result<usize> {
                 // edge check
                 if intersection.x_interval.len() == 1 {
                     // if vertical
-                    let x = intersection.x_interval.begin;
-                    if diagonal.x_interval.is_edge(x) {
+                    let x = intersection.x_interval.start;
+                    if is_edge(&diagonal.x_interval, x) {
                         continue;
                     }
                 }
                 if intersection.y_interval.len() == 1 {
                     // if horizontal
-                    let y = intersection.y_interval.begin;
-                    if diagonal.y_interval.is_edge(y) {
+                    let y = intersection.y_interval.start;
+                    if is_edge(&diagonal.y_interval, y) {
                         continue;
                     }
                 }
@@ -75,25 +75,25 @@ fn part2(points: &[Point]) -> Result<usize> {
 }
 
 struct Interval2d {
-    x_interval: PlainInterval<Int>,
-    y_interval: PlainInterval<Int>,
+    x_interval: Interval<Int>,
+    y_interval: Interval<Int>,
 }
 
 impl Interval2d {
     fn with(a: &Point, b: &Point) -> Self {
         Self {
-            x_interval: PlainInterval::with_arbitrary(a.x, b.x),
-            y_interval: PlainInterval::with_arbitrary(a.y, b.y),
+            x_interval: Interval::between(a.x, b.x),
+            y_interval: Interval::between(a.y, b.y),
         }
     }
 
-    fn square(&self) -> usize {
+    fn square(&self) -> Int {
         self.x_interval.len() * self.y_interval.len()
     }
 
     fn intersection(&self, other: &Self) -> Option<Self> {
-        let x_interval = self.x_interval.intersection(&other.x_interval)?;
-        let y_interval = self.y_interval.intersection(&other.y_interval)?;
+        let x_interval = self.x_interval.intersection(other.x_interval)?;
+        let y_interval = self.y_interval.intersection(other.y_interval)?;
         Some(Self {
             x_interval,
             y_interval,
@@ -101,19 +101,8 @@ impl Interval2d {
     }
 }
 
-trait IntervalExt {
-    fn is_edge(&self, value: Int) -> bool;
-    fn len(&self) -> usize;
-}
-
-impl IntervalExt for PlainInterval<Int> {
-    fn is_edge(&self, value: Int) -> bool {
-        value == self.begin || value == self.end
-    }
-
-    fn len(&self) -> usize {
-        self.begin.abs_diff(self.end) + 1
-    }
+fn is_edge(interval: &Interval<Int>, value: Int) -> bool {
+    value == interval.start || value == interval.end
 }
 
 #[cfg(test)]
