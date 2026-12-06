@@ -1,8 +1,5 @@
 //! Types and algorithms the days share.
 
-pub mod strings;
-pub use strings::*;
-
 pub mod point;
 pub use point::*;
 
