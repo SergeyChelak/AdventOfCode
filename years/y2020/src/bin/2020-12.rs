@@ -35,11 +35,12 @@ impl FromStr for Instruction {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown instruction `{value}`");
-        let (cmd, param) = value.split_at_checked(1).ok_or_else(unknown)?;
-        let param = param.parse::<Int>().map_err(|_| unknown())?;
+        let (cmd, param) = value
+            .split_at_checked(1)
+            .ok_or("an instruction is a letter and a number")?;
+        let param = parsing::value::<Int>(param)?;
         if matches!(cmd, "L" | "R") && param % 90 != 0 {
-            return Err(format!("turn `{value}` is not a multiple of 90 degrees").into());
+            return Err("a turn is not a multiple of 90 degrees".into());
         }
         match cmd {
             "N" => Ok(Self::new(Command::North, param)),
@@ -49,7 +50,7 @@ impl FromStr for Instruction {
             "L" => Ok(Self::new(Command::Left, param)),
             "R" => Ok(Self::new(Command::Right, param)),
             "F" => Ok(Self::new(Command::Forward, param)),
-            _ => Err(unknown().into()),
+            _ => Err(format!("unknown command `{cmd}`").into()),
         }
     }
 }
@@ -165,7 +166,7 @@ fn rotate_left(position: &Position) -> Position {
 }
 
 fn parse(input: &str) -> Result<Vec<Instruction>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn distance(instructions: &[Instruction], mut navigation: impl Navigation) -> Int {
