@@ -29,9 +29,6 @@ use crate::aoc2024::puzzle_factory_2024;
 mod aoc2020;
 use crate::aoc2020::puzzle_factory_2020;
 
-mod aoc2025;
-use crate::aoc2025::puzzle_factory_2025;
-
 mod aoc2021;
 use crate::aoc2021::puzzle_factory_2021;
 
@@ -99,7 +96,6 @@ fn create_factory() -> AggregatedFactory {
     factory.add_factory(puzzle_factory_2020());
     factory.add_factory(puzzle_factory_2023());
     factory.add_factory(puzzle_factory_2024());
-    factory.add_factory(puzzle_factory_2025());
     factory.add_factory(puzzle_factory_2021());
     factory.add_factory(puzzle_factory_2022());
     // GENERATOR_MARKER: ADD_FACTORY
