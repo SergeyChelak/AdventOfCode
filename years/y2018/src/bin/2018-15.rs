@@ -1,8 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::Point2d;
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 15: Beverage Bandits", parse, part1, part2)
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum UnitType {
@@ -272,84 +275,52 @@ impl Battlefield {
     }
 }
 
-pub struct AoC2018_15 {
-    maze: Maze,
+fn parse(input: &str) -> Result<Maze> {
+    let mut maze = Maze::new();
+    for line in input.lines() {
+        let row = line
+            .chars()
+            .map(|ch| match ch {
+                '#' => Ok(Elem::Wall),
+                '.' => Ok(Elem::Empty),
+                'E' => Ok(Elem::Unit(UnitType::Elf, INITIAL_HIT_POINTS)),
+                'G' => Ok(Elem::Unit(UnitType::Goblin, INITIAL_HIT_POINTS)),
+                _ => Err(format!("unexpected char `{ch}`").into()),
+            })
+            .collect::<Result<Vec<Elem>>>()?;
+        maze.push(row);
+    }
+    if maze.iter().any(|row| row.len() != maze[0].len()) {
+        return Err("lines of different length".into());
+    }
+    Ok(maze)
 }
 
-impl AoC2018_15 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_lines("input/aoc2018_15")?;
-        let maze = Self::parse_maze(&input);
-        Ok(Self { maze })
-    }
-
-    fn parse_maze(input: &[String]) -> Maze {
-        let mut maze = Maze::new();
-        input.iter().for_each(|line| {
-            let row = line
-                .chars()
-                .map(|ch| match ch {
-                    '#' => Elem::Wall,
-                    '.' => Elem::Empty,
-                    'E' => Elem::Unit(UnitType::Elf, INITIAL_HIT_POINTS),
-                    'G' => Elem::Unit(UnitType::Goblin, INITIAL_HIT_POINTS),
-                    _ => panic!("Unexpected char '{}'", ch),
-                })
-                .collect::<Vec<Elem>>();
-            maze.push(row);
-        });
-        maze
-    }
+fn part1(maze: &Maze) -> Result<i32> {
+    let mut battlefield = Battlefield::new(maze, DEFAULT_ATTACK_POWER, DEFAULT_ATTACK_POWER);
+    Ok(battlefield.outcome())
 }
 
-impl Solution for AoC2018_15 {
-    fn part_one(&self) -> String {
-        let mut battlefield =
-            Battlefield::new(&self.maze, DEFAULT_ATTACK_POWER, DEFAULT_ATTACK_POWER);
-        battlefield.outcome().to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let mut attack_power_elf = 4;
-        let mut outcome = -1;
-        while attack_power_elf < 1000 {
-            let mut battlefield =
-                Battlefield::new(&self.maze, attack_power_elf, DEFAULT_ATTACK_POWER);
-            if let Some(val) = battlefield.is_elves_alive() {
-                outcome = val;
-                break;
-            }
-            attack_power_elf += 1;
+fn part2(maze: &Maze) -> Result<i32> {
+    let mut attack_power_elf = 4;
+    let mut outcome = None;
+    while attack_power_elf < 1000 {
+        let mut battlefield = Battlefield::new(maze, attack_power_elf, DEFAULT_ATTACK_POWER);
+        if let Some(val) = battlefield.is_elves_alive() {
+            outcome = Some(val);
+            break;
         }
-        outcome.to_string()
+        attack_power_elf += 1;
     }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 15: Beverage Bandits".to_string()
-    }
+    outcome.ok_or("no attack power lets all the elves survive".into())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_15_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_15::new()?;
-        assert!(!sol.maze.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_15_correctness() -> io::Result<()> {
-        let sol = AoC2018_15::new()?;
-        assert_eq!(sol.part_one(), "196200");
-        assert_eq!(sol.part_two(), "61750");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_15_ex1_1() {
+    fn ex1_1() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#######", 
@@ -360,11 +331,11 @@ mod test {
             "#...E.#", 
             "#######",
         ];
-        test_part1(&input, "36334");
+        test_part1(&input, 36334)
     }
 
     #[test]
-    fn aoc2018_15_ex1_2() {
+    fn ex1_2() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#######",
@@ -375,11 +346,11 @@ mod test {
             "#..E#.#",
             "#######",
         ];
-        test_part1(&input, "39514");
+        test_part1(&input, 39514)
     }
 
     #[test]
-    fn aoc2018_15_ex1_3() {
+    fn ex1_3() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#######",
@@ -390,11 +361,11 @@ mod test {
             "#...E.#",
             "#######",
         ];
-        test_part1(&input, "27755");
+        test_part1(&input, 27755)
     }
 
     #[test]
-    fn aoc2018_15_ex1_5() {
+    fn ex1_5() -> Result<()> {
         #[rustfmt::skip]
         let input = [
             "#########",
@@ -407,13 +378,12 @@ mod test {
             "#.....G.#",
             "#########",
         ];
-        test_part1(&input, "18740");
+        test_part1(&input, 18740)
     }
 
-    fn test_part1(input: &[&str], expected: &str) {
-        let src = input.iter().map(|x| x.to_string()).collect::<Vec<String>>();
-        let maze = AoC2018_15::parse_maze(&src);
-        let sol = AoC2018_15 { maze };
-        assert_eq!(sol.part_one(), expected);
+    fn test_part1(input: &[&str], expected: i32) -> Result<()> {
+        let maze = parse(&input.join("\n"))?;
+        assert_eq!(part1(&maze)?, expected);
+        Ok(())
     }
 }
