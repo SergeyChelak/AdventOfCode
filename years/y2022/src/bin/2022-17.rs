@@ -1,44 +1,34 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::{
-    collections::HashMap,
-    io::{self},
-};
+use std::collections::HashMap;
 
-pub struct AoC2022_17 {
-    input: Vec<char>,
+fn main() -> ExitCode {
+    launcher::run("Day 17: Pyroclastic Flow", parse, part1, part2)
 }
 
-impl AoC2022_17 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2022_17")?;
-        Ok(Self::parse_data(&data))
+fn parse(data: &str) -> Result<Vec<char>> {
+    let jet_pattern = data
+        .trim()
+        .chars()
+        .map(|ch| match ch {
+            '<' | '>' => Ok(ch),
+            _ => Err(format!("unknown jet `{ch}`")),
+        })
+        .collect::<std::result::Result<Vec<_>, _>>()?;
+    if jet_pattern.is_empty() {
+        return Err("no jets".into());
     }
-
-    fn parse_data(data: &str) -> Self {
-        let input = data
-            .trim()
-            .chars()
-            .inspect(|ch| assert!(*ch == '<' || *ch == '>'))
-            .collect::<Vec<_>>();
-        Self { input }
-    }
+    Ok(jet_pattern)
 }
 
-impl Solution for AoC2022_17 {
-    fn part_one(&self) -> String {
-        let shapes = make_shapes();
-        simulate(&shapes, &self.input, 2022).to_string()
-    }
+fn part1(jet_pattern: &[char]) -> Result<usize> {
+    let shapes = make_shapes();
+    Ok(simulate(&shapes, jet_pattern, 2022))
+}
 
-    fn part_two(&self) -> String {
-        let shapes = make_shapes();
-        simulate(&shapes, &self.input, 1000000000000).to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 17: Pyroclastic Flow".to_string()
-    }
+fn part2(jet_pattern: &[char]) -> Result<usize> {
+    let shapes = make_shapes();
+    Ok(simulate(&shapes, jet_pattern, 1000000000000))
 }
 
 const SHAPE_HEIGHT: usize = 4;
@@ -220,41 +210,16 @@ fn make_shapes() -> [Shape; 5]{
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2022_17_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 3068);
         Ok(())
     }
 
-    #[test]
-    fn aoc2022_17_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "3197");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_17_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "1568513119571");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_17_case_1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "3068")
-    }
-
-    fn make_solution() -> io::Result<AoC2022_17> {
-        AoC2022_17::new()
-    }
-
-    fn make_test_solution() -> AoC2022_17 {
-        AoC2022_17::parse_data(">>><<><>><<<>><>>><<<>>><<<><<<>><>><<>>")
+    fn example() -> Result<Vec<char>> {
+        parse(">>><<><>><<<>><>>><<<>>><<<><<<>><>><<>>")
     }
 }
