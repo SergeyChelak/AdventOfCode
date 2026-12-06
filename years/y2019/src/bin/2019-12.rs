@@ -1,9 +1,10 @@
+use algo::lcm;
+use launcher::{ExitCode, Result};
 use regex::Regex;
 
-use crate::solution::Solution;
-use crate::utils::*;
-
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 12: The N-Body Problem", parse, part1, part2)
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Point3D<T> {
@@ -119,28 +120,27 @@ impl Simulation {
 }
 
 impl TryFrom<&str> for Point {
-    type Error = String;
+    type Error = launcher::Error;
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self> {
         let Some(captures) = Regex::new(r"<x=(-?\d*), y=(-?\d*), z=(-?\d*)>")
-            .map_err(|e| format!("Regex parse error: {e:?}"))?
+            .map_err(|e| format!("regex parse error: {e:?}"))?
             .captures(value)
         else {
-            return Err("Empty input".to_string());
+            return Err(format!("unknown moon `{value}`").into());
         };
         let coordinates = captures
             .iter()
             .skip(1)
             .filter_map(|x| x.map(|x| x.as_str()))
-            .map(|x| x.parse::<Int>())
-            .take_while(|x| x.is_ok())
-            .map(Result::unwrap)
+            .map_while(|x| x.parse::<Int>().ok())
             .collect::<Vec<_>>();
         if coordinates.len() != 3 {
             return Err(format!(
-                "Failed to parse input: only {} coordinated passed",
+                "failed to parse `{value}`: only {} coordinates passed",
                 coordinates.len()
-            ));
+            )
+            .into());
         }
         Ok(Self {
             x: coordinates[0],
@@ -150,98 +150,75 @@ impl TryFrom<&str> for Point {
     }
 }
 
-pub struct AoC2019_12 {
-    moons: Vec<Point>,
+fn parse(input: &str) -> Result<Vec<Point>> {
+    let moons = input
+        .lines()
+        .map(Point::try_from)
+        .collect::<Result<Vec<_>>>()?;
+    if moons.is_empty() {
+        return Err("no moons".into());
+    }
+    Ok(moons)
 }
 
-impl AoC2019_12 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2019_12")?;
-        Ok(Self::with_lines(&lines))
-    }
+fn part1(moons: &[Point]) -> Result<Int> {
+    let mut simulation = Simulation::new(moons);
+    simulation.simulate(1000);
+    Ok(simulation.total_energy())
+}
 
-    fn with_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let moons = lines
+fn part2(moons: &[Point]) -> Result<usize> {
+    let count = moons.len();
+
+    let mut simulation = Simulation::new(moons);
+    let mut step = 0usize;
+
+    let mut axes = [0usize; 3];
+
+    while axes.contains(&0) {
+        simulation.step_simulate();
+        step += 1;
+        let mut x_count = 0;
+        let mut y_count = 0;
+        let mut z_count = 0;
+        for (i, (p, v)) in simulation
+            .position
             .iter()
-            .map(|x| x.as_ref())
-            .map(Point::try_from)
-            .map(Result::unwrap)
-            .collect::<Vec<_>>();
-        Self { moons }
-    }
-}
-
-impl Solution for AoC2019_12 {
-    fn part_one(&self) -> String {
-        let mut simulation = Simulation::new(&self.moons);
-        simulation.simulate(1000);
-        simulation.total_energy().to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let count = self.moons.len();
-
-        let mut simulation = Simulation::new(&self.moons);
-        let mut step = 0usize;
-
-        let mut axes = [0usize; 3];
-
-        while axes.contains(&0) {
-            simulation.step_simulate();
-            step += 1;
-            let mut x_count = 0;
-            let mut y_count = 0;
-            let mut z_count = 0;
-            for (i, (p, v)) in simulation
-                .position
-                .iter()
-                .zip(simulation.velocity.iter())
-                .enumerate()
-            {
-                if p.x == self.moons[i].x && v.x == 0 {
-                    x_count += 1;
-                }
-                if p.y == self.moons[i].y && v.y == 0 {
-                    y_count += 1;
-                }
-                if p.z == self.moons[i].z && v.z == 0 {
-                    z_count += 1;
-                }
+            .zip(simulation.velocity.iter())
+            .enumerate()
+        {
+            if p.x == moons[i].x && v.x == 0 {
+                x_count += 1;
             }
-
-            if x_count == count && axes[0] == 0 {
-                axes[0] = step;
+            if p.y == moons[i].y && v.y == 0 {
+                y_count += 1;
             }
-
-            if y_count == count && axes[1] == 0 {
-                axes[1] = step;
-            }
-
-            if z_count == count && axes[2] == 0 {
-                axes[2] = step;
+            if p.z == moons[i].z && v.z == 0 {
+                z_count += 1;
             }
         }
-        axes.iter().fold(1, |acc, x| lcm(acc, *x)).to_string()
-    }
 
-    fn description(&self) -> String {
-        "Day 12: The N-Body Problem".to_string()
+        if x_count == count && axes[0] == 0 {
+            axes[0] = step;
+        }
+
+        if y_count == count && axes[1] == 0 {
+            axes[1] = step;
+        }
+
+        if z_count == count && axes[2] == 0 {
+            axes[2] = step;
+        }
     }
+    Ok(axes.iter().fold(1, |acc, x| lcm(acc, *x)))
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2019_12_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.moons.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_12_parse() {
+    fn parse_example() {
         let inp = "<x=-15, y=-14, z=12>";
         let point = Point::try_from(inp).expect("Failed to parse");
         assert_eq!(point.x, -15);
@@ -250,58 +227,43 @@ mod test {
     }
 
     #[test]
-    fn aoc2019_12_simulate() {
+    fn simulate() -> Result<()> {
         let inp = [
             "<x=-1, y=0, z=2>",
             "<x=2, y=-10, z=-7>",
             "<x=4, y=-8, z=8>",
             "<x=3, y=5, z=-1>",
         ];
-        let p = AoC2019_12::with_lines(&inp);
-        let mut simulation = Simulation::new(&p.moons);
+        let moons = parse(&inp.join("\n"))?;
+        let mut simulation = Simulation::new(&moons);
         simulation.simulate(10);
         assert_eq!(simulation.total_energy(), 179);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_12_case_1() {
+    fn case_1() -> Result<()> {
         let inp = [
             "<x=-1, y=0, z=2>",
             "<x=2, y=-10, z=-7>",
             "<x=4, y=-8, z=8>",
             "<x=3, y=5, z=-1>",
         ];
-        let p = AoC2019_12::with_lines(&inp);
-        assert_eq!(p.part_two(), "2772")
+        let moons = parse(&inp.join("\n"))?;
+        assert_eq!(part2(&moons)?, 2772);
+        Ok(())
     }
 
     #[test]
-    fn aoc2019_12_case_2() {
+    fn case_2() -> Result<()> {
         let inp = [
             "<x=-8, y=-10, z=0>",
             "<x=5, y=5, z=10>",
             "<x=2, y=-7, z=3>",
             "<x=9, y=-8, z=-3>",
         ];
-        let p = AoC2019_12::with_lines(&inp);
-        assert_eq!(p.part_two(), "4686774924")
-    }
-
-    #[test]
-    fn aoc2019_12_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "10635");
+        let moons = parse(&inp.join("\n"))?;
+        assert_eq!(part2(&moons)?, 4686774924);
         Ok(())
-    }
-
-    #[test]
-    fn aoc2019_12_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "583523031727256");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_12> {
-        AoC2019_12::new()
     }
 }
