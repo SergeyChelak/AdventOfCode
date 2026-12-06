@@ -1,6 +1,7 @@
 use algo::ArraySpin;
 use launcher::{ExitCode, Result};
 
+use std::fmt::Display;
 use std::str::FromStr;
 
 fn main() -> ExitCode {
@@ -22,20 +23,16 @@ enum Operation {
 
 impl Operation {
     fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown operation `{s}`");
         let tokens = s.split(' ').collect::<Vec<&str>>();
-        if tokens.len() < 2 {
-            return Err(unknown().into());
-        }
-        match (tokens[0], tokens[1]) {
-            ("swap", "position") => Self::parse_swap_position(&tokens),
-            ("swap", "letter") => Self::parse_swap_letter(&tokens),
-            ("rotate", "left") => Self::parse_rotate_left(&tokens),
-            ("rotate", "right") => Self::parse_rotate_right(&tokens),
-            ("rotate", "based") => Self::parse_rotate_letter_position(&tokens),
-            ("reverse", _) => Self::parse_reverse_position(&tokens),
-            ("move", _) => Self::parse_move_position(&tokens),
-            _ => Err(unknown().into()),
+        match tokens[..] {
+            ["swap", "position", ..] => Self::parse_swap_position(&tokens),
+            ["swap", "letter", ..] => Self::parse_swap_letter(&tokens),
+            ["rotate", "left", ..] => Self::parse_rotate_left(&tokens),
+            ["rotate", "right", ..] => Self::parse_rotate_right(&tokens),
+            ["rotate", "based", ..] => Self::parse_rotate_letter_position(&tokens),
+            ["reverse", _, ..] => Self::parse_reverse_position(&tokens),
+            ["move", _, ..] => Self::parse_move_position(&tokens),
+            _ => Err("unknown operation".into()),
         }
     }
 
@@ -115,11 +112,13 @@ impl Operation {
 }
 
 /// The argument of an operation written in its token with the given index.
-fn argument<T: FromStr>(tokens: &[&str], index: usize) -> Result<T> {
-    tokens
-        .get(index)
-        .and_then(|token| token.parse::<T>().ok())
-        .ok_or_else(|| format!("unknown operation `{}`", tokens.join(" ")).into())
+fn argument<T>(tokens: &[&str], index: usize) -> Result<T>
+where
+    T: FromStr,
+    T::Err: Display,
+{
+    let token = tokens.get(index).ok_or("an argument is missing")?;
+    Ok(parsing::value(token)?)
 }
 
 fn swap_position(inp: &str, x: usize, y: usize) -> String {
@@ -203,19 +202,16 @@ fn move_position(inp: &str, x: usize, y: usize) -> String {
 }
 
 fn parse(input: &str) -> Result<Vec<Operation>> {
-    input
-        .lines()
-        .map(|s| {
-            let op = Operation::from_str(s)?;
-            if !op.is_applicable(PASSWORD_LEN) {
-                return Err(format!(
-                    "`{s}` cannot be applied to a password of {PASSWORD_LEN} letters"
-                )
-                .into());
-            }
-            Ok(op)
-        })
-        .collect()
+    let operations = parsing::lines_with(input, |line| -> Result<Operation> {
+        let op = Operation::from_str(line)?;
+        if !op.is_applicable(PASSWORD_LEN) {
+            return Err(
+                format!("cannot be applied to a password of {PASSWORD_LEN} letters").into(),
+            );
+        }
+        Ok(op)
+    })?;
+    Ok(operations)
 }
 
 fn part1(operations: &[Operation]) -> Result<String> {
