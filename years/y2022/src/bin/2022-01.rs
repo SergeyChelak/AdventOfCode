@@ -1,4 +1,3 @@
-use algo::Vec2;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -7,7 +6,7 @@ fn main() -> ExitCode {
 
 type Int = usize;
 
-fn parse(data: &str) -> Result<Vec2<Int>> {
+fn parse(data: &str) -> Result<Vec<Vec<Int>>> {
     Ok(parsing::blocks_with(data, parsing::lines)?)
 }
 
