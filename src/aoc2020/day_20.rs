@@ -517,6 +517,7 @@ fn transform<T: Clone>(data: &Vec2<T>, t: Transformation) -> Vec2<T> {
     }
 }
 
+/// Counts image pixels covered by the pattern; `rows` and `cols` are the pattern size.
 fn check_pattern(
     image: &Vec2<char>,
     pattern: &[Point2d<usize>],
@@ -525,8 +526,8 @@ fn check_pattern(
 ) -> usize {
     let mut sum = 0;
 
-    for r in 0..image.len() - rows {
-        for c in 0..image[r].len() - cols {
+    for r in 0..(image.len() + 1).saturating_sub(rows) {
+        for c in 0..(image[r].len() + 1).saturating_sub(cols) {
             let tmp = pattern
                 .iter()
                 .map(|p| Point2d::new(p.x + c, p.y + r))
@@ -705,11 +706,25 @@ mod test {
         }
 
         let pattern = build_pattern();
-        let cols = pattern.iter().map(|p| p.x).max().unwrap_or(0);
-        let rows = pattern.iter().map(|p| p.y).max().unwrap_or(0);
+        let cols = 1 + pattern.iter().map(|p| p.x).max().unwrap_or(0);
+        let rows = 1 + pattern.iter().map(|p| p.y).max().unwrap_or(0);
 
         let count = check_pattern(&inp, &pattern, rows, cols);
         assert_eq!(30, count)
+    }
+
+    #[test]
+    fn aoc2020_20_pattern_at_image_edge() {
+        let image = [
+            "#...................#.",
+            "..#....##....##....###",
+            "...#..#..#..#..#..#...",
+        ]
+        .iter()
+        .map(|row| row.chars().collect())
+        .collect::<Vec2<char>>();
+        let pattern = build_pattern();
+        assert_eq!(pattern.len(), check_pattern(&image, &pattern, 3, 20));
     }
 
     fn raw_tile() -> TileRaw {
