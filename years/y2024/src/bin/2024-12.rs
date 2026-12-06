@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -7,51 +7,41 @@ fn main() -> ExitCode {
     launcher::run("Day 12: Garden Groups", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec2<char>> {
-    let garden = input
-        .lines()
-        .map(|row| row.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    if garden.iter().any(|row| row.len() != garden[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(garden)
+type Garden = Grid<char, usize>;
+
+fn parse(input: &str) -> Result<Garden> {
+    Ok(input.parse()?)
 }
 
-fn part1(garden: &Vec2<char>) -> Result<usize> {
-    let price =
-        |region: &[Vec<char>], position: Position, visited: &mut HashSet<Position>| -> usize {
-            let area = find_area(region, position, visited);
-            find_perimeter(&area) * area.len()
-        };
+fn part1(garden: &Garden) -> Result<usize> {
+    let price = |garden: &Garden, position: Position, visited: &mut HashSet<Position>| -> usize {
+        let area = find_area(garden, position, visited);
+        find_perimeter(&area) * area.len()
+    };
     Ok(calculate(garden, price))
 }
 
-fn part2(garden: &Vec2<char>) -> Result<usize> {
-    let price =
-        |region: &[Vec<char>], position: Position, visited: &mut HashSet<Position>| -> usize {
-            let area = find_area(region, position, visited);
-            find_sides(&area) * area.len()
-        };
+fn part2(garden: &Garden) -> Result<usize> {
+    let price = |garden: &Garden, position: Position, visited: &mut HashSet<Position>| -> usize {
+        let area = find_area(garden, position, visited);
+        find_sides(&area) * area.len()
+    };
     Ok(calculate(garden, price))
 }
 
 type Position = Point2d<usize>;
 
 fn calculate(
-    region: &[Vec<char>],
-    f: impl Fn(&[Vec<char>], Position, &mut HashSet<Position>) -> usize,
+    garden: &Garden,
+    f: impl Fn(&Garden, Position, &mut HashSet<Position>) -> usize,
 ) -> usize {
     let mut visited = HashSet::new();
     let mut total = 0;
-    for (row, arr) in region.iter().enumerate() {
-        for (col, _) in arr.iter().enumerate() {
-            let position = Position::new(col, row);
-            if visited.contains(&position) {
-                continue;
-            }
-            total += f(region, position, &mut visited);
+    for position in garden.points() {
+        if visited.contains(&position) {
+            continue;
         }
+        total += f(garden, position, &mut visited);
     }
     total
 }
@@ -106,27 +96,21 @@ fn find_perimeter(area: &HashSet<Position>) -> usize {
 }
 
 fn find_area(
-    region: &[Vec<char>],
+    garden: &Garden,
     from: Position,
     visited: &mut HashSet<Position>,
 ) -> HashSet<Position> {
     let mut area = HashSet::new();
-    let plot_id = region[from.y][from.x];
+    let plot_id = garden[from];
     let mut queue = vec![from];
-    let rows = region.len();
     while let Some(pos) = queue.pop() {
         if visited.contains(&pos) {
             continue;
         }
         visited.insert(pos);
         area.insert(pos);
-        let cols = region[pos.y].len();
-        for adj in Direction::ALL
-            .iter()
-            .filter_map(|dir| pos.checked_step(*dir))
-            .filter(|p| p.y < rows && p.x < cols)
-        {
-            if region[adj.y][adj.x] != plot_id || visited.contains(&adj) {
+        for (adj, plot) in garden.neighbors(pos) {
+            if *plot != plot_id || visited.contains(&adj) {
                 continue;
             }
             queue.push(adj);
@@ -153,7 +137,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<char>> {
+    fn example() -> Result<Garden> {
         let lines = [
             "RRRRIICCFF",
             "RRRRIICCCF",
