@@ -1,7 +1,8 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 4: Security Through Obscurity", parse, part1, part2)
+}
 
 struct RoomCode {
     encrypted_name: String,
@@ -10,7 +11,8 @@ struct RoomCode {
 }
 
 impl RoomCode {
-    fn from_str(s: &str) -> Self {
+    fn from_str(s: &str) -> Result<Self> {
+        let unknown = || format!("unknown room `{s}`");
         let components = s.split('-').collect::<Vec<&str>>();
         let last_idx = components.len() - 1;
         let name = components[..last_idx]
@@ -18,18 +20,24 @@ impl RoomCode {
             .map(|s| s.to_string())
             .collect::<Vec<String>>()
             .join("-");
-        let checksum_compound = components[last_idx];
-        let split_index = checksum_compound
-            .find('[')
-            .expect("Input string should contain [ .. ]");
-        let (sector_id, checksum) = checksum_compound.split_at(split_index);
-        Self {
-            encrypted_name: name,
-            sector_id: sector_id
-                .parse::<i32>()
-                .expect("Sector id expected to be integer value"),
-            stored_checksum: checksum[1..checksum.len() - 1].to_string(),
+        // the checksum counts letters by their distance from `a`
+        if name
+            .chars()
+            .any(|ch| ch.is_alphabetic() && !ch.is_ascii_lowercase())
+        {
+            return Err(unknown().into());
         }
+        let checksum_compound = components[last_idx];
+        let split_index = checksum_compound.find('[').ok_or_else(unknown)?;
+        let (sector_id, checksum) = checksum_compound.split_at(split_index);
+        Ok(Self {
+            encrypted_name: name,
+            sector_id: sector_id.parse::<i32>().map_err(|_| unknown())?,
+            stored_checksum: checksum
+                .get(1..checksum.len() - 1)
+                .ok_or_else(unknown)?
+                .to_string(),
+        })
     }
 
     #[allow(clippy::needless_range_loop)]
@@ -81,87 +89,59 @@ impl RoomCode {
     }
 }
 
-pub struct AoC2016_04 {
-    input: Vec<RoomCode>,
+fn parse(input: &str) -> Result<Vec<RoomCode>> {
+    input.lines().map(RoomCode::from_str).collect()
 }
 
-impl AoC2016_04 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_lines("input/aoc2016_04")?
-            .iter()
-            .map(|s| RoomCode::from_str(s))
-            .collect::<Vec<RoomCode>>();
-        Ok(Self { input })
-    }
+fn part1(rooms: &[RoomCode]) -> Result<i32> {
+    let sum = rooms
+        .iter()
+        .filter(|&code| code.is_valid_checksum())
+        .map(|code| code.sector_id)
+        .sum::<i32>();
+    Ok(sum)
 }
 
-impl Solution for AoC2016_04 {
-    fn part_one(&self) -> String {
-        self.input
-            .iter()
-            .filter(|&code| code.is_valid_checksum())
-            .map(|code| code.sector_id)
-            .sum::<i32>()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.input
-            .iter()
-            .filter(|&code| code.is_valid_checksum())
-            .filter(|&code| code.decrypt_name() == "northpole object storage")
-            .map(|code| code.sector_id.to_string())
-            .take(1)
-            .collect::<String>()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 4: Security Through Obscurity".to_string()
-    }
+fn part2(rooms: &[RoomCode]) -> Result<i32> {
+    rooms
+        .iter()
+        .filter(|&code| code.is_valid_checksum())
+        .filter(|&code| code.decrypt_name() == "northpole object storage")
+        .map(|code| code.sector_id)
+        .next()
+        .ok_or("no room named `northpole object storage`".into())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_04_input_load_test() -> io::Result<()> {
-        let sol = AoC2016_04::new()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_04_correctness() -> io::Result<()> {
-        let sol = AoC2016_04::new()?;
-        assert_eq!(sol.part_one(), "409147");
-        assert_eq!(sol.part_two(), "991");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_04_room_decode() {
-        let room = RoomCode::from_str("aaaaa-bbb-z-y-x-123[abxyz]");
+    fn room_decode() -> Result<()> {
+        let room = RoomCode::from_str("aaaaa-bbb-z-y-x-123[abxyz]")?;
         assert_eq!(room.encrypted_name, "aaaaa-bbb-z-y-x");
         assert_eq!(room.sector_id, 123);
         assert_eq!(room.stored_checksum, "abxyz");
+        Ok(())
     }
 
     #[test]
-    fn aoc2016_04_calc_checksum() {
-        let room = RoomCode::from_str("aaaaa-bbb-z-y-x-123[abxyz]");
+    fn calc_checksum() -> Result<()> {
+        let room = RoomCode::from_str("aaaaa-bbb-z-y-x-123[abxyz]")?;
         assert_eq!(room.calc_checksum(), "abxyz");
 
-        let room = RoomCode::from_str("a-b-c-d-e-f-g-h-987[abcde]");
+        let room = RoomCode::from_str("a-b-c-d-e-f-g-h-987[abcde]")?;
         assert_eq!(room.calc_checksum(), "abcde");
 
-        let room = RoomCode::from_str("not-a-real-room-404[oarel]");
+        let room = RoomCode::from_str("not-a-real-room-404[oarel]")?;
         assert_eq!(room.calc_checksum(), "oarel");
+        Ok(())
     }
 
     #[test]
-    fn aoc2016_04_decrypt() {
-        let room = RoomCode::from_str("qzmt-zixmtkozy-ivhz-343[abxyz]");
+    fn decrypt() -> Result<()> {
+        let room = RoomCode::from_str("qzmt-zixmtkozy-ivhz-343[abxyz]")?;
         assert_eq!(room.decrypt_name(), "very encrypted name");
+        Ok(())
     }
 }
