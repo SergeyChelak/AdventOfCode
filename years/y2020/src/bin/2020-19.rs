@@ -1,4 +1,3 @@
-use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
 
 use std::collections::VecDeque;
@@ -68,7 +67,7 @@ impl FromStr for RawRule {
         let index = parsing::value::<usize>(index)?;
 
         let content = if data.starts_with('"') {
-            Rule::Value(parsing::value(remove_first_and_last(data))?)
+            Rule::Value(parsing::value(parsing::enclosed(data, '"', '"')?)?)
         } else {
             let conditions = data
                 .split(" | ")
