@@ -1,5 +1,7 @@
 use launcher::{ExitCode, Result};
 
+use std::str::FromStr;
+
 fn main() -> ExitCode {
     launcher::run("Day 24: Electromagnetic Moat", parse, part1, part2)
 }
@@ -20,15 +22,19 @@ struct Component {
     port_b: i32,
 }
 
-impl Component {
-    fn from_str(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown component `{s}`");
-        let (port_a, port_b) = s.split_once('/').ok_or_else(unknown)?;
-        let port_a = port_a.parse::<i32>().map_err(|_| unknown())?;
-        let port_b = port_b.parse::<i32>().map_err(|_| unknown())?;
-        Ok(Self { port_a, port_b })
-    }
+impl FromStr for Component {
+    type Err = launcher::Error;
 
+    fn from_str(s: &str) -> Result<Self> {
+        let (port_a, port_b) = parsing::pair(s, '/')?;
+        Ok(Self {
+            port_a: parsing::value(port_a)?,
+            port_b: parsing::value(port_b)?,
+        })
+    }
+}
+
+impl Component {
     fn join_port(&self, pins: i32) -> Option<JoinPort> {
         if self.port_a == pins {
             Some(JoinPort::A)
@@ -48,7 +54,7 @@ impl Component {
 }
 
 fn parse(input: &str) -> Result<Vec<Component>> {
-    input.lines().map(Component::from_str).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn find_max_strength(
