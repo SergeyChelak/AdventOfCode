@@ -1,6 +1,8 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 22: Wizard Simulator 20XX", parse, part1, part2)
+}
 
 #[derive(Clone, Copy)]
 enum Spell {
@@ -73,19 +75,13 @@ impl Wizard {
     }
 }
 
+#[derive(Clone)]
 struct Boss {
     hit_points: i32,
     damage: i32,
 }
 
 impl Boss {
-    fn new() -> Self {
-        Self {
-            hit_points: 58,
-            damage: 9,
-        }
-    }
-
     fn is_alive(&self) -> bool {
         self.hit_points > 0
     }
@@ -102,8 +98,8 @@ struct Battlefield {
 }
 
 impl Battlefield {
-    pub fn with_spells(spells: &[Spell], is_hard: bool) -> Self {
-        Self::new(Wizard::new(), Boss::new(), spells, is_hard)
+    pub fn with_spells(boss: &Boss, spells: &[Spell], is_hard: bool) -> Self {
+        Self::new(Wizard::new(), boss.clone(), spells, is_hard)
     }
 
     fn new(wizard: Wizard, boss: Boss, spells: &[Spell], is_hard: bool) -> Self {
@@ -244,17 +240,23 @@ impl Battlefield {
     }
 }
 
-fn calc_min_mana_amount(is_hard: bool, cost: i32, spells: &mut Vec<Spell>, result: &mut i32) {
+fn calc_min_mana_amount(
+    boss: &Boss,
+    is_hard: bool,
+    cost: i32,
+    spells: &mut Vec<Spell>,
+    result: &mut i32,
+) {
     if cost >= *result {
         return;
     }
     for spell in Spell::all_cases() {
         let new_cost = cost + spell.cost();
         spells.push(spell);
-        match Battlefield::with_spells(spells, is_hard).battle() {
+        match Battlefield::with_spells(boss, spells, is_hard).battle() {
             Aftermath::Win => *result = new_cost.min(*result),
             Aftermath::InsufficientSpells => {
-                calc_min_mana_amount(is_hard, new_cost, spells, result)
+                calc_min_mana_amount(boss, is_hard, new_cost, spells, result)
             }
             _ => (),
         }
@@ -262,46 +264,42 @@ fn calc_min_mana_amount(is_hard: bool, cost: i32, spells: &mut Vec<Spell>, resul
     }
 }
 
-pub struct AoC2015_22;
-
-impl AoC2015_22 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self)
+fn parse(input: &str) -> Result<Boss> {
+    let (mut hit_points, mut damage) = (None, None);
+    for line in input.lines() {
+        let unknown = || format!("unknown statistic of the boss `{line}`");
+        let (name, value) = line.split_once(": ").ok_or_else(unknown)?;
+        let value = value.parse::<i32>().map_err(|_| unknown())?;
+        match name {
+            "Hit Points" => hit_points = Some(value),
+            "Damage" => damage = Some(value),
+            _ => return Err(unknown().into()),
+        }
     }
+    Ok(Boss {
+        hit_points: hit_points.ok_or("no hit points of the boss")?,
+        damage: damage.ok_or("no damage of the boss")?,
+    })
 }
 
-impl Solution for AoC2015_22 {
-    fn part_one(&self) -> String {
-        let mut result = i32::MAX;
-        calc_min_mana_amount(false, 0, &mut Vec::new(), &mut result);
-        result.to_string()
-    }
+fn part1(boss: &Boss) -> Result<i32> {
+    let mut result = i32::MAX;
+    calc_min_mana_amount(boss, false, 0, &mut Vec::new(), &mut result);
+    Ok(result)
+}
 
-    fn part_two(&self) -> String {
-        let mut result = i32::MAX;
-        calc_min_mana_amount(true, 0, &mut Vec::new(), &mut result);
-        result.to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2015/Day 22: Wizard Simulator 20XX".to_string()
-    }
+fn part2(boss: &Boss) -> Result<i32> {
+    let mut result = i32::MAX;
+    calc_min_mana_amount(boss, true, 0, &mut Vec::new(), &mut result);
+    Ok(result)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2015_22_correctness() -> io::Result<()> {
-        let sol = AoC2015_22::new()?;
-        assert_eq!(sol.part_one(), "1269");
-        assert_eq!(sol.part_two(), "1309");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2015_22_battle_test1() {
+    fn battle_test1() {
         let wizard = Wizard {
             hit_points: 10,
             armor: 0,
@@ -321,7 +319,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2015_22_battle_test2() {
+    fn battle_test2() {
         let wizard = Wizard {
             hit_points: 10,
             armor: 0,
