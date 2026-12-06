@@ -1,5 +1,3 @@
-use std::str::FromStr;
-
 pub type Vec2<T> = Vec<Vec<T>>;
 
 pub trait Transformable2d {
@@ -83,10 +81,6 @@ impl<T> ArraySpin for Vec<T> {
         seg.reverse();
         self.reverse();
     }
-}
-
-pub fn parse<I: AsRef<str>, O: FromStr>(input: &[I]) -> Result<Vec<O>, O::Err> {
-    input.iter().map(|x| x.as_ref().parse()).collect()
 }
 
 #[cfg(test)]
