@@ -1,7 +1,7 @@
-use algo::{Direction, Point2d, lcm};
+use algo::{Direction, Point2d, lcm, search};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 fn main() -> ExitCode {
     launcher::run("Day 24: Blizzard Basin", parse, part1, part2)
@@ -69,26 +69,26 @@ fn part1(valley: &Valley) -> Result<usize> {
         target,
         &mut state_cache,
     )
-    .map(|state| state.count)
+    .map(|(_, count)| count)
     .ok_or("no path to the exit".into())
 }
 
 fn part2(valley: &Valley) -> Result<usize> {
     let (from, target) = route(valley);
     let mut state_cache = initial_cache(valley);
-    let mut state = StepState::initial(from);
-    state = calc_steps_ex(valley.rows, valley.cols, state, target, &mut state_cache)
+    let state = StepState::initial(from);
+    let (state, to_exit) = calc_steps_ex(valley.rows, valley.cols, state, target, &mut state_cache)
         .ok_or("no path to the exit")?;
-    state = calc_steps_ex(valley.rows, valley.cols, state, from, &mut state_cache)
+    let (state, back) = calc_steps_ex(valley.rows, valley.cols, state, from, &mut state_cache)
         .ok_or("no path back to the entrance")?;
-    calc_steps_ex(valley.rows, valley.cols, state, target, &mut state_cache)
-        .map(|state| state.count)
-        .ok_or("no path to the exit again".into())
+    let (_, to_exit_again) =
+        calc_steps_ex(valley.rows, valley.cols, state, target, &mut state_cache)
+            .ok_or("no path to the exit again")?;
+    Ok(to_exit + back + to_exit_again)
 }
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone)]
 struct StepState {
-    count: usize,
     state_id: usize,
     position: Point,
 }
@@ -96,7 +96,6 @@ struct StepState {
 impl StepState {
     fn initial(position: Point) -> Self {
         Self {
-            count: 0,
             state_id: 0,
             position,
         }
@@ -115,23 +114,19 @@ impl BlizzardCache {
     }
 }
 
+/// The state in which the target is reached, with the number of steps to it.
 fn calc_steps_ex(
     rows: Int,
     cols: Int,
     initial_state: StepState,
     target: Point,
     state_cache: &mut Vec<BlizzardCache>,
-) -> Option<StepState> {
+) -> Option<(StepState, usize)> {
     let cycle_len = lcm(rows as usize - 2, cols as usize - 2);
-
-    let mut queue = VecDeque::new();
-    let mut seen = HashSet::new();
 
     let from = initial_state.position;
 
-    queue.push_front(initial_state);
-
-    while let Some(step_state) = queue.pop_back() {
+    let moves = |step_state: &StepState| {
         let next_state_id = (step_state.state_id + 1) % cycle_len;
         if state_cache.len() <= next_state_id {
             let cur_state = &state_cache[step_state.state_id];
@@ -140,38 +135,24 @@ fn calc_steps_ex(
         }
         let occupied = &state_cache[next_state_id].points;
 
-        for point in Direction::ALL
+        Direction::ALL
             .iter()
             .map(|dir| step_state.position.step(*dir))
             .chain([step_state.position])
-        {
-            let next = StepState {
-                count: step_state.count + 1,
+            .filter(|point| {
+                let on_border =
+                    point.x <= 0 || point.y <= 0 || point.x >= cols - 1 || point.y >= rows - 1;
+                let is_wall = on_border && *point != from && *point != target;
+                !is_wall && !occupied.contains(point)
+            })
+            .map(|position| StepState {
                 state_id: next_state_id,
-                position: point,
-            };
+                position,
+            })
+            .collect::<Vec<_>>()
+    };
 
-            if point == target {
-                return Some(next);
-            }
-
-            if point != from
-                && (point.x <= 0 || point.y <= 0 || point.x >= cols - 1 || point.y >= rows - 1)
-            {
-                continue;
-            }
-
-            if occupied.contains(&point) {
-                continue;
-            }
-
-            if seen.insert((point, next_state_id)) {
-                queue.push_front(next);
-            }
-        }
-    }
-
-    None
+    search::reachable([initial_state], moves).find(|(state, _)| state.position == target)
 }
 
 fn calc_next_state(state: &BlizzardState, rows: Int, cols: Int) -> BlizzardState {
