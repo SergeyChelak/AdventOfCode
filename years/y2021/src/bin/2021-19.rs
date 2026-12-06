@@ -194,12 +194,7 @@ fn resolve_scanner_poles(input: &[PointSet]) -> Vec<Scanner> {
 }
 
 fn parse(data: &str) -> Result<Vec<PointSet>> {
-    let reports = data
-        .split("\n\n")
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .map(parse_point_set)
-        .collect::<Result<Vec<_>>>()?;
+    let reports = parsing::blocks_with(data, parse_point_set)?;
     if reports.is_empty() {
         return Err("no scanners".into());
     }
@@ -207,17 +202,15 @@ fn parse(data: &str) -> Result<Vec<PointSet>> {
 }
 
 fn parse_point_set(data: &str) -> Result<PointSet> {
-    data.split('\n')
-        .map(|x| x.trim())
-        .skip(1)
-        .map(|x| {
-            let point = Point::from_csv(x).map_err(|_| format!("invalid point format: `{x}`"))?;
-            if point.dimension() != 3 {
-                return Err(format!("a point must have 3 coordinates: `{x}`").into());
-            }
-            Ok(point)
-        })
-        .collect()
+    let (_scanner, beacons) = data.split_once('\n').ok_or("a scanner without beacons")?;
+    let beacons = parsing::lines_with(beacons, |line| -> Result<Point> {
+        let point = Point::from(parsing::list::<Int>(line, ',')?);
+        if point.dimension() != 3 {
+            return Err("a point must have 3 coordinates".into());
+        }
+        Ok(point)
+    })?;
+    Ok(beacons.into_iter().collect())
 }
 
 fn part1(reports: &[PointSet]) -> Result<usize> {
