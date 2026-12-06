@@ -1,4 +1,4 @@
-use algo::{Point2d, Vec2};
+use algo::Point2d;
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -12,7 +12,7 @@ type Coordinate = Point2d<isize>;
 type CoordinateSet = HashSet<Coordinate>;
 type CharCoordinateMap = HashMap<char, Vec<Coordinate>>;
 
-fn parse(input: &str) -> Result<Vec2<char>> {
+fn parse(input: &str) -> Result<Vec<Vec<char>>> {
     let grid = input
         .lines()
         .map(|s| s.chars().collect::<Vec<_>>())
@@ -27,7 +27,7 @@ fn parse(input: &str) -> Result<Vec2<char>> {
     Ok(grid)
 }
 
-fn part1(grid: &Vec2<char>) -> Result<usize> {
+fn part1(grid: &[Vec<char>]) -> Result<usize> {
     let map = make_char_coordinate_map(grid);
     let mut locations = CoordinateSet::new();
     for entry in map.values() {
@@ -56,7 +56,7 @@ fn part1(grid: &Vec2<char>) -> Result<usize> {
     Ok(locations.len())
 }
 
-fn part2(grid: &Vec2<char>) -> Result<usize> {
+fn part2(grid: &[Vec<char>]) -> Result<usize> {
     let map = make_char_coordinate_map(grid);
     let mut locations = CoordinateSet::new();
 
@@ -124,7 +124,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<char>> {
+    fn example() -> Result<Vec<Vec<char>>> {
         let input = [
             "............",
             "........0...",
