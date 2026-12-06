@@ -27,15 +27,12 @@ impl FromStr for Workflow {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let Some(index) = value.find('{') else {
-            return Err(format!("bracket {{ is expected in workflow `{value}`").into());
-        };
-        let id = value[..index].to_string();
-        let rules = remove_first_and_last(&value[index..])
-            .split(',')
-            .map(str::parse)
-            .collect::<Result<Vec<_>>>()?;
-        Ok(Self { id, rules })
+        let (id, rules) = parsing::pair(value, '{')?;
+        let rules = rules.strip_suffix('}').ok_or("no `}` after the rules")?;
+        Ok(Self {
+            id: id.to_string(),
+            rules: parsing::list(rules, ',')?,
+        })
     }
 }
 
@@ -94,22 +91,19 @@ impl FromStr for Rule {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        if let Some(idx) = value.find(':') {
-            let unknown = || format!("unknown rule `{value}`");
-            let chars = value.chars().collect::<Vec<_>>();
-            let operand = ch_to_idx(chars[0])?;
-            let number = value
-                .get(2..idx)
-                .ok_or_else(unknown)?
-                .parse::<Int>()
-                .map_err(|_| unknown())?;
-            let jump = value[idx + 1..].to_string();
-            let criteria = match chars[1] {
+        if let Some((condition, jump)) = value.split_once(':') {
+            let mut chars = condition.chars();
+            let (Some(tag_id), Some(comparison)) = (chars.next(), chars.next()) else {
+                return Err("a condition is a tag id, `<` or `>` and a number".into());
+            };
+            let operand = ch_to_idx(tag_id)?;
+            let number = parsing::value(chars.as_str())?;
+            let criteria = match comparison {
                 '>' => Criteria::Greater,
                 '<' => Criteria::Less,
                 ch => return Err(format!("unexpected condition `{ch}`").into()),
             };
-            Ok(Rule::Operation(criteria, operand, number, jump))
+            Ok(Rule::Operation(criteria, operand, number, jump.to_string()))
         } else {
             Ok(Self::Jump(value.to_string()))
         }
@@ -122,21 +116,13 @@ struct System {
 }
 
 fn parse(input: &str) -> Result<System> {
-    let (workflows, parts) = input
-        .split_once("\n\n")
-        .ok_or("no empty line between workflows and parts")?;
+    let [workflows, parts] = parsing::sections(input.trim())?;
 
-    let parts = parts
-        .split_whitespace()
-        .map(parse_ratings)
-        .collect::<Result<Vec<_>>>()?;
-    let workflows = workflows
-        .split_whitespace()
-        .map(|s| {
-            let elem = s.parse::<Workflow>()?;
-            Ok((elem.id.clone(), elem))
-        })
-        .collect::<Result<HashMap<_, _>>>()?;
+    let parts = parsing::lines_with(parts, parse_ratings)?;
+    let workflows = parsing::lines::<Workflow>(workflows)?
+        .into_iter()
+        .map(|workflow| (workflow.id.clone(), workflow))
+        .collect();
     Ok(System { workflows, parts })
 }
 
@@ -144,11 +130,9 @@ fn parse_ratings(value: &str) -> Result<Part> {
     let tokens = remove_first_and_last(value).split(',').collect::<Vec<_>>();
     let mut result = [0; 4];
     for token in tokens {
-        let unknown = || format!("unknown rating `{token}`");
-        let (tag_name, tag_str_value) = token.split_once('=').ok_or_else(unknown)?;
-        let tag_value = tag_str_value.parse::<Int>().map_err(|_| unknown())?;
-        let ch = tag_name.parse::<char>().map_err(|_| unknown())?;
-        result[ch_to_idx(ch)?] = tag_value;
+        let (tag_name, tag_value) = parsing::pair(token, '=')?;
+        let tag_id = parsing::value(tag_name)?;
+        result[ch_to_idx(tag_id)?] = parsing::value(tag_value)?;
     }
     Ok(result)
 }
