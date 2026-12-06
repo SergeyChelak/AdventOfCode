@@ -23,50 +23,23 @@ impl FromStr for Machine {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let parse = |line: &str| -> Result<Point> {
-            let unknown = || format!("invalid format `{line}`");
-            let (_, s) = line.split_once(": ").ok_or_else(unknown)?;
-            let coords = s
-                .split(", ")
-                .map(|x| {
-                    let x = x.get(2..).ok_or_else(unknown)?;
-                    x.parse::<Int>()
-                        .map_err(|_| format!("non numeric value `{x}`"))
-                })
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            let [x, y] = coords[..] else {
-                return Err(unknown().into());
-            };
-            Ok(Point::new(x, y))
-        };
-
-        let lines = value
-            .split('\n')
-            .map(|x| x.trim())
-            .filter(|s| !s.is_empty())
-            .collect::<Vec<_>>();
-        let [step_a, step_b, target] = lines[..] else {
-            return Err(format!("three lines of a machine are expected, not `{value}`").into());
-        };
-        let machine = Self {
-            step_a: parse(step_a)?,
-            step_b: parse(step_b)?,
-            target: parse(target)?,
-        };
+        let [ax, ay, bx, by, target_x, target_y]: [Int; 6] = parsing::exact_numbers(value)?;
 
         // `get_cost` divides by both
-        let Point { x: ax, y: ay } = machine.step_a;
-        let Point { x: bx, y: by } = machine.step_b;
         if ax == 0 || ax * by - ay * bx == 0 {
-            return Err(format!("unsupported buttons `{step_a}`, `{step_b}`").into());
+            return Err(format!("unsupported buttons X+{ax}, Y+{ay} and X+{bx}, Y+{by}").into());
         }
 
-        Ok(machine)
+        Ok(Self {
+            step_a: Point::new(ax, ay),
+            step_b: Point::new(bx, by),
+            target: Point::new(target_x, target_y),
+        })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Machine>> {
-    input.split("\n\n").map(str::parse).collect()
+    Ok(parsing::blocks(input)?)
 }
 
 fn part1(machines: &[Machine]) -> Result<Int> {
