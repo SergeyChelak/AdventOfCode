@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2, get_first_position};
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, VecDeque};
@@ -11,60 +11,50 @@ type Int = usize;
 type Position = Point2d<Int>;
 const WALL: char = '#';
 
-fn parse(input: &str) -> Result<Vec2<char>> {
-    let map = input
-        .lines()
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .map(|x| x.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    if map.iter().any(|row| row.len() != map[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(map)
+type Racetrack = Grid<char, usize>;
+
+fn parse(input: &str) -> Result<Racetrack> {
+    Ok(input.parse()?)
 }
 
-fn part1(map: &Vec2<char>) -> Result<usize> {
-    let start = get_first_position(map, 'S').ok_or("start position not found")?;
+fn part1(map: &Racetrack) -> Result<usize> {
+    let start = map
+        .position(|tile| *tile == 'S')
+        .ok_or("start position not found")?;
     let distances = distances_with_bfs(map, start);
     let mut total = 0;
-    let rows = map.len();
-    let cols = map[0].len();
-    for r in 1..rows - 1 {
-        for c in 1..cols - 1 {
-            if map[r][c] == WALL {
+    for (pos, tile) in map.iter() {
+        if *tile == WALL {
+            continue;
+        }
+        let dist = *distances
+            .get(&pos)
+            .ok_or("a tile cannot be reached from the start")?;
+        let positions = [
+            Some(Position::new(pos.x, pos.y + 2)),
+            Some(Position::new(pos.x + 2, pos.y)),
+            Some(Position::new(pos.x + 1, pos.y + 1)),
+            pos.y.checked_sub(1).map(|y| Position::new(pos.x + 1, y)),
+        ];
+        for p in positions.into_iter().flatten() {
+            if matches!(map.get(p), None | Some(&WALL)) {
                 continue;
             }
-            let dist = *distances
-                .get(&Position::new(c, r))
+            let val = *distances
+                .get(&p)
                 .ok_or("a tile cannot be reached from the start")?;
-            let mut positions = Vec::new();
-            if r < rows - 2 {
-                positions.push(Position::new(c, r + 2));
-            }
-            if c < cols - 2 {
-                positions.push(Position::new(c + 2, r));
-            }
-            positions.push(Position::new(c + 1, r + 1));
-            positions.push(Position::new(c + 1, r - 1));
-            for p in positions {
-                if map[p.y][p.x] == WALL {
-                    continue;
-                }
-                let val = *distances
-                    .get(&p)
-                    .ok_or("a tile cannot be reached from the start")?;
-                if val.abs_diff(dist) >= 102 {
-                    total += 1;
-                }
+            if val.abs_diff(dist) >= 102 {
+                total += 1;
             }
         }
     }
     Ok(total)
 }
 
-fn part2(map: &Vec2<char>) -> Result<usize> {
-    let start = get_first_position(map, 'S').ok_or("start position not found")?;
+fn part2(map: &Racetrack) -> Result<usize> {
+    let start = map
+        .position(|tile| *tile == 'S')
+        .ok_or("start position not found")?;
     let distances = distances_with_bfs(map, start);
     let mut total = 0;
     for (pos1, dist1) in distances.iter() {
@@ -84,24 +74,17 @@ fn part2(map: &Vec2<char>) -> Result<usize> {
     Ok(total)
 }
 
-fn distances_with_bfs(map: &[Vec<char>], start: Position) -> HashMap<Position, usize> {
+fn distances_with_bfs(map: &Racetrack, start: Position) -> HashMap<Position, usize> {
     let mut queue = VecDeque::new();
     queue.push_back(start);
 
     let mut distances = HashMap::new();
     distances.insert(start, 0usize);
 
-    let rows = map.len();
-    let cols = map[0].len();
-
     while let Some(elem) = queue.pop_front() {
         let dist = *distances.get(&elem).expect("check code (1)");
-        for next in Direction::ALL
-            .iter()
-            .filter_map(|dir| elem.checked_step(*dir))
-            .filter(|p| p.x < cols && p.y < rows)
-        {
-            if map[next.y][next.x] == WALL {
+        for (next, tile) in map.neighbors(elem) {
+            if *tile == WALL {
                 continue;
             }
             if distances.contains_key(&next) {
