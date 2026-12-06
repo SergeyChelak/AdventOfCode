@@ -1,4 +1,3 @@
-use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
 
 use std::{collections::HashMap, str::FromStr};
@@ -127,7 +126,9 @@ fn parse(input: &str) -> Result<System> {
 }
 
 fn parse_ratings(value: &str) -> Result<Part> {
-    let tokens = remove_first_and_last(value).split(',').collect::<Vec<_>>();
+    let tokens = parsing::enclosed(value, '{', '}')?
+        .split(',')
+        .collect::<Vec<_>>();
     let mut result = [0; 4];
     for token in tokens {
         let (tag_name, tag_value) = parsing::pair(token, '=')?;
