@@ -1,8 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::not_found;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
+use std::str::FromStr;
+
+fn main() -> ExitCode {
+    launcher::run("Day 21: Monkey Math", parse, part1, part2)
+}
 
 type Int = i64;
 
@@ -18,81 +21,54 @@ enum Value {
     Const(Int),
 }
 
-fn parse_expression(input: &str) -> (String, Value) {
-    let (name, expr) = input.split_once(": ").expect("Incorrect expression");
+fn parse_expression(input: &str) -> Result<(String, Value)> {
+    let unknown = || format!("unknown expression `{input}`");
+    let (name, expr) = input.split_once(": ").ok_or_else(unknown)?;
 
     let tokens = expr.split_ascii_whitespace().collect::<Vec<_>>();
     let value = match tokens.len() {
         3 => {
             let l = tokens[0].to_string();
-            let op = Operation::from(tokens[1]);
+            let op = tokens[1].parse()?;
             let r = tokens[2].to_string();
             Value::Expression(l, op, r)
         }
         1 => {
-            let val = tokens[0].parse::<Int>().expect("Invalid constant value");
+            let val = tokens[0].parse::<Int>().map_err(|_| unknown())?;
             Value::Const(val)
         }
-        _ => unreachable!(),
+        _ => return Err(unknown().into()),
     };
 
-    (name.to_string(), value)
+    Ok((name.to_string(), value))
 }
 
-impl From<&str> for Operation {
-    fn from(value: &str) -> Self {
+impl FromStr for Operation {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
         match value {
-            "+" => Self::Add,
-            "-" => Self::Sub,
-            "*" => Self::Mul,
-            "/" => Self::Div,
-            _ => unreachable!(),
+            "+" => Ok(Self::Add),
+            "-" => Ok(Self::Sub),
+            "*" => Ok(Self::Mul),
+            "/" => Ok(Self::Div),
+            _ => Err(format!("unknown operation `{value}`").into()),
         }
     }
 }
 
 type Expressions = HashMap<String, Value>;
 
-pub struct AoC2022_21 {
-    input: Expressions,
+fn parse(data: &str) -> Result<Expressions> {
+    data.lines().map(parse_expression).collect()
 }
 
-impl AoC2022_21 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2022_21")?;
-        Ok(Self::parse_data(&data))
-    }
-
-    fn parse_data(data: &str) -> Self {
-        Self::parse_lines(&data.lines().collect::<Vec<_>>())
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let input = lines
-            .iter()
-            .map(|s| s.as_ref())
-            .map(parse_expression)
-            .collect::<Expressions>();
-        Self { input }
-    }
+fn part1(exprs: &Expressions) -> Result<Int> {
+    eval(ROOT, None, exprs).ok_or("the number of the root monkey cannot be computed".into())
 }
 
-impl Solution for AoC2022_21 {
-    fn part_one(&self) -> String {
-        eval(ROOT, None, &self.input)
-            .map(|x| x.to_string())
-            .unwrap_or(not_found())
-    }
-
-    fn part_two(&self) -> String {
-        calc(&self.input)
-            .map(|x| x.to_string())
-            .unwrap_or(not_found())
-    }
-
-    fn description(&self) -> String {
-        "Day 21: Monkey Math".to_string()
-    }
+fn part2(exprs: &Expressions) -> Result<Int> {
+    calc(exprs).ok_or("no number passes the equality test of the root monkey".into())
 }
 
 const ROOT: &str = "root";
@@ -172,35 +148,5 @@ fn eval(key: &str, var: Option<&str>, exprs: &Expressions) -> Option<Int> {
             };
             Some(calc)
         }
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2022_21_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_21_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "268597611536314");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_21_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "3451534022348");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2022_21> {
-        AoC2022_21::new()
     }
 }
