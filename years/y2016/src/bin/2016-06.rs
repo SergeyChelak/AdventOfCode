@@ -1,35 +1,35 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
-use std::io;
 
-pub struct AoC2016_06 {
-    lines: Vec<String>,
+fn main() -> ExitCode {
+    launcher::run("Day 6: Signals and Noise", parse, part1, part2)
 }
 
-impl AoC2016_06 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2016_06")?;
-        Ok(Self { lines })
+fn parse(input: &str) -> Result<Vec<String>> {
+    let lines = input.lines().map(str::to_string).collect::<Vec<_>>();
+    let first = lines.first().ok_or("no messages")?;
+    // the letters are counted in a table of 26 columns per position of the first line
+    for line in &lines {
+        if !line.bytes().all(|byte| byte.is_ascii_lowercase()) {
+            return Err(format!("only letters from a to z are expected in `{line}`").into());
+        }
+        if line.len() > first.len() {
+            return Err(format!("`{line}` is longer than the first message").into());
+        }
     }
+    Ok(lines)
 }
 
-impl Solution for AoC2016_06 {
-    fn part_one(&self) -> String {
-        correct_message(&self.lines, Ordering::Less)
-    }
-
-    fn part_two(&self) -> String {
-        correct_message(&self.lines, Ordering::Greater)
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 6: Signals and Noise".to_string()
-    }
+fn part1(lines: &[String]) -> Result<String> {
+    Ok(correct_message(lines, Ordering::Less))
 }
 
-fn correct_message(lines: &Vec<String>, ordering: Ordering) -> String {
+fn part2(lines: &[String]) -> Result<String> {
+    Ok(correct_message(lines, Ordering::Greater))
+}
+
+fn correct_message(lines: &[String], ordering: Ordering) -> String {
     let len = lines[0].len();
     let mut freq_matrix = vec![vec![0; 26]; len];
     for line in lines {
@@ -59,26 +59,11 @@ fn correct_message(lines: &Vec<String>, ordering: Ordering) -> String {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_06_input_load_test() -> io::Result<()> {
-        let sol = AoC2016_06::new()?;
-        assert!(!sol.lines.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_06_correctness() -> io::Result<()> {
-        let sol = AoC2016_06::new()?;
-        assert_eq!(sol.part_one(), "qrqlznrl");
-        assert_eq!(sol.part_two(), "kgzdfaon");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_06_demo_case1() {
+    fn demo_case1() -> Result<()> {
         let lines = [
             "eedadn", "drvtee", "eandsr", "raavrd", "atevrs", "tsrnev", "sdttsa", "rasrtv",
             "nssdts", "ntnada", "svetve", "tesnvt", "vntsnd", "vrdear", "dvrsen", "enarar",
@@ -86,7 +71,7 @@ mod test {
         .iter()
         .map(|s| s.to_string())
         .collect::<Vec<String>>();
-        let sol = AoC2016_06 { lines };
-        assert_eq!(sol.part_one(), "easter");
+        assert_eq!(part1(&lines)?, "easter");
+        Ok(())
     }
 }

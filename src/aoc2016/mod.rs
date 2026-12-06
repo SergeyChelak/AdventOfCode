@@ -4,9 +4,6 @@ mod assembunny_vm;
 mod day_05;
 use day_05::*;
 
-mod day_06;
-use day_06::*;
-
 mod day_07;
 use day_07::*;
 
@@ -67,7 +64,6 @@ use day_25::*;
 pub fn puzzle_factory_2016() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
         &|| Ok(Box::new(AoC2016_05::new()?)),
-        &|| Ok(Box::new(AoC2016_06::new()?)),
         &|| Ok(Box::new(AoC2016_07::new()?)),
         &|| Ok(Box::new(AoC2016_08::new()?)),
         &|| Ok(Box::new(AoC2016_09::new()?)),
