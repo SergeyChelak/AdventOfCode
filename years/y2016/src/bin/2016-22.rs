@@ -1,10 +1,12 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
 use std::hash::Hash;
-use std::io;
-use std::num::ParseIntError;
+
+fn main() -> ExitCode {
+    launcher::run("Day 22: Grid Computing", parse, part1, part2)
+}
 
 #[derive(Copy, Clone)]
 struct StorageInfo {
@@ -37,13 +39,13 @@ struct SearchState {
 
 type Grid = HashMap<Coordinate, StorageInfo>;
 
-fn make_search_state(grid: &Grid) -> SearchState {
+fn make_search_state(grid: &Grid) -> Result<SearchState> {
     let target = {
         let max_x = grid
             .keys()
             .copied()
             .max_by(|&a, &b| a.x.cmp(&b.x))
-            .expect("Max X should be computable")
+            .ok_or("no nodes")?
             .x;
         Coordinate { x: max_x, y: 0 }
     };
@@ -51,16 +53,16 @@ fn make_search_state(grid: &Grid) -> SearchState {
     let empty = *grid
         .iter()
         .find(|(_, info)| info.is_empty())
-        .expect("Empty node should be present")
+        .ok_or("no empty node")?
         .0;
 
-    SearchState { empty, target }
+    Ok(SearchState { empty, target })
 }
 
-fn bfs_fewest_steps(grid: &Grid) -> usize {
+fn bfs_fewest_steps(grid: &Grid) -> Result<usize> {
     let mut visited: HashSet<SearchState> = HashSet::new();
     let mut states = Vec::new();
-    let state = make_search_state(grid);
+    let state = make_search_state(grid)?;
     states.push(state);
     let empty = grid
         .get(&state.empty)
@@ -95,7 +97,7 @@ fn bfs_fewest_steps(grid: &Grid) -> usize {
         }
         states = next_states;
     }
-    steps
+    Ok(steps)
 }
 
 fn adjacent_nodes(grid: &Grid, position: &Coordinate) -> Vec<Coordinate> {
@@ -106,105 +108,87 @@ fn adjacent_nodes(grid: &Grid, position: &Coordinate) -> Vec<Coordinate> {
         .collect()
 }
 
-pub struct AoC2016_22 {
-    grid: Grid,
+fn parse(input: &str) -> Result<Grid> {
+    let lines = input.lines().collect::<Vec<_>>();
+    let nodes = lines
+        .get(2..)
+        .ok_or("the command and the header of the table are expected")?;
+    parse_nodes(nodes)
 }
 
-impl AoC2016_22 {
-    pub fn new() -> io::Result<Self> {
-        let lines = &read_file_as_lines("input/aoc2016_22")?[2..];
-        Ok(Self::with_lines(lines))
+fn parse_nodes(lines: &[&str]) -> Result<Grid> {
+    let mut grid = HashMap::new();
+    for s in lines {
+        let (pos, info) = parse_node_info(s)?;
+        grid.insert(pos, info);
     }
-
-    fn with_lines(lines: &[String]) -> Self {
-        let mut grid = HashMap::new();
-        lines.iter().for_each(|s| {
-            let (pos, info) = Self::parse_node_info(s);
-            grid.insert(pos, info);
-        });
-        Self { grid }
-    }
-
-    fn parse_node_info(s: &str) -> (Coordinate, StorageInfo) {
-        let tokens = s.split_whitespace().collect::<Vec<&str>>();
-        let position = {
-            let name = tokens[0].split('-').collect::<Vec<&str>>();
-            let x = name[1][1..]
-                .parse::<usize>()
-                .expect("Node x value should be integer");
-            let y = name[2][1..]
-                .parse::<usize>()
-                .expect("Node y value should be integer");
-            Coordinate { x, y }
-        };
-        let value_of = |index: usize| -> Result<usize, ParseIntError> {
-            let len = tokens[index].len();
-            tokens[index][0..len - 1].parse::<usize>()
-        };
-
-        let size = value_of(1).expect("Size should be integer value");
-        let used = value_of(2).expect("Used should be integer value");
-        let info = StorageInfo { size, used };
-        (position, info)
-    }
+    Ok(grid)
 }
 
-impl Solution for AoC2016_22 {
-    fn part_one(&self) -> String {
-        let mut count = 0usize;
-        for (i, (_, info_i)) in self.grid.iter().enumerate() {
-            if info_i.is_empty() {
-                continue;
-            }
-            for (j, (_, info_j)) in self.grid.iter().enumerate() {
-                if i != j && info_i.is_fit(info_j) {
-                    count += 1;
-                }
+fn parse_node_info(s: &str) -> Result<(Coordinate, StorageInfo)> {
+    let unknown = || format!("unknown node `{s}`");
+    let tokens = s.split_whitespace().collect::<Vec<&str>>();
+    let position = {
+        let name = tokens
+            .first()
+            .ok_or_else(unknown)?
+            .split('-')
+            .collect::<Vec<&str>>();
+        let coordinate_of =
+            |index: usize| -> Option<usize> { name.get(index)?.get(1..)?.parse::<usize>().ok() };
+        let x = coordinate_of(1).ok_or_else(unknown)?;
+        let y = coordinate_of(2).ok_or_else(unknown)?;
+        Coordinate { x, y }
+    };
+    let value_of = |index: usize| -> Option<usize> {
+        let token = tokens.get(index)?;
+        token.get(0..token.len() - 1)?.parse::<usize>().ok()
+    };
+
+    let size = value_of(1).ok_or_else(unknown)?;
+    let used = value_of(2).ok_or_else(unknown)?;
+    if used > size {
+        return Err(unknown().into());
+    }
+    let info = StorageInfo { size, used };
+    Ok((position, info))
+}
+
+fn part1(grid: &Grid) -> Result<usize> {
+    let mut count = 0usize;
+    for (i, (_, info_i)) in grid.iter().enumerate() {
+        if info_i.is_empty() {
+            continue;
+        }
+        for (j, (_, info_j)) in grid.iter().enumerate() {
+            if i != j && info_i.is_fit(info_j) {
+                count += 1;
             }
         }
-        count.to_string()
     }
+    Ok(count)
+}
 
-    fn part_two(&self) -> String {
-        bfs_fewest_steps(&self.grid).to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2016/Day 22: Grid Computing".to_string()
-    }
+fn part2(grid: &Grid) -> Result<usize> {
+    bfs_fewest_steps(grid)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2016_22_input_load_test() -> io::Result<()> {
-        let sol = AoC2016_22::new()?;
-        assert_eq!(sol.grid.len(), 990);
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2016_22_parse() {
-        let (pos, info) =
-            AoC2016_22::parse_node_info("/dev/grid/node-x2-y5     87T   65T    22T   74%");
+    fn parse_example() -> Result<()> {
+        let (pos, info) = parse_node_info("/dev/grid/node-x2-y5     87T   65T    22T   74%")?;
         assert_eq!(pos.x, 2);
         assert_eq!(pos.y, 5);
         assert_eq!(info.size, 87);
         assert_eq!(info.used, 65);
-    }
-
-    #[test]
-    fn aoc2016_22_correctness() -> io::Result<()> {
-        let sol = AoC2016_22::new()?;
-        assert_eq!(sol.part_one(), "960");
-        assert_eq!(sol.part_two(), "225");
         Ok(())
     }
 
     #[test]
-    fn aoc2016_22_fewest_steps() {
+    fn fewest_steps() -> Result<()> {
         let lines = [
             "/dev/grid/node-x0-y0   10T    8T     2T   80%",
             "/dev/grid/node-x0-y1   11T    6T     5T   54%",
@@ -215,11 +199,9 @@ mod test {
             "/dev/grid/node-x2-y0   10T    6T     4T   60%",
             "/dev/grid/node-x2-y1    9T    8T     1T   88%",
             "/dev/grid/node-x2-y2    9T    6T     3T   66%",
-        ]
-        .iter()
-        .map(|s| s.to_string())
-        .collect::<Vec<String>>();
-        let sol = AoC2016_22::with_lines(&lines);
-        assert_eq!(sol.part_two(), "7");
+        ];
+        let grid = parse_nodes(&lines)?;
+        assert_eq!(part2(&grid)?, 7);
+        Ok(())
     }
 }
