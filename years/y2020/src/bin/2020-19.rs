@@ -1,4 +1,4 @@
-use algo::{Vec2, remove_first_and_last};
+use algo::remove_first_and_last;
 use launcher::{ExitCode, Result};
 
 use std::collections::VecDeque;
@@ -16,7 +16,7 @@ struct RawRule {
 #[derive(Clone)]
 enum Rule {
     Value(char),
-    Refer(Vec2<usize>),
+    Refer(Vec<Vec<usize>>),
 }
 
 fn calculate_valid_messages(rules: &[Rule], messages: &[String]) -> usize {
