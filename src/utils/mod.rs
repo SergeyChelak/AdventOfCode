@@ -4,6 +4,7 @@
 // these days add methods of their own to its types, and only the crate that defines a
 // type may do that.
 #[path = "../../infra/algo/src/lib.rs"]
+#[allow(dead_code)]
 mod algo;
 pub use algo::*;
 

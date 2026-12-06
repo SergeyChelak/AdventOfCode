@@ -1,18 +1,21 @@
 use std::collections::HashMap;
 
+#[derive(Default)]
 pub struct String2IdMapper {
     map: HashMap<String, usize>,
 }
 
 impl String2IdMapper {
     pub fn new() -> Self {
-        Self {
-            map: HashMap::new(),
-        }
+        Self::default()
     }
 
     pub fn len(&self) -> usize {
         self.map.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.map.is_empty()
     }
 
     pub fn get_id(&mut self, s: &str) -> usize {

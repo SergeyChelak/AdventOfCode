@@ -2,6 +2,9 @@ use std::marker::PhantomData;
 
 pub trait CartesianStore<T> {
     fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
     fn len_at(&self, index: usize) -> usize;
     fn output(&self, indices: &[usize]) -> Vec<T>;
 }
