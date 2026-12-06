@@ -1,4 +1,4 @@
-use algo::String2IdMapper;
+use indexmap::IndexSet;
 use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
@@ -48,15 +48,15 @@ struct Guests {
 
 fn parse(input: &str) -> Result<Guests> {
     let mut graph = Graph::new();
-    let mut id_mapper = String2IdMapper::new();
+    let mut names = IndexSet::new();
     for (name_from, name_to, value) in parsing::lines_with(input, parse_line)? {
-        let from = id_mapper.get_id(&name_from);
-        let to = id_mapper.get_id(&name_to);
+        let from = names.insert_full(name_from).0;
+        let to = names.insert_full(name_to).0;
         graph.insert((from, to), value);
     }
     Ok(Guests {
         graph,
-        count: id_mapper.len(),
+        count: names.len(),
     })
 }
 
