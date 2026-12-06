@@ -22,22 +22,13 @@ enum Value {
 }
 
 fn parse_expression(input: &str) -> Result<(String, Value)> {
-    let unknown = || format!("unknown expression `{input}`");
-    let (name, expr) = input.split_once(": ").ok_or_else(unknown)?;
+    let (name, expr) = parsing::pair(input, ": ")?;
 
     let tokens = expr.split_ascii_whitespace().collect::<Vec<_>>();
-    let value = match tokens.len() {
-        3 => {
-            let l = tokens[0].to_string();
-            let op = tokens[1].parse()?;
-            let r = tokens[2].to_string();
-            Value::Expression(l, op, r)
-        }
-        1 => {
-            let val = tokens[0].parse::<Int>().map_err(|_| unknown())?;
-            Value::Const(val)
-        }
-        _ => return Err(unknown().into()),
+    let value = match tokens.as_slice() {
+        [l, op, r] => Value::Expression(l.to_string(), parsing::value(op)?, r.to_string()),
+        [val] => Value::Const(parsing::value(val)?),
+        _ => return Err("unknown expression".into()),
     };
 
     Ok((name.to_string(), value))
@@ -52,7 +43,7 @@ impl FromStr for Operation {
             "-" => Ok(Self::Sub),
             "*" => Ok(Self::Mul),
             "/" => Ok(Self::Div),
-            _ => Err(format!("unknown operation `{value}`").into()),
+            _ => Err("unknown operation".into()),
         }
     }
 }
@@ -60,7 +51,8 @@ impl FromStr for Operation {
 type Expressions = HashMap<String, Value>;
 
 fn parse(data: &str) -> Result<Expressions> {
-    data.lines().map(parse_expression).collect()
+    let expressions = parsing::lines_with(data, parse_expression)?;
+    Ok(expressions.into_iter().collect())
 }
 
 fn part1(exprs: &Expressions) -> Result<Int> {
