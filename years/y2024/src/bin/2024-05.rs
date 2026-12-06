@@ -1,7 +1,7 @@
-use algo::Vec2;
+use algo::{UnweightedGraph, Vec2};
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 5: Print Queue", parse, part1, part2)
@@ -27,12 +27,12 @@ fn parse(s: &str) -> Result<PrintQueue> {
     })
 }
 
-type OrderMap = HashMap<usize, HashSet<usize>>;
+type OrderMap = UnweightedGraph<usize>;
 
 fn is_correct(input: &[usize], order_map: &OrderMap) -> bool {
     let index_map = make_index_map(input);
     for (index, num) in input.iter().enumerate() {
-        let Some(next_set) = order_map.get(num) else {
+        let Some(next_set) = order_map.neighbors(num) else {
             continue;
         };
         let is_ok = next_set
@@ -50,7 +50,7 @@ fn fix_order(input: &[usize], order_map: &OrderMap) -> Vec<usize> {
     let index_map = make_index_map(input);
     let mut priorities = input.iter().map(|value| (value, 0)).collect::<Vec<_>>();
     for (index, num) in input.iter().enumerate() {
-        if let Some(next_set) = order_map.get(num) {
+        if let Some(next_set) = order_map.neighbors(num) {
             priorities[index].1 += next_set.iter().filter_map(|val| index_map.get(val)).count();
         }
     }
@@ -61,8 +61,7 @@ fn fix_order(input: &[usize], order_map: &OrderMap) -> Vec<usize> {
 fn make_order_map(ordering_rules: &[(usize, usize)]) -> OrderMap {
     let mut order_map = OrderMap::new();
     for (a, b) in ordering_rules {
-        let set = order_map.entry(*a).or_default();
-        set.insert(*b);
+        order_map.add_directed_edge(*a, *b);
     }
     order_map
 }
