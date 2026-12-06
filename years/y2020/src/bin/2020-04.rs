@@ -1,6 +1,10 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::{io, ops::RangeInclusive};
+use std::{ops::RangeInclusive, str::FromStr};
+
+fn main() -> ExitCode {
+    launcher::run("Day 4: Passport Processing", parse, part1, part2)
+}
 
 #[derive(Debug, Default)]
 struct Passport {
@@ -82,7 +86,7 @@ impl Passport {
         if len < 2 {
             return false;
         }
-        let Ok(val) = height[..len - 2].parse::<usize>() else {
+        let Some(Ok(val)) = height.get(..len - 2).map(|x| x.parse::<usize>()) else {
             return false;
         };
         range.map(|r| r.contains(&val)).unwrap_or(false)
@@ -106,15 +110,19 @@ impl Passport {
     }
 }
 
-impl From<&str> for Passport {
-    fn from(value: &str) -> Self {
+impl FromStr for Passport {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
         let mut passport = Passport::default();
         for s in value
             .split("\n")
             .filter(|x| !x.is_empty())
             .flat_map(|x| x.split(" "))
         {
-            let (key, value) = s.split_once(":").expect("Invalid pair format");
+            let (key, value) = s
+                .split_once(":")
+                .ok_or_else(|| format!("invalid pair `{s}` in a passport"))?;
             let value = value.to_string();
             match key {
                 "byr" => passport.byr = Some(value),
@@ -127,79 +135,32 @@ impl From<&str> for Passport {
                 _ => continue,
             }
         }
-        passport
+        Ok(passport)
     }
 }
 
-pub struct AoC2020_04 {
-    input: Vec<Passport>,
+fn parse(input: &str) -> Result<Vec<Passport>> {
+    input.split("\n\n").map(str::parse).collect()
 }
 
-impl AoC2020_04 {
-    pub fn new() -> io::Result<Self> {
-        let input = std::fs::read_to_string("input/aoc2020_04")?;
-        Ok(Self::parse(&input))
-    }
-
-    pub fn parse(s: &str) -> Self {
-        let input = s.split("\n\n").map(Passport::from).collect();
-        Self { input }
-    }
-
-    fn valid_count(&self, criteria: impl Fn(&Passport) -> bool) -> String {
-        self.input
-            .iter()
-            .filter(|x| criteria(x))
-            .count()
-            .to_string()
-    }
+fn valid_count(passports: &[Passport], criteria: impl Fn(&Passport) -> bool) -> usize {
+    passports.iter().filter(|x| criteria(x)).count()
 }
 
-impl Solution for AoC2020_04 {
-    fn part_one(&self) -> String {
-        self.valid_count(|x| x.is_valid_by_present())
-    }
+fn part1(passports: &[Passport]) -> Result<usize> {
+    Ok(valid_count(passports, |x| x.is_valid_by_present()))
+}
 
-    fn part_two(&self) -> String {
-        self.valid_count(|x| x.is_valid_by_value())
-    }
-
-    fn description(&self) -> String {
-        "Day 4: Passport Processing".to_string()
-    }
+fn part2(passports: &[Passport]) -> Result<usize> {
+    Ok(valid_count(passports, |x| x.is_valid_by_value()))
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2020_04_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_04_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "196");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2020_04_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "114");
-        Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2020_04> {
-        AoC2020_04::new()
-    }
-
-    #[test]
-    fn aoc2020_04_case_1() {
+    fn case_1() -> Result<()> {
         let input = r#"
 ecl:gry pid:860033327 eyr:2020 hcl:#fffffd
 byr:1937 iyr:2017 cid:147 hgt:183cm
@@ -215,12 +176,13 @@ hgt:179cm
 hcl:#cfa07d eyr:2025 pid:166559648
 iyr:2011 ecl:brn hgt:59in
 "#;
-        let sol = AoC2020_04::parse(input);
-        assert_eq!(sol.part_one(), "2");
+        let passports = parse(input)?;
+        assert_eq!(part1(&passports)?, 2);
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_04_invalid() {
+    fn invalid() -> Result<()> {
         let input = "
 eyr:1972 cid:100
 hcl:#18171d ecl:amb hgt:170 pid:186cm iyr:2018 byr:1926
@@ -235,12 +197,13 @@ ecl:brn hgt:182cm pid:021572410 eyr:2020 byr:1992 cid:277
 hgt:59cm ecl:zzz
 eyr:2038 hcl:74454a iyr:2023
 pid:3556412378 byr:2007";
-        let sol = AoC2020_04::parse(input);
-        assert!(sol.input.iter().all(|x| !x.is_valid_by_value()));
+        let passports = parse(input)?;
+        assert!(passports.iter().all(|x| !x.is_valid_by_value()));
+        Ok(())
     }
 
     #[test]
-    fn aoc2020_04_valid() {
+    fn valid() -> Result<()> {
         let input = "
 pid:087499704 hgt:74in ecl:grn iyr:2012 eyr:2030 byr:1980
 hcl:#623a2f
@@ -255,7 +218,8 @@ eyr:2022
 
 iyr:2010 hgt:158cm hcl:#b6652a ecl:blu byr:1944 eyr:2021 pid:093154719
 ";
-        let sol = AoC2020_04::parse(input);
-        assert!(sol.input.iter().all(|x| x.is_valid_by_value()));
+        let passports = parse(input)?;
+        assert!(passports.iter().all(|x| x.is_valid_by_value()));
+        Ok(())
     }
 }
