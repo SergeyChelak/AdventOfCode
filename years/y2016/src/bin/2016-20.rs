@@ -5,20 +5,16 @@ fn main() -> ExitCode {
 }
 
 fn parse(input: &str) -> Result<Vec<(usize, usize)>> {
-    let mut ranges = input
-        .lines()
-        .map(|s| {
-            let unknown = || format!("unknown range `{s}`");
-            let (from, to) = s.split_once('-').ok_or_else(unknown)?;
-            let from = from.parse::<usize>().map_err(|_| unknown())?;
-            let to = to.parse::<usize>().map_err(|_| unknown())?;
-            // the parts count on ranges of 32-bit addresses
-            if from > to || to > u32::MAX as usize {
-                return Err(unknown().into());
-            }
-            Ok((from, to))
-        })
-        .collect::<Result<Vec<(usize, usize)>>>()?;
+    let mut ranges = parsing::lines_with(input, |line| -> Result<(usize, usize)> {
+        let (from, to) = parsing::pair(line, '-')?;
+        let from = parsing::value::<usize>(from)?;
+        let to = parsing::value::<usize>(to)?;
+        // the parts count on ranges of 32-bit addresses
+        if from > to || to > u32::MAX as usize {
+            return Err("not a range of 32-bit addresses".into());
+        }
+        Ok((from, to))
+    })?;
     if ranges.is_empty() {
         return Err("no ranges".into());
     }
