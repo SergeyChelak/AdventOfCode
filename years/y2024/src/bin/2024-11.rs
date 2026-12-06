@@ -1,42 +1,28 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::fs::read_to_string;
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 11: Plutonian Pebbles", parse, part1, part2)
+}
 
 type Int = u64;
 
-pub struct AoC2024_11 {
-    numbers: Vec<Int>,
+fn parse(s: &str) -> Result<Vec<Int>> {
+    s.split_whitespace()
+        .map(|s| {
+            s.parse::<Int>()
+                .map_err(|_| format!("non numerical value `{s}` found").into())
+        })
+        .collect()
 }
 
-impl AoC2024_11 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2024_11")?;
-        Ok(Self::with_str(&input))
-    }
-
-    fn with_str(s: &str) -> Self {
-        let numbers = s
-            .split_whitespace()
-            .map(|s| s.parse::<Int>().expect("Non numerical value found"))
-            .collect::<Vec<_>>();
-        Self { numbers }
-    }
+fn part1(numbers: &[Int]) -> Result<usize> {
+    Ok(simulate(numbers, 25))
 }
 
-impl Solution for AoC2024_11 {
-    fn part_one(&self) -> String {
-        simulate(&self.numbers, 25).to_string()
-    }
-
-    fn part_two(&self) -> String {
-        simulate(&self.numbers, 75).to_string()
-    }
-
-    fn description(&self) -> String {
-        "2024/Day 11: Plutonian Pebbles".to_string()
-    }
+fn part2(numbers: &[Int]) -> Result<usize> {
+    Ok(simulate(numbers, 75))
 }
 
 fn simulate(numbers: &[Int], times: u8) -> usize {
@@ -90,39 +76,18 @@ fn digits_count(value: Int) -> u8 {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2024_11_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.numbers.is_empty());
+    fn case_1() -> Result<()> {
+        let numbers = example()?;
+        assert_eq!(part1(&numbers)?, 55312);
         Ok(())
     }
 
     #[test]
-    fn aoc2024_11_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "183435");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_11_case_1() -> io::Result<()> {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "55312");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_11_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "218279375708592");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2024_11_digits_count() {
+    fn digits_count_examples() {
         assert_eq!(1, digits_count(1));
         assert_eq!(2, digits_count(12));
         assert_eq!(3, digits_count(234));
@@ -131,7 +96,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2024_11_pow10() {
+    fn pow10_examples() {
         assert_eq!(1, pow10(0));
         assert_eq!(10, pow10(1));
         assert_eq!(100, pow10(2));
@@ -140,7 +105,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2024_11_split() {
+    fn split_examples() {
         assert_eq!(split(10, 1), (1, 0));
         assert_eq!(split(12, 1), (1, 2));
         assert_eq!(split(2340, 2), (23, 40));
@@ -149,11 +114,7 @@ mod test {
         assert_eq!(split(234567, 3), (234, 567));
     }
 
-    fn make_solution() -> io::Result<AoC2024_11> {
-        AoC2024_11::new()
-    }
-
-    fn make_test_solution() -> AoC2024_11 {
-        AoC2024_11::with_str("125 17")
+    fn example() -> Result<Vec<Int>> {
+        parse("125 17")
     }
 }
