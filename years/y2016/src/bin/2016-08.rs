@@ -15,9 +15,7 @@ enum Operation {
 
 impl Operation {
     fn from_str(s: &str) -> Result<Self> {
-        let (cmd, rest) = s
-            .split_once(' ')
-            .ok_or_else(|| format!("unknown operation `{s}`"))?;
+        let (cmd, rest) = parsing::pair(s, ' ')?;
         match cmd {
             "rect" => Self::rect_from(rest),
             "rotate" => Self::rotate_from(rest),
@@ -26,20 +24,16 @@ impl Operation {
     }
 
     fn rect_from(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown rect `{s}`");
-        let (wide, tall) = s.split_once('x').ok_or_else(unknown)?;
-        let wide = wide.parse::<usize>().map_err(|_| unknown())?;
-        let tall = tall.parse::<usize>().map_err(|_| unknown())?;
-        Ok(Self::Rect(wide, tall))
+        let (wide, tall) = parsing::pair(s, 'x')?;
+        Ok(Self::Rect(parsing::value(wide)?, parsing::value(tall)?))
     }
 
     fn rotate_from(s: &str) -> Result<Self> {
-        let unknown = || format!("unknown rotation `{s}`");
-        let (dir, rest) = s.split_once('=').ok_or_else(unknown)?;
+        let (dir, rest) = parsing::pair(s, '=')?;
         let is_row = dir.starts_with("row");
-        let (number, count) = rest.split_once(" by ").ok_or_else(unknown)?;
-        let number = number.parse::<usize>().map_err(|_| unknown())?;
-        let count = count.parse::<usize>().map_err(|_| unknown())?;
+        let (number, count) = parsing::pair(rest, " by ")?;
+        let number = parsing::value(number)?;
+        let count = parsing::value(count)?;
         if is_row {
             Ok(Self::RotateRow(number, count))
         } else {
@@ -131,16 +125,14 @@ impl Display {
 }
 
 fn parse(input: &str) -> Result<Vec<Operation>> {
-    input
-        .lines()
-        .map(|s| {
-            let op = Operation::from_str(s)?;
-            if !op.fits(DISPLAY_WIDE, DISPLAY_TALL) {
-                return Err(format!("`{s}` is outside of the display").into());
-            }
-            Ok(op)
-        })
-        .collect()
+    let operations = parsing::lines_with(input, |line| -> Result<Operation> {
+        let op = Operation::from_str(line)?;
+        if !op.fits(DISPLAY_WIDE, DISPLAY_TALL) {
+            return Err("the operation is outside of the display".into());
+        }
+        Ok(op)
+    })?;
+    Ok(operations)
 }
 
 fn part1(operations: &[Operation]) -> Result<usize> {
