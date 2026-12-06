@@ -1,3 +1,4 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 use num_integer::lcm;
 
@@ -16,8 +17,8 @@ enum Pulse {
     Low,
 }
 
-// input/output mapping
-type Link = HashMap<String, Vec<String>>;
+// input/output mapping; a module sends its pulse to the outputs in the order they are listed
+type Link = UnweightedGraph<String>;
 type Inputs = HashMap<String, Pulse>;
 
 #[derive(Clone)]
@@ -44,7 +45,9 @@ impl ModuleSystem {
             let Some(module) = self.modules.get(current) else {
                 continue;
             };
-            let output = self.outputs.get(current).expect("Outputs not found (2)");
+            let Some(output) = self.outputs.neighbors(current) else {
+                continue;
+            };
             match module {
                 Module::Broadcast => {
                     for next in output {
@@ -103,15 +106,15 @@ fn parse(input: &str) -> Result<Configuration> {
         } else if module.starts_with('&') {
             conjunction.push(name.to_string());
         }
-        let dest_names = dest.split(", ").map(|s| s.to_string()).collect::<Vec<_>>();
-        dest_names.iter().for_each(|key| {
-            let k = key.clone();
-            let entry = inputs.entry(k).or_default();
-            entry.push(name.to_string());
-        });
-        outputs.insert(name.to_string(), dest_names);
+        for dest_name in dest.split(", ") {
+            inputs.add_directed_edge(dest_name.to_string(), name.to_string());
+            outputs.add_directed_edge(name.to_string(), dest_name.to_string());
+        }
     }
-    if !outputs.contains_key(MODULE_BROADCAST) {
+    if outputs
+        .neighbors(MODULE_BROADCAST)
+        .is_none_or(|dests| dests.is_empty())
+    {
         return Err("no broadcaster module".into());
     }
 
@@ -124,7 +127,8 @@ fn parse(input: &str) -> Result<Configuration> {
 
     for module in conjunction {
         let inp = inputs
-            .get(&module)
+            .neighbors(&module)
+            .filter(|sources| !sources.is_empty())
             .ok_or_else(|| format!("conjunction `{module}` has no inputs"))?
             .iter()
             .map(|x| (x.clone(), Pulse::Low))
@@ -153,8 +157,8 @@ fn part1(configuration: &Configuration) -> Result<usize> {
 
 fn part2(configuration: &Configuration) -> Result<usize> {
     let mut target: Option<String> = None;
-    for (name, output) in &configuration.outputs {
-        if output.contains(&"rx".to_string()) {
+    for (name, output) in configuration.outputs.iter() {
+        if output.contains("rx") {
             if target.is_some() {
                 return Err("several modules send pulses to rx".into());
             }
