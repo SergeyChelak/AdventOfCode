@@ -17,9 +17,7 @@ impl FromStr for Element {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (center, orbit) = value
-            .split_once(')')
-            .ok_or_else(|| format!("unknown orbit `{value}`"))?;
+        let (center, orbit) = parsing::pair(value, ')')?;
         Ok(Self {
             center: center.to_string(),
             orbit: orbit.to_string(),
@@ -28,7 +26,7 @@ impl FromStr for Element {
 }
 
 fn parse(input: &str) -> Result<Vec<Element>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(elements: &[Element]) -> Result<usize> {
