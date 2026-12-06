@@ -1,3 +1,4 @@
+use algo::search;
 use launcher::{ExitCode, NoAnswer, Result};
 
 fn main() -> ExitCode {
@@ -28,25 +29,24 @@ fn constellations(points: &[Coordinate]) -> usize {
         if seen[i] {
             continue;
         }
-        let mut len = 0;
-        dfs(points, &mut seen, i, &mut len);
+        for pos in constellation(points, i) {
+            seen[pos] = true;
+        }
         count += 1;
     }
     count
 }
 
-fn dfs(points: &[Coordinate], seen: &mut Vec<bool>, pos: usize, len: &mut usize) {
-    *len += 1;
-    let from = &points[pos];
-    seen[pos] = true;
-    for (i, to) in points.iter().enumerate() {
-        if seen[i] {
-            continue;
-        }
-        if distance(from, to) <= 3 {
-            dfs(points, seen, i, len)
-        }
-    }
+fn constellation(points: &[Coordinate], pos: usize) -> Vec<usize> {
+    let close = |pos: &usize| {
+        let from = &points[*pos];
+        let others = points.iter().enumerate();
+        others
+            .filter(move |(_, to)| distance(from, to) <= 3)
+            .map(|(i, _)| i)
+    };
+    let members = search::reachable([pos], close);
+    members.map(|(pos, _)| pos).collect()
 }
 
 fn distance(a: &Coordinate, b: &Coordinate) -> Int {
