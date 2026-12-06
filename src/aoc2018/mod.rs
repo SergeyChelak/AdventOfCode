@@ -1,10 +1,9 @@
 use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 
 #[path = "../../years/y2018/src/machine.rs"]
+// a part of it is used only by the days that have their own programs now
+#[allow(dead_code)]
 mod machine;
-
-mod day_16;
-use day_16::*;
 
 mod day_17;
 use day_17::*;
@@ -35,7 +34,6 @@ use day_25::*;
 
 pub fn puzzle_factory_2018() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2018_16::new()?)),
         &|| Ok(Box::new(AoC2018_17::new()?)),
         &|| Ok(Box::new(AoC2018_18::new()?)),
         &|| Ok(Box::new(AoC2018_19::new()?)),
