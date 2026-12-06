@@ -1,5 +1,6 @@
 use launcher::{ExitCode, Result};
-use regex::Regex;
+
+use std::str::FromStr;
 
 fn main() -> ExitCode {
     launcher::run(
@@ -56,41 +57,20 @@ impl Nanobot {
     }
 }
 
-struct Parser {
-    regex: Regex,
-}
+impl FromStr for Nanobot {
+    type Err = launcher::Error;
 
-impl Parser {
-    fn new() -> Option<Self> {
-        let Ok(regex) = Regex::new(r"-?\d+") else {
-            return None;
-        };
-        Some(Self { regex })
-    }
-
-    fn parse(&self, value: &str) -> Result<Nanobot> {
-        let values = self
-            .regex
-            .find_iter(value)
-            .filter_map(|x| x.as_str().parse::<Int>().ok())
-            .collect::<Vec<Int>>();
-        if values.len() != 4 {
-            return Err(format!("unknown nanobot `{value}`").into());
-        }
-        let point = Point3d::new(values[0], values[1], values[2]);
+    fn from_str(value: &str) -> Result<Self> {
+        let [x, y, z, radius]: [Int; 4] = parsing::exact_numbers(value)?;
         Ok(Nanobot {
-            point,
-            radius: values[3],
+            point: Point3d::new(x, y, z),
+            radius,
         })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Nanobot>> {
-    let parser = Parser::new().expect("Failed to create parser");
-    let bots = input
-        .lines()
-        .map(|s| parser.parse(s))
-        .collect::<Result<Vec<_>>>()?;
+    let bots = parsing::lines::<Nanobot>(input)?;
     if bots.is_empty() {
         return Err("no nanobots".into());
     }
@@ -205,8 +185,7 @@ mod tests {
     #[test]
     fn parser_nanobot() -> Result<()> {
         let inp = "pos=<123,234,345>, r=456";
-        let parser = Parser::new().unwrap();
-        let nanobot = parser.parse(inp)?;
+        let nanobot = inp.parse::<Nanobot>()?;
         assert_eq!(nanobot.point.x, 123);
         assert_eq!(nanobot.point.y, 234);
         assert_eq!(nanobot.point.z, 345);
@@ -217,8 +196,7 @@ mod tests {
     #[test]
     fn parser_nanobot_negative_coordinates() -> Result<()> {
         let inp = "pos=<-123,234,-345>, r=456";
-        let parser = Parser::new().unwrap();
-        let nanobot = parser.parse(inp)?;
+        let nanobot = inp.parse::<Nanobot>()?;
         assert_eq!(nanobot.point.x, -123);
         assert_eq!(nanobot.point.y, 234);
         assert_eq!(nanobot.point.z, -345);
