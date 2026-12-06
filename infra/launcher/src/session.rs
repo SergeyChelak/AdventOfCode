@@ -41,12 +41,16 @@ impl<'a> Session<'a> {
         }
     }
 
-    /// Reports the outcome of a part and stores its answer.
+    /// Reports the outcome of a part and stores its answer. An empty answer means the
+    /// part has nothing to compare, so nothing is stored.
     pub fn answered(&mut self, part: usize, answer: Result<String>, time: Duration) {
         let answer = match answer {
             Ok(answer) => answer,
             Err(error) => return self.fail(format_args!("part {part}: {error}")),
         };
+        if answer.is_empty() {
+            return self.print(format_args!("  part {part}  {:>7}  -", human(time)));
+        }
         // an answer of several lines (a picture) starts on a line of its own
         let gap = if answer.contains('\n') { "\n" } else { "  " };
         self.print(format_args!(

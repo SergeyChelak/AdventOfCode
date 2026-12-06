@@ -11,20 +11,34 @@
 //! The launcher reads the input file named in the program arguments, runs `parse` and
 //! both parts, prints the answers with their timings and, when asked to, stores every
 //! answer in a file. Where inputs and answers are kept is not its business.
+//!
+//! A part that has something to show besides its answer, or needs text from whoever
+//! runs the day, takes the launcher's [`Context`] as a second parameter:
+//!
+//! ```ignore
+//! fn part2(screen: &Screen, ctx: &mut Context) -> Result<NoAnswer> {
+//!     ctx.show(screen);
+//!     Ok(NoAnswer)
+//! }
+//! ```
 #![cfg_attr(
     not(test),
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
 use std::borrow::Borrow;
-use std::fmt::Display;
 use std::io;
 use std::time::{Duration, Instant};
 
 pub use std::process::ExitCode;
 
 mod config;
+mod context;
+mod part;
 mod session;
+
+pub use context::Context;
+pub use part::{NoAnswer, Part};
 
 use config::Config;
 use session::Session;
@@ -41,19 +55,18 @@ const EXIT_USAGE: u8 = 2;
 ///
 /// `parse` turns the input text into whatever the parts work with. The parts take it by
 /// reference, either as is or in a borrowed form: `&[T]` for a parsed `Vec<T>`, `&str`
-/// for a `String`. An answer is anything printable.
-pub fn run<Input, View1, View2, Answer1, Answer2>(
+/// for a `String`. An answer is anything printable. See [`Part`] for the shapes a part
+/// may have.
+pub fn run<Input, View1, View2, Shape1, Shape2>(
     title: &str,
     parse: impl FnOnce(&str) -> Result<Input>,
-    part1: impl FnOnce(&View1) -> Result<Answer1>,
-    part2: impl FnOnce(&View2) -> Result<Answer2>,
+    part1: impl Part<View1, Shape1>,
+    part2: impl Part<View2, Shape2>,
 ) -> ExitCode
 where
     Input: Borrow<View1> + Borrow<View2>,
     View1: ?Sized,
     View2: ?Sized,
-    Answer1: Display,
-    Answer2: Display,
 {
     let config = match Config::from_args(std::env::args_os().skip(1)) {
         Ok(config) => config,
@@ -71,7 +84,9 @@ where
     };
     let mut out = io::stdout();
     let mut session = Session::new(title, &config, &mut out);
-    solve(&mut session, &text, parse, part1, part2);
+    let (mut typed, mut shown) = (io::stdin().lock(), io::stdout());
+    let mut ctx = Context::new(&mut typed, &mut shown);
+    solve(&mut session, &mut ctx, &text, parse, part1, part2);
     if session.is_failed() {
         ExitCode::FAILURE
     } else {
@@ -84,26 +99,25 @@ pub fn text(input: &str) -> Result<String> {
     Ok(input.to_string())
 }
 
-fn solve<Input, View1, View2, Answer1, Answer2>(
+fn solve<Input, View1, View2, Shape1, Shape2>(
     session: &mut Session,
+    ctx: &mut Context,
     text: &str,
     parse: impl FnOnce(&str) -> Result<Input>,
-    part1: impl FnOnce(&View1) -> Result<Answer1>,
-    part2: impl FnOnce(&View2) -> Result<Answer2>,
+    part1: impl Part<View1, Shape1>,
+    part2: impl Part<View2, Shape2>,
 ) where
     Input: Borrow<View1> + Borrow<View2>,
     View1: ?Sized,
     View2: ?Sized,
-    Answer1: Display,
-    Answer2: Display,
 {
     let (parsed, time) = timed(|| parse(text));
     let Some(input) = session.parsed(parsed, time) else {
         return;
     };
-    let (answer, time) = timed(|| part1(input.borrow()).map(|answer| answer.to_string()));
+    let (answer, time) = timed(|| part1.answer(input.borrow(), ctx));
     session.answered(1, answer, time);
-    let (answer, time) = timed(|| part2(input.borrow()).map(|answer| answer.to_string()));
+    let (answer, time) = timed(|| part2.answer(input.borrow(), ctx));
     session.answered(2, answer, time);
 }
 
@@ -132,9 +146,33 @@ mod tests {
         numbers.iter().copied().max().ok_or("no numbers".into())
     }
 
-    /// Runs a day with answers stored in a fresh folder; gives the console output,
-    /// the stored answers and whether the run failed.
-    fn solve_in_folder(name: &str, text: &str) -> (String, [Option<String>; 2], bool) {
+    /// Shows every number increased by the typed one.
+    fn increased(numbers: &[u32], ctx: &mut Context) -> Result<NoAnswer> {
+        let increase: u32 = ctx.read_line()?.parse()?;
+        for number in numbers {
+            ctx.show(number + increase);
+        }
+        Ok(NoAnswer)
+    }
+
+    struct Outcome {
+        printed: String,
+        shown: String,
+        stored: [Option<String>; 2],
+        failed: bool,
+    }
+
+    /// Runs a day over numbers with answers stored in a fresh folder.
+    fn solve_in_folder<View1: ?Sized, View2: ?Sized, Shape1, Shape2>(
+        name: &str,
+        text: &str,
+        mut typed: &[u8],
+        part1: impl Part<View1, Shape1>,
+        part2: impl Part<View2, Shape2>,
+    ) -> Outcome
+    where
+        Vec<u32>: Borrow<View1> + Borrow<View2>,
+    {
         let folder = std::env::temp_dir().join(format!("launcher-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&folder).unwrap();
         let answers = [folder.join("1"), folder.join("2")];
@@ -142,21 +180,30 @@ mod tests {
             input: PathBuf::new(),
             answers: answers.clone().map(Some),
         };
-        let mut out = Vec::new();
-        let mut session = Session::new("Day 1: Test", &config, &mut out);
-        solve(&mut session, text, numbers, sum, largest);
+        let (mut printed, mut shown) = (Vec::new(), Vec::new());
+        let mut session = Session::new("Day 1: Test", &config, &mut printed);
+        let mut ctx = Context::new(&mut typed, &mut shown);
+        solve(&mut session, &mut ctx, text, numbers, part1, part2);
         let failed = session.is_failed();
         let stored = answers.map(|path| std::fs::read_to_string(path).ok());
         std::fs::remove_dir_all(&folder).unwrap();
-        (String::from_utf8(out).unwrap(), stored, failed)
+        Outcome {
+            printed: String::from_utf8(printed).unwrap(),
+            shown: String::from_utf8(shown).unwrap(),
+            stored,
+            failed,
+        }
     }
 
     #[test]
     fn answers_are_printed_and_stored() {
-        let (out, stored, failed) = solve_in_folder("ok", "1\n2\n3\n");
-        assert!(!failed);
-        assert_eq!(stored, [Some("6\n".to_string()), Some("3\n".to_string())]);
-        let lines = out.lines().collect::<Vec<_>>();
+        let outcome = solve_in_folder("ok", "1\n2\n3\n", b"", sum, largest);
+        assert!(!outcome.failed);
+        assert_eq!(
+            outcome.stored,
+            [Some("6\n".to_string()), Some("3\n".to_string())]
+        );
+        let lines = outcome.printed.lines().collect::<Vec<_>>();
         assert_eq!(lines[0], "Day 1: Test");
         assert!(lines[2].starts_with("  part 1") && lines[2].ends_with("  6"));
         assert!(lines[3].starts_with("  part 2") && lines[3].ends_with("  3"));
@@ -164,15 +211,24 @@ mod tests {
 
     #[test]
     fn failed_part_does_not_stop_the_other() {
-        let (_, stored, failed) = solve_in_folder("part", "");
-        assert!(failed);
-        assert_eq!(stored, [Some("0\n".to_string()), None]);
+        let outcome = solve_in_folder("part", "", b"", sum, largest);
+        assert!(outcome.failed);
+        assert_eq!(outcome.stored, [Some("0\n".to_string()), None]);
     }
 
     #[test]
     fn failed_parse_runs_no_part() {
-        let (_, stored, failed) = solve_in_folder("parse", "1\nx\n");
-        assert!(failed);
-        assert_eq!(stored, [None, None]);
+        let outcome = solve_in_folder("parse", "1\nx\n", b"", sum, largest);
+        assert!(outcome.failed);
+        assert_eq!(outcome.stored, [None, None]);
+    }
+
+    #[test]
+    fn part_may_talk_through_the_context() {
+        let outcome = solve_in_folder("context", "1\n2\n", b"10\n", sum, increased);
+        assert!(!outcome.failed);
+        assert_eq!(outcome.shown, "11\n12\n");
+        // a part without an answer leaves nothing to compare
+        assert_eq!(outcome.stored, [Some("3\n".to_string()), None]);
     }
 }
