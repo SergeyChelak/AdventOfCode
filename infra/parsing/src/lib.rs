@@ -64,6 +64,18 @@ pub fn pair(text: &str, delimiter: impl Delimiter) -> Result<(&str, &str)> {
         .ok_or_else(|| about(text, &format_args!("there is no {delimiter:?}")))
 }
 
+/// The text between an opening and a closing delimiter that must stand at its ends, like brackets
+/// or quotes: `enclosed("(left, right)", '(', ')')` is `left, right`. Spaces around the text are ignored.
+pub fn enclosed(text: &str, open: impl Delimiter, close: impl Delimiter) -> Result<&str> {
+    let text = text.trim();
+    let rest = open
+        .strip_prefix(text)
+        .ok_or_else(|| about(text, &format_args!("there is no {open:?} at the start")))?;
+    close
+        .strip_suffix(rest)
+        .ok_or_else(|| about(text, &format_args!("there is no {close:?} at the end")))
+}
+
 /// Reads the values of a list written with a delimiter between them, like `3,4,-5`. A list has at
 /// least one value: an empty text is an error.
 pub fn list<T>(text: &str, delimiter: impl Delimiter) -> Result<Vec<T>>
@@ -164,6 +176,12 @@ pub trait Delimiter: Copy + fmt::Debug + sealed::Sealed {
 
     #[doc(hidden)]
     fn split(self, text: &str) -> impl Iterator<Item = &str>;
+
+    #[doc(hidden)]
+    fn strip_prefix(self, text: &str) -> Option<&str>;
+
+    #[doc(hidden)]
+    fn strip_suffix(self, text: &str) -> Option<&str>;
 }
 
 impl Delimiter for char {
@@ -174,6 +192,14 @@ impl Delimiter for char {
     fn split(self, text: &str) -> impl Iterator<Item = &str> {
         text.split(self)
     }
+
+    fn strip_prefix(self, text: &str) -> Option<&str> {
+        text.strip_prefix(self)
+    }
+
+    fn strip_suffix(self, text: &str) -> Option<&str> {
+        text.strip_suffix(self)
+    }
 }
 
 impl Delimiter for &str {
@@ -183,6 +209,14 @@ impl Delimiter for &str {
 
     fn split(self, text: &str) -> impl Iterator<Item = &str> {
         text.split(self)
+    }
+
+    fn strip_prefix(self, text: &str) -> Option<&str> {
+        text.strip_prefix(self)
+    }
+
+    fn strip_suffix(self, text: &str) -> Option<&str> {
+        text.strip_suffix(self)
     }
 }
 
@@ -292,6 +326,23 @@ mod tests {
             message(pair("rules\nmore rules", "\n\n")),
             "`rules…`: there is no \"\\n\\n\""
         );
+    }
+
+    #[test]
+    fn enclosed_text_must_have_both_ends() {
+        assert_eq!(enclosed("(AAA, BBB)", '(', ')'), Ok("AAA, BBB"));
+        assert_eq!(enclosed(" \"a\" ", '"', '"'), Ok("a"));
+        assert_eq!(enclosed("<<x>>", "<<", ">>"), Ok("x"));
+        assert_eq!(
+            message(enclosed("AAA, BBB)", '(', ')')),
+            "`AAA, BBB)`: there is no '(' at the start"
+        );
+        assert_eq!(
+            message(enclosed("(AAA, BBB", '(', ')')),
+            "`(AAA, BBB`: there is no ')' at the end"
+        );
+        // one quote cannot be both the opening and the closing one
+        assert!(enclosed("\"", '"', '"').is_err());
     }
 
     #[test]
