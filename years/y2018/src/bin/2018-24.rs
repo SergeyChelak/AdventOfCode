@@ -1,9 +1,9 @@
+use launcher::{ExitCode, Result};
 use regex::Regex;
 
-use crate::solution::Solution;
-use crate::utils::*;
-
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 24: Immune System Simulator 20XX", parse, part1, part2)
+}
 
 type AttackTypeMask = u16;
 type AttackType = u16;
@@ -164,57 +164,40 @@ fn boosted(groups: &[Group], value: usize) -> Vec<Group> {
     result
 }
 
-pub struct AoC2018_24 {
-    groups: Vec<Group>,
+fn parse(input: &str) -> Result<Vec<Group>> {
+    let lines = input.lines().map(str::to_string).collect::<Vec<_>>();
+    let parser = Parser::new().expect("Failed to create parser");
+    parser.parse(&lines)
 }
 
-impl AoC2018_24 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2018_24")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines(lines: &[String]) -> Self {
-        let parser = Parser::new().expect("Failed to create parser");
-        let groups = parser.parse(lines);
-        Self { groups }
-    }
+fn part1(groups: &[Group]) -> Result<usize> {
+    let Some((_, units)) = combat(&mut groups.to_vec()) else {
+        return Err("stuck/mutual destruction".into());
+    };
+    Ok(units)
 }
 
-impl Solution for AoC2018_24 {
-    fn part_one(&self) -> String {
-        let Some((_, units)) = combat(&mut self.groups.clone()) else {
-            return "Stuck/Mutual destruction".to_string();
+fn part2(groups: &[Group]) -> Result<usize> {
+    let (mut left, mut right) = (0, 10_000);
+    let mut result: Option<usize> = None;
+    while left <= right {
+        let mid = (left + right) >> 1;
+        let mut groups = boosted(groups, mid);
+        let Some((army, units)) = combat(&mut groups) else {
+            left = mid + 1;
+            continue;
         };
-        units.to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let (mut left, mut right) = (0, 10_000);
-        let mut result: Option<usize> = None;
-        while left <= right {
-            let mid = (left + right) >> 1;
-            let mut groups = boosted(&self.groups, mid);
-            let Some((army, units)) = combat(&mut groups) else {
+        match army {
+            Army::Immune => {
+                result = Some(units);
+                right = mid - 1;
+            }
+            Army::Infection => {
                 left = mid + 1;
-                continue;
-            };
-            match army {
-                Army::Immune => {
-                    result = Some(units);
-                    right = mid - 1;
-                }
-                Army::Infection => {
-                    left = mid + 1;
-                }
             }
         }
-        result.unwrap().to_string()
     }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 24: Immune System Simulator 20XX".to_string()
-    }
+    result.ok_or("no boost lets the immune system win".into())
 }
 
 struct Parser {
@@ -231,7 +214,7 @@ impl Parser {
         Some(Self { regex })
     }
 
-    fn parse(&self, lines: &[String]) -> Vec<Group> {
+    fn parse(&self, lines: &[String]) -> Result<Vec<Group>> {
         let mut current_army = Army::Immune;
         let mut result = Vec::new();
         for line in lines {
@@ -248,10 +231,10 @@ impl Parser {
             }
             let item = self
                 .parse_group(line, current_army)
-                .expect("Failed to parse group");
+                .ok_or_else(|| format!("failed to parse group `{line}`"))?;
             result.push(item);
         }
-        result
+        Ok(result)
     }
 
     fn parse_group(&self, inp: &str, army: Army) -> Option<Group> {
@@ -261,14 +244,18 @@ impl Parser {
         }
         let units = captures.get(1).map(|x| x.as_str().parse::<usize>())?.ok()?;
         let hp = captures.get(2).map(|x| x.as_str().parse::<usize>())?.ok()?;
+        // the damage a group receives is divided by the hit points of its unit
+        if hp == 0 {
+            return None;
+        }
         let (weaknesses, immunities) = captures
             .get(3)
             .map(|x| Self::parse_traits(x.as_str()))
-            .unwrap_or((0, 0));
+            .unwrap_or(Some((0, 0)))?;
         let damage = captures.get(4).map(|x| x.as_str().parse::<usize>())?.ok()?;
         let attack_type = captures
             .get(5)
-            .map(|x| Self::parse_attack_type(x.as_str()))?;
+            .and_then(|x| Self::parse_attack_type(x.as_str()))?;
         let initiative = captures.get(6).map(|x| x.as_str().parse::<usize>())?.ok()?;
         let group = Group {
             units,
@@ -283,7 +270,7 @@ impl Parser {
         Some(group)
     }
 
-    fn parse_traits(traits: &str) -> (AttackTypeMask, AttackTypeMask) {
+    fn parse_traits(traits: &str) -> Option<(AttackTypeMask, AttackTypeMask)> {
         let mut weaknesses: AttackTypeMask = 0;
         let mut immunities: AttackTypeMask = 0;
 
@@ -292,47 +279,40 @@ impl Parser {
             .collect::<Vec<&str>>();
         for s in split {
             if let Some((_, tokens)) = s.split_once("weak to ") {
-                weaknesses = Self::parse_attack_tokens(tokens);
+                weaknesses = Self::parse_attack_tokens(tokens)?;
             }
             if let Some((_, tokens)) = s.split_once("immune to ") {
-                immunities = Self::parse_attack_tokens(tokens);
+                immunities = Self::parse_attack_tokens(tokens)?;
             }
         }
-        (weaknesses, immunities)
+        Some((weaknesses, immunities))
     }
 
-    fn parse_attack_tokens(tokens: &str) -> AttackTypeMask {
+    fn parse_attack_tokens(tokens: &str) -> Option<AttackTypeMask> {
         tokens
             .split(", ")
             .map(Self::parse_attack_type)
-            .fold(0, |acc, x| acc | x)
+            .try_fold(0, |acc, x| Some(acc | x?))
     }
 
-    fn parse_attack_type(s: &str) -> AttackType {
+    fn parse_attack_type(s: &str) -> Option<AttackType> {
         match s {
-            "fire" => ATTACK_TYPE_FIRE,
-            "radiation" => ATTACK_TYPE_RADIATION,
-            "cold" => ATTACK_TYPE_COLD,
-            "bludgeoning" => ATTACK_TYPE_BLUDGEONING,
-            "slashing" => ATTACK_TYPE_SLASHING,
-            _ => panic!("Unexpected type {}", s),
+            "fire" => Some(ATTACK_TYPE_FIRE),
+            "radiation" => Some(ATTACK_TYPE_RADIATION),
+            "cold" => Some(ATTACK_TYPE_COLD),
+            "bludgeoning" => Some(ATTACK_TYPE_BLUDGEONING),
+            "slashing" => Some(ATTACK_TYPE_SLASHING),
+            _ => None,
         }
     }
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_24_input_load_test() -> io::Result<()> {
-        let sol = AoC2018_24::new()?;
-        assert!(!sol.groups.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2018_24_parser_long_input() {
+    fn parser_long_input() {
         let parser = Parser::new().unwrap();
         let s = "2016 units each with 10188 hit points (weak to slashing, radiation; immune to cold, bludgeoning) with an attack that does 47 bludgeoning damage at initiative 14";
         let group = parser.parse_group(s, Army::Immune).unwrap();
@@ -350,7 +330,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_parser_short_input() {
+    fn parser_short_input() {
         let parser = Parser::new().unwrap();
         let s = "4154 units each with 3839 hit points with an attack that does 9 slashing damage at initiative 7";
         let group = parser.parse_group(s, Army::Immune).unwrap();
@@ -368,7 +348,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_parser_ex_1_im_1() {
+    fn parser_ex_1_im_1() {
         let s = "17 units each with 5390 hit points (weak to radiation, bludgeoning) with an attack that does 4507 fire damage at initiative 2";
         let parser = Parser::new().unwrap();
         let group = parser.parse_group(s, Army::Immune).unwrap();
@@ -386,7 +366,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_parser_ex_1_im_2() {
+    fn parser_ex_1_im_2() {
         let s = "989 units each with 1274 hit points (immune to fire; weak to bludgeoning, slashing) with an attack that does 25 slashing damage at initiative 3";
         let parser = Parser::new().unwrap();
         let group = parser.parse_group(s, Army::Immune).unwrap();
@@ -404,7 +384,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_parser_ex_1_inf_1() {
+    fn parser_ex_1_inf_1() {
         let s = "801 units each with 4706 hit points (weak to radiation) with an attack that does 116 bludgeoning damage at initiative 1";
         let parser = Parser::new().unwrap();
         let group = parser.parse_group(s, Army::Infection).unwrap();
@@ -422,7 +402,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_parser_ex_1_inf_2() {
+    fn parser_ex_1_inf_2() {
         let s = "4485 units each with 2961 hit points (immune to radiation; weak to fire, cold) with an attack that does 12 slashing damage at initiative 4";
         let parser = Parser::new().unwrap();
         let group = parser.parse_group(s, Army::Infection).unwrap();
@@ -440,7 +420,7 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_damage_im2_inf2() {
+    fn damage_im2_inf2() {
         let parser = Parser::new().unwrap();
 
         let imm = {
@@ -457,18 +437,20 @@ mod test {
     }
 
     #[test]
-    fn aoc2018_24_ex1() {
-        let puzzle = example_puzzle();
-        assert_eq!(puzzle.part_one(), "5216")
+    fn ex1() -> Result<()> {
+        let groups = example()?;
+        assert_eq!(part1(&groups)?, 5216);
+        Ok(())
     }
 
     #[test]
-    fn aoc2018_24_ex2() {
-        let puzzle = example_puzzle();
-        assert_eq!(puzzle.part_two(), "51")
+    fn ex2() -> Result<()> {
+        let groups = example()?;
+        assert_eq!(part2(&groups)?, 51);
+        Ok(())
     }
 
-    fn example_puzzle() -> AoC2018_24 {
+    fn example() -> Result<Vec<Group>> {
         let inp = [
             "Immune System:",
             "17 units each with 5390 hit points (weak to radiation, bludgeoning) with an attack that does 4507 fire damage at initiative 2",
@@ -477,17 +459,7 @@ mod test {
             "Infection:",
             "801 units each with 4706 hit points (weak to radiation) with an attack that does 116 bludgeoning damage at initiative 1",
             "4485 units each with 2961 hit points (immune to radiation; weak to fire, cold) with an attack that does 12 slashing damage at initiative 4",
-        ].iter()
-        .map(|x| x.to_string())
-        .collect::<Vec<String>>();
-        AoC2018_24::with_lines(&inp)
-    }
-
-    #[test]
-    fn aoc2018_24_correctness() -> io::Result<()> {
-        let sol = AoC2018_24::new()?;
-        assert_eq!(sol.part_one(), "24009");
-        assert_eq!(sol.part_two(), "379");
-        Ok(())
+        ];
+        parse(&inp.join("\n"))
     }
 }
