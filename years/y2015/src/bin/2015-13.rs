@@ -1,4 +1,4 @@
-use algo::{String2IdMapper, bigger_option};
+use algo::String2IdMapper;
 use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
@@ -19,8 +19,8 @@ impl Helper {
     fn calculate(&self) -> Result<i32> {
         let val = (0..self.count)
             .permutations(self.count)
-            .map(|v| self.fit(&v))
-            .fold(None, |acc, v| bigger_option(&acc, &v));
+            .filter_map(|v| self.fit(&v))
+            .max();
         val.ok_or("no seating arrangement is possible".into())
     }
 
