@@ -13,13 +13,9 @@ struct Pack(i32, i32, i32); // l - w - h
 
 impl Pack {
     fn from_string(line: &str) -> Result<Self> {
-        let unknown = || format!("unknown pack `{line}`");
-        let list: Vec<i32> = line
-            .split('x')
-            .map(|s| s.parse::<i32>().map_err(|_| unknown()))
-            .collect::<std::result::Result<_, _>>()?;
-        let [l, w, h, ..] = list[..] else {
-            return Err(unknown().into());
+        let sides = parsing::list::<i32>(line, 'x')?;
+        let &[l, w, h] = sides.as_slice() else {
+            return Err("a pack has three sides".into());
         };
         Ok(Self(l, w, h))
     }
@@ -41,7 +37,7 @@ impl Pack {
 }
 
 fn parse(input: &str) -> Result<Vec<Pack>> {
-    input.lines().map(Pack::from_string).collect()
+    Ok(parsing::lines_with(input, Pack::from_string)?)
 }
 
 fn part1(items: &[Pack]) -> Result<i32> {
