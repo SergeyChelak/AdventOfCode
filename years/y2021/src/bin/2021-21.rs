@@ -1,48 +1,42 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
-use std::io;
 
-pub struct AoC2021_21 {
+fn main() -> ExitCode {
+    launcher::run("Day 21: Dirac Dice", parse, part1, part2)
+}
+
+struct StartingPositions {
     first: usize,
     second: usize,
 }
 
-impl AoC2021_21 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2021_21")?;
-        Ok(Self::parse_lines(&lines))
-    }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let position = |s: &str| -> usize {
-            let (_, val) = s.split_once(": ").expect("Invalid input");
-            val.parse::<usize>().expect("positing must be integer")
-        };
-        Self {
-            first: position(lines[0].as_ref()),
-            second: position(lines[1].as_ref()),
-        }
-    }
+fn parse(input: &str) -> Result<StartingPositions> {
+    let position = |s: &str| -> Result<usize> {
+        let unknown = || format!("unknown starting position `{s}`");
+        let (_, val) = s.split_once(": ").ok_or_else(unknown)?;
+        Ok(val.parse::<usize>().map_err(|_| unknown())?)
+    };
+    let mut lines = input.lines();
+    let (Some(first), Some(second)) = (lines.next(), lines.next()) else {
+        return Err("starting positions of two players are expected".into());
+    };
+    Ok(StartingPositions {
+        first: position(first)?,
+        second: position(second)?,
+    })
 }
 
-impl Solution for AoC2021_21 {
-    fn part_one(&self) -> String {
-        simulate(self.first, self.second).to_string()
-    }
+fn part1(start: &StartingPositions) -> Result<usize> {
+    Ok(simulate(start.first, start.second))
+}
 
-    fn part_two(&self) -> String {
-        let first = PlayerState::new(self.first);
-        let second = PlayerState::new(self.second);
-        let frequency_map = make_frequency_map();
-        let stats = simulate_21(&frequency_map, &first, &second, 0, &mut Memo::new());
-        stats[0].max(stats[1]).to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 21: Dirac Dice".to_string()
-    }
+fn part2(start: &StartingPositions) -> Result<usize> {
+    let first = PlayerState::new(start.first);
+    let second = PlayerState::new(start.second);
+    let frequency_map = make_frequency_map();
+    let stats = simulate_21(&frequency_map, &first, &second, 0, &mut Memo::new());
+    Ok(stats[0].max(stats[1]))
 }
 
 #[derive(Clone, Hash, PartialEq, Eq)]
@@ -161,49 +155,25 @@ fn simulate(start_first: usize, start_second: usize) -> usize {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2021_21_input_load_test() -> io::Result<()> {
-        _ = make_solution()?;
+    fn case1() -> Result<()> {
+        assert_eq!(part1(&example())?, 739785);
         Ok(())
     }
 
     #[test]
-    fn aoc2021_21_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "675024");
+    fn case2() -> Result<()> {
+        assert_eq!(part2(&example())?, 444356092776315);
         Ok(())
     }
 
-    #[test]
-    fn aoc2021_21_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "570239341223618");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_21_case1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "739785");
-    }
-
-    #[test]
-    fn aoc2021_21_case2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "444356092776315");
-    }
-
-    fn make_test_solution() -> AoC2021_21 {
-        AoC2021_21 {
+    fn example() -> StartingPositions {
+        StartingPositions {
             first: 4,
             second: 8,
         }
-    }
-
-    fn make_solution() -> io::Result<AoC2021_21> {
-        AoC2021_21::new()
     }
 }
