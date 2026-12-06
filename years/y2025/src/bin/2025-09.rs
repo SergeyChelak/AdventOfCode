@@ -9,7 +9,7 @@ type Int = isize;
 type Point = Point2d<Int>;
 
 fn parse(input: &str) -> Result<Vec<Point>> {
-    input.lines().map(|s| Ok(s.parse::<Point>()?)).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(points: &[Point]) -> Result<Int> {
