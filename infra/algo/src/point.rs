@@ -2,7 +2,7 @@ use std::fmt;
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 use std::str::FromStr;
 
-use super::{Direction, checked_ops::CheckedOps};
+use super::{Direction, Direction8, checked_ops::CheckedOps};
 
 /// A point of a plane, or the shift from one point to another.
 ///
@@ -70,14 +70,15 @@ impl<T> Point2d<T>
 where
     T: Add<Output = T> + Sub<Output = T> + From<u8>,
 {
-    /// The neighbouring point in a direction.
-    pub fn step(self, direction: Direction) -> Self {
-        match direction {
-            Direction::Up => self.up(),
-            Direction::Down => self.down(),
-            Direction::Left => self.left(),
-            Direction::Right => self.right(),
-        }
+    /// The neighbouring point in a direction: a [`Direction`](super::Direction) or a [`Direction8`].
+    pub fn step(self, direction: impl Into<Direction8>) -> Self {
+        let (dx, dy) = direction.into().shift();
+        let shifted = |coordinate: T, shift: i8| match shift {
+            -1 => coordinate - T::from(1),
+            1 => coordinate + T::from(1),
+            _ => coordinate,
+        };
+        Self::new(shifted(self.x, dx), shifted(self.y, dy))
     }
 
     pub fn up(self) -> Self {
@@ -99,30 +100,29 @@ where
 
 impl<T> Point2d<T>
 where
+    T: CheckedOps + From<u8>,
+{
+    /// The neighbouring point in a direction, unless its coordinate does not fit the type:
+    /// a point with unsigned coordinates has no neighbour beyond zero.
+    pub fn checked_step(self, direction: impl Into<Direction8>) -> Option<Self> {
+        let (dx, dy) = direction.into().shift();
+        let shifted = |coordinate: T, shift: i8| match shift {
+            -1 => coordinate.checked_sub(T::from(1)),
+            1 => coordinate.checked_add(T::from(1)),
+            _ => Some(coordinate),
+        };
+        Some(Self::new(shifted(self.x, dx)?, shifted(self.y, dy)?))
+    }
+}
+
+impl<T> Point2d<T>
+where
     T: Copy + Add<Output = T> + Sub<Output = T> + From<u8>,
 {
     pub fn moved_with_dirs(&self, directions: &[Direction]) -> Self {
         directions
             .iter()
             .fold(*self, |point, direction| point.step(*direction))
-    }
-}
-
-impl<T> Point2d<T>
-where
-    T: CheckedOps + From<u8>,
-{
-    /// The neighbouring point in a direction, unless its coordinate does not fit the type:
-    /// a point with unsigned coordinates has no neighbour beyond zero.
-    pub fn checked_step(self, direction: Direction) -> Option<Self> {
-        let Self { x, y } = self;
-        let one = T::from(1);
-        Some(match direction {
-            Direction::Up => Self::new(x, y.checked_sub(one)?),
-            Direction::Down => Self::new(x, y.checked_add(one)?),
-            Direction::Left => Self::new(x.checked_sub(one)?, y),
-            Direction::Right => Self::new(x.checked_add(one)?, y),
-        })
     }
 }
 
@@ -186,6 +186,11 @@ mod tests {
         );
         assert_eq!(corner.checked_step(Direction::Down), None);
         assert_eq!(corner.checked_step(Direction::Left), None);
+        assert_eq!(
+            corner.checked_step(Direction8::UpRight),
+            Some(Point2d::new(1, u8::MAX - 1))
+        );
+        assert_eq!(corner.checked_step(Direction8::UpLeft), None);
     }
 
     #[test]

@@ -3,7 +3,7 @@ use std::marker::PhantomData;
 use std::ops::{Index, IndexMut};
 use std::str::FromStr;
 
-use super::{Direction, Point2d};
+use super::{Direction, Direction8, Point2d};
 
 /// A number that can be a coordinate of a [`Grid`]: any integer type.
 pub trait Coordinate: Copy + TryFrom<usize> + TryInto<usize> {}
@@ -22,18 +22,6 @@ pub struct Grid<T, C = i32> {
     height: usize,
     coordinate: PhantomData<C>,
 }
-
-/// The shifts to the eight cells around a cell, clockwise from the one above.
-const AROUND: [(isize, isize); 8] = [
-    (0, -1),
-    (1, -1),
-    (1, 0),
-    (1, 1),
-    (0, 1),
-    (-1, 1),
-    (-1, 0),
-    (-1, -1),
-];
 
 impl<T, C: Coordinate> Grid<T, C> {
     /// Builds a grid from its rows, the first row being the top one.
@@ -159,15 +147,18 @@ impl<T, C: Coordinate> Grid<T, C> {
         Some(point(index % self.width, index / self.width))
     }
 
-    /// The cell next to a cell of the grid in a direction, if the grid does not end there.
-    pub fn neighbor(&self, point: Point2d<C>, direction: Direction) -> Option<(Point2d<C>, &T)> {
-        let (dx, dy) = match direction {
-            Direction::Up => (0, -1),
-            Direction::Down => (0, 1),
-            Direction::Left => (-1, 0),
-            Direction::Right => (1, 0),
-        };
-        self.shifted(point, dx, dy)
+    /// The cell next to a cell of the grid in a direction, a [`Direction`] or a [`Direction8`],
+    /// if the grid does not end there.
+    pub fn neighbor(
+        &self,
+        point: Point2d<C>,
+        direction: impl Into<Direction8>,
+    ) -> Option<(Point2d<C>, &T)> {
+        let (dx, dy) = direction.into().shift();
+        let x = point.x.try_into().ok()?.checked_add_signed(dx.into())?;
+        let y = point.y.try_into().ok()?.checked_add_signed(dy.into())?;
+        self.index_of_cell(x, y)
+            .map(|index| (self::point(x, y), &self.cells[index]))
     }
 
     /// The cells that share a side with a cell of the grid, in the order of [`Direction::ALL`].
@@ -181,20 +172,21 @@ impl<T, C: Coordinate> Grid<T, C> {
     pub fn ray(
         &self,
         from: Point2d<C>,
-        direction: Direction,
+        direction: impl Into<Direction8>,
     ) -> impl Iterator<Item = (Point2d<C>, &T)> {
+        let direction = direction.into();
         let next = move |from| self.neighbor(from, direction);
         std::iter::successors(next(from), move |(point, _)| next(*point))
     }
 
-    /// The cells that share a side or a corner with a cell of the grid, clockwise from the one above.
+    /// The cells that share a side or a corner with a cell of the grid, in the order of [`Direction8::ALL`].
     pub fn neighbors_with_diagonals(
         &self,
         point: Point2d<C>,
     ) -> impl Iterator<Item = (Point2d<C>, &T)> {
-        AROUND
+        Direction8::ALL
             .into_iter()
-            .filter_map(move |(dx, dy)| self.shifted(point, dx, dy))
+            .filter_map(move |direction| self.neighbor(point, direction))
     }
 
     /// A grid of the same size whose cells are made from the cells of this one.
@@ -240,15 +232,11 @@ impl<T, C: Coordinate> Grid<T, C> {
     }
 
     fn index_of(&self, point: Point2d<C>) -> Option<usize> {
-        let x = point.x.try_into().ok()?;
-        let y = point.y.try_into().ok()?;
-        (x < self.width && y < self.height).then(|| y * self.width + x)
+        self.index_of_cell(point.x.try_into().ok()?, point.y.try_into().ok()?)
     }
 
-    fn shifted(&self, from: Point2d<C>, dx: isize, dy: isize) -> Option<(Point2d<C>, &T)> {
-        let x = from.x.try_into().ok()?.checked_add_signed(dx)?;
-        let y = from.y.try_into().ok()?.checked_add_signed(dy)?;
-        (x < self.width && y < self.height).then(|| (point(x, y), &self.cells[y * self.width + x]))
+    fn index_of_cell(&self, x: usize, y: usize) -> Option<usize> {
+        (x < self.width && y < self.height).then(|| y * self.width + x)
     }
 }
 
@@ -395,6 +383,10 @@ mod tests {
         assert_eq!(cells(Point2d::new(2, 1), Direction::Left), "ed");
         assert_eq!(cells(Point2d::new(2, 1), Direction::Up), "c");
         assert_eq!(cells(Point2d::new(2, 1), Direction::Right), "");
+        assert_eq!(
+            grid.ray(Point2d::new(2, 1), Direction8::UpLeft).next(),
+            Some((Point2d::new(1, 0), &'b'))
+        );
     }
 
     #[test]
