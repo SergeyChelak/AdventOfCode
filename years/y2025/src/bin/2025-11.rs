@@ -9,13 +9,12 @@ fn main() -> ExitCode {
 type Connections = HashMap<String, Vec<String>>;
 
 fn parse(input: &str) -> Result<Connections> {
-    input.lines().map(parse_line).collect()
+    let connections = parsing::lines_with(input, parse_line)?;
+    Ok(connections.into_iter().collect())
 }
 
 fn parse_line(line: &str) -> Result<(String, Vec<String>)> {
-    let (key, value) = line
-        .split_once(':')
-        .ok_or_else(|| format!("no colon in `{line}`"))?;
+    let (key, value) = parsing::pair(line, ':')?;
     let values = value
         .split_whitespace()
         .map(|s| s.to_string())
