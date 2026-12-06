@@ -7,7 +7,7 @@ fn main() -> ExitCode {
 }
 
 fn parse(input: &str) -> Result<Vec<String>> {
-    input.lines().map(parse_phrase).collect()
+    Ok(parsing::lines_with(input, parse_phrase)?)
 }
 
 fn parse_phrase(line: &str) -> Result<String> {
@@ -16,7 +16,7 @@ fn parse_phrase(line: &str) -> Result<String> {
     }
     let is_expected = |ch: &char| ch.is_ascii_lowercase() || ch.is_whitespace();
     if let Some(ch) = line.chars().find(|ch| !is_expected(ch)) {
-        return Err(format!("unexpected character `{ch}` in passphrase `{line}`").into());
+        return Err(format!("unexpected character `{ch}` in passphrase").into());
     }
     Ok(line.to_string())
 }
