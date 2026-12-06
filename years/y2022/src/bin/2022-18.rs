@@ -1,7 +1,8 @@
 use algo::hyper_point::HyperPoint;
+use algo::search;
 use launcher::{ExitCode, Result};
 
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 
 fn main() -> ExitCode {
     launcher::run("Day 18: Boiling Boulders", parse, part1, part2)
@@ -53,31 +54,25 @@ fn part2(cubes: &[Point]) -> Result<usize> {
 
     let all_points = cubes.iter().cloned().collect::<HashSet<_>>();
     let start = Point::from(vec![min_x, min_y, min_z]);
-    let mut seen = HashSet::new();
-    seen.insert(start.clone());
+    let steam = search::reachable([start], |point| {
+        let adjacent = deltas().map(|delta| point.add(&delta));
+        adjacent.into_iter().filter(|p| {
+            let in_range = (min_x..=max_x).contains(&p.0[0])
+                && (min_y..=max_y).contains(&p.0[1])
+                && (min_z..=max_z).contains(&p.0[2]);
+            in_range && !all_points.contains(p)
+        })
+    });
 
-    let mut queue = VecDeque::new();
-    queue.push_back(start);
-
-    let mut surface = 0usize;
-    while let Some(point) = queue.pop_back() {
-        deltas()
-            .iter()
-            .map(|delta| point.add(delta))
-            .filter(|p| {
-                // if point in allowed range
-                (min_x..=max_x).contains(&p.0[0])
-                    && (min_y..=max_y).contains(&p.0[1])
-                    && (min_z..=max_z).contains(&p.0[2])
-            })
-            .for_each(|p| {
-                if all_points.contains(&p) {
-                    surface += 1;
-                } else if seen.insert(p.clone()) {
-                    queue.push_front(p);
-                }
-            });
-    }
+    let surface = steam
+        .map(|(point, _)| {
+            deltas()
+                .iter()
+                .map(|delta| point.add(delta))
+                .filter(|p| all_points.contains(p))
+                .count()
+        })
+        .sum();
 
     Ok(surface)
 }
