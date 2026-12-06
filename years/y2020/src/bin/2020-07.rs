@@ -20,17 +20,14 @@ impl FromStr for Content {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown content `{value}`");
-        let tokens = value.split(" ").collect::<Vec<_>>();
-        if tokens.len() < 3 {
-            return Err(unknown().into());
-        }
-
-        let count = tokens[0].parse::<usize>().map_err(|_| unknown())?;
-
-        let color = [tokens[1], tokens[2]].join(" ");
-
-        Ok(Self { color, count })
+        let words = value.split(' ').collect::<Vec<_>>();
+        let &[count, shade, hue, ..] = words.as_slice() else {
+            return Err("a content is a count and a color of two words".into());
+        };
+        Ok(Self {
+            color: format!("{shade} {hue}"),
+            count: parsing::value(count)?,
+        })
     }
 }
 
@@ -43,9 +40,7 @@ impl FromStr for Entry {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let (color, contain) = value
-            .split_once(" bags contain ")
-            .ok_or_else(|| format!("unknown rule `{value}`"))?;
+        let (color, contain) = parsing::pair(value, " bags contain ")?;
 
         let color = color.to_string();
 
@@ -55,7 +50,7 @@ impl FromStr for Entry {
                 contains: Vec::new(),
             });
         }
-        let contains = contain.split(", ").map(str::parse).collect::<Result<_>>()?;
+        let contains = parsing::list(contain, ", ")?;
         Ok(Self { color, contains })
     }
 }
@@ -63,11 +58,11 @@ impl FromStr for Entry {
 const SHINY_GOLD: &str = "shiny gold";
 
 fn parse(input: &str) -> Result<HashMap<Color, Vec<Content>>> {
-    input
-        .lines()
-        .map(str::parse::<Entry>)
-        .map(|e| e.map(|e| (e.color, e.contains)))
-        .collect()
+    let entries = parsing::lines::<Entry>(input)?;
+    let bags = entries
+        .into_iter()
+        .map(|entry| (entry.color, entry.contains));
+    Ok(bags.collect())
 }
 
 fn part1(bags: &HashMap<Color, Vec<Content>>) -> Result<usize> {
