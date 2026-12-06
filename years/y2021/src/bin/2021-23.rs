@@ -1,9 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 23: Amphipod", parse, part1, part2)
+}
 
 // #############
 // #...........#   hallway cells 0..=10
@@ -167,80 +169,48 @@ fn min_energy(initial: Burrow) -> Option<usize> {
     None
 }
 
-pub struct AoC2021_23 {
-    input: Vec<String>,
+fn parse(input: &str) -> Result<Vec<String>> {
+    let lines = input.lines().map(str::to_string).collect::<Vec<_>>();
+    // the folded part of the diagram goes below the third line
+    if lines.len() < 3 {
+        return Err("the diagram of the burrow is cut short".into());
+    }
+    Ok(lines)
 }
 
-impl AoC2021_23 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_file_as_lines("input/aoc2021_23")?;
-        Ok(Self { input })
-    }
+fn part1(lines: &[String]) -> Result<usize> {
+    least_energy(lines)
 }
 
-impl Solution for AoC2021_23 {
-    fn part_one(&self) -> String {
-        Burrow::parse(&self.input)
-            .and_then(min_energy)
-            .map(|x| x.to_string())
-            .unwrap_or_else(not_found)
-    }
+fn part2(lines: &[String]) -> Result<usize> {
+    let mut lines = lines.to_vec();
+    lines.insert(3, "  #D#C#B#A#".to_string());
+    lines.insert(4, "  #D#B#A#C#".to_string());
+    least_energy(&lines)
+}
 
-    fn part_two(&self) -> String {
-        let mut lines = self.input.clone();
-        lines.insert(3, "  #D#C#B#A#".to_string());
-        lines.insert(4, "  #D#B#A#C#".to_string());
-        Burrow::parse(&lines)
-            .and_then(min_energy)
-            .map(|x| x.to_string())
-            .unwrap_or_else(not_found)
-    }
-
-    fn description(&self) -> String {
-        "Day 23: Amphipod".to_string()
-    }
+fn least_energy(lines: &[String]) -> Result<usize> {
+    let burrow = Burrow::parse(lines).ok_or("unknown diagram of the burrow")?;
+    min_energy(burrow).ok_or("the amphipods cannot be organized".into())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2021_23_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 12521);
         Ok(())
     }
 
     #[test]
-    fn aoc2021_23_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "15385");
+    fn case_2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 44169);
         Ok(())
     }
 
-    #[test]
-    fn aoc2021_23_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "49803");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_23_case_1() {
-        assert_eq!(make_test_solution().part_one(), "12521");
-    }
-
-    #[test]
-    fn aoc2021_23_case_2() {
-        assert_eq!(make_test_solution().part_two(), "44169");
-    }
-
-    fn make_solution() -> io::Result<AoC2021_23> {
-        AoC2021_23::new()
-    }
-
-    fn make_test_solution() -> AoC2021_23 {
+    fn example() -> Result<Vec<String>> {
         let input = [
             "#############",
             "#...........#",
@@ -248,8 +218,6 @@ mod test {
             "  #A#D#C#A#",
             "  #########",
         ];
-        AoC2021_23 {
-            input: input.iter().map(|s| s.to_string()).collect(),
-        }
+        parse(&input.join("\n"))
     }
 }
