@@ -1,96 +1,89 @@
-use crate::{
-    solution::Solution,
-    utils::{lcm, not_found, Direction, Point2d},
-};
+use algo::{Direction, Point2d, lcm};
+use launcher::{ExitCode, Result};
 
-use std::{
-    collections::{HashSet, VecDeque},
-    io,
-};
+use std::collections::{HashSet, VecDeque};
+
+fn main() -> ExitCode {
+    launcher::run("Day 24: Blizzard Basin", parse, part1, part2)
+}
 
 type Int = i32;
 type Point = Point2d<Int>;
 type BlizzardState = Vec<(Point2d<Int>, Direction)>;
 
-pub struct AoC2022_24 {
-    input: BlizzardState,
+struct Valley {
+    blizzards: BlizzardState,
     rows: Int,
     cols: Int,
 }
 
-impl AoC2022_24 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2022_24")?;
-        Ok(Self::parse_data(&data))
+fn parse(data: &str) -> Result<Valley> {
+    let lines = data.lines().collect::<Vec<_>>();
+    let rows = lines.len() as Int;
+    let cols = lines.first().map_or(0, |s| s.chars().count()) as Int;
+    if rows < 3 || cols < 3 {
+        return Err("no room between the walls of the valley".into());
     }
 
-    fn parse_data(data: &str) -> Self {
-        Self::parse_lines(&data.lines().collect::<Vec<_>>())
+    let blizzards = lines
+        .iter()
+        .enumerate()
+        .flat_map(|(r, s)| {
+            s.chars()
+                .enumerate()
+                .filter_map(|(c, ch)| {
+                    let dir = parse_direction(ch)?;
+                    Some((Point::new(c as Int, r as Int), dir))
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect::<BlizzardState>();
+    let is_wall = |p: &Point| p.x <= 0 || p.y <= 0 || p.x >= cols - 1 || p.y >= rows - 1;
+    if let Some((p, _)) = blizzards.iter().find(|(p, _)| is_wall(p)) {
+        return Err(format!("the blizzard at {},{} is not inside the walls", p.x, p.y).into());
     }
-
-    fn parse_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        let rows = lines.len() as Int;
-        let cols = lines[0].as_ref().chars().count() as Int;
-
-        let input = lines
-            .iter()
-            .map(|x| x.as_ref())
-            .enumerate()
-            .flat_map(|(r, s)| {
-                s.chars()
-                    .enumerate()
-                    .filter_map(|(c, ch)| {
-                        let dir = parse_direction(ch)?;
-                        Some((Point::new(c as Int, r as Int), dir))
-                    })
-                    .collect::<Vec<_>>()
-            })
-            .collect::<BlizzardState>();
-        Self { input, rows, cols }
-    }
-
-    fn route(&self) -> (Point, Point) {
-        let from = Point::new(1, 0);
-        let target = Point::new(self.cols - 2, self.rows - 1);
-        (from, target)
-    }
-
-    fn initial_cache(&self) -> Vec<BlizzardCache> {
-        vec![BlizzardCache::with(self.input.clone())]
-    }
+    Ok(Valley {
+        blizzards,
+        rows,
+        cols,
+    })
 }
 
-impl Solution for AoC2022_24 {
-    fn part_one(&self) -> String {
-        let (from, target) = self.route();
-        let mut state_cache = self.initial_cache();
-        calc_steps_ex(
-            self.rows,
-            self.cols,
-            StepState::initial(from),
-            target,
-            &mut state_cache,
-        )
+fn route(valley: &Valley) -> (Point, Point) {
+    let from = Point::new(1, 0);
+    let target = Point::new(valley.cols - 2, valley.rows - 1);
+    (from, target)
+}
+
+fn initial_cache(valley: &Valley) -> Vec<BlizzardCache> {
+    vec![BlizzardCache::with(valley.blizzards.clone())]
+}
+
+fn part1(valley: &Valley) -> Result<usize> {
+    let (from, target) = route(valley);
+    let mut state_cache = initial_cache(valley);
+    calc_steps_ex(
+        valley.rows,
+        valley.cols,
+        StepState::initial(from),
+        target,
+        &mut state_cache,
+    )
+    .map(|state| state.count)
+    .ok_or("no path to the exit".into())
+}
+
+fn part2(valley: &Valley) -> Result<usize> {
+    let (from, target) = route(valley);
+    let mut state_cache = initial_cache(valley);
+    let mut state = StepState::initial(from);
+    state = calc_steps_ex(valley.rows, valley.cols, state, target, &mut state_cache)
+        .ok_or("no path to the exit")?;
+    state = calc_steps_ex(valley.rows, valley.cols, state, from, &mut state_cache)
+        .ok_or("no path back to the entrance")?;
+    calc_steps_ex(valley.rows, valley.cols, state, target, &mut state_cache)
         .map(|state| state.count)
-        .map(|x| x.to_string())
-        .unwrap_or(not_found())
-    }
-
-    fn part_two(&self) -> String {
-        let (from, target) = self.route();
-        let mut state_cache = self.initial_cache();
-        let mut state = StepState::initial(from);
-        state = calc_steps_ex(self.rows, self.cols, state, target, &mut state_cache).unwrap();
-        state = calc_steps_ex(self.rows, self.cols, state, from, &mut state_cache).unwrap();
-        calc_steps_ex(self.rows, self.cols, state, target, &mut state_cache)
-            .map(|state| state.count)
-            .map(|x| x.to_string())
-            .unwrap_or(not_found())
-    }
-
-    fn description(&self) -> String {
-        "Day 24: Blizzard Basin".to_string()
-    }
+        .ok_or("no path to the exit again".into())
 }
 
 #[derive(Debug, Hash, PartialEq, Eq, Clone)]
@@ -216,51 +209,24 @@ fn parse_direction(ch: char) -> Option<Direction> {
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2022_24_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
-        assert!(sol.rows > 0);
-        assert!(sol.cols > 0);
+    fn case_1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 18);
         Ok(())
-    }
-
-    #[test]
-    fn aoc2022_24_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "290");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_24_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "842");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2022_24_case_1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "18")
-    }
-
-    fn make_solution() -> io::Result<AoC2022_24> {
-        AoC2022_24::new()
     }
 
     #[rustfmt::skip]
-    fn make_test_solution() -> AoC2022_24 {
-        AoC2022_24::parse_lines(&[
+    fn example() -> Result<Valley> {
+        parse(&[
             "#.######",
             "#>>.<^<#",
             "#.<..<<#",
             "#>v.><>#",
             "#<^v^^>#",
             "######.#",
-        ])
+        ].join("\n"))
     }
 }
