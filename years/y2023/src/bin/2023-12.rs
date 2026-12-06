@@ -17,15 +17,10 @@ impl FromStr for SpringGroup {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown spring group `{value}`");
-        let (springs, sizes) = value.split_once(' ').ok_or_else(unknown)?;
-        let sizes = sizes
-            .split(',')
-            .map(|s| s.parse::<usize>().map_err(|_| unknown()))
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let (springs, sizes) = parsing::pair(value, ' ')?;
         Ok(Self {
             pattern: springs.chars().collect(),
-            sizes,
+            sizes: parsing::list(sizes, ',')?,
         })
     }
 }
@@ -89,7 +84,7 @@ impl SpringGroup {
 }
 
 fn parse(input: &str) -> Result<Vec<SpringGroup>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(groups: &[SpringGroup]) -> Result<usize> {
