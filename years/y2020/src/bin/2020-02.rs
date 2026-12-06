@@ -36,24 +36,20 @@ impl FromStr for Record {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown record `{value}`");
-        let (policy, password) = value.split_once(": ").ok_or_else(unknown)?;
-        let (range, ch) = policy.split_once(" ").ok_or_else(unknown)?;
-        let (low, high) = range.split_once("-").ok_or_else(unknown)?;
-        let low = low.parse::<usize>().map_err(|_| unknown())?;
-        let high = high.parse::<usize>().map_err(|_| unknown())?;
-        let ch = ch.chars().next().ok_or_else(unknown)?;
+        let (policy, password) = parsing::pair(value, ": ")?;
+        let (range, ch) = parsing::pair(policy, ' ')?;
+        let (low, high) = parsing::pair(range, '-')?;
         Ok(Self {
-            low,
-            high,
-            ch,
+            low: parsing::value(low)?,
+            high: parsing::value(high)?,
+            ch: parsing::value(ch)?,
             password: password.to_string(),
         })
     }
 }
 
 fn parse(input: &str) -> Result<Vec<Record>> {
-    input.lines().map(str::parse).collect()
+    Ok(parsing::lines(input)?)
 }
 
 fn password_count(records: &[Record], criteria: impl Fn(&Record) -> bool) -> usize {
