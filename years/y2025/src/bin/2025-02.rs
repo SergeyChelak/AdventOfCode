@@ -17,11 +17,11 @@ impl FromStr for Range {
     type Err = launcher::Error;
 
     fn from_str(value: &str) -> Result<Self> {
-        let unknown = || format!("unknown range `{value}`");
-        let (first, last) = value.split_once('-').ok_or_else(unknown)?;
-        let first = first.parse::<Int>().map_err(|_| unknown())?;
-        let last = last.parse::<Int>().map_err(|_| unknown())?;
-        Ok(Self { first, last })
+        let (first, last) = parsing::pair(value, '-')?;
+        Ok(Self {
+            first: parsing::value(first)?,
+            last: parsing::value(last)?,
+        })
     }
 }
 
@@ -82,7 +82,7 @@ fn digits_repeat_twice(x: Int) -> bool {
 }
 
 fn parse(input: &str) -> Result<Vec<Range>> {
-    input.trim().split(',').map(str::parse).collect()
+    Ok(parsing::list(input, ',')?)
 }
 
 fn part1(ranges: &[Range]) -> Result<Int> {
