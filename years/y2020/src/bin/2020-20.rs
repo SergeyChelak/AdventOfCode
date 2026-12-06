@@ -1,4 +1,4 @@
-use algo::{Diminishable, Point2d, Transformable2d, Vec2};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -8,9 +8,11 @@ fn main() -> ExitCode {
     launcher::run("Day 20: Jurassic Jigsaw", parse, part1, part2)
 }
 
+type Pixels = Grid<char, usize>;
+
 struct TileRaw {
     id: usize,
-    data: Vec2<char>,
+    data: Pixels,
 }
 
 impl TileRaw {
@@ -54,19 +56,19 @@ impl TileRaw {
     }
 
     fn col_chars(&self, col: usize) -> Vec<char> {
-        self.data.iter().map(|arr| arr[col]).collect::<Vec<_>>()
+        self.data.rows().map(|arr| arr[col]).collect::<Vec<_>>()
     }
 
     fn row_chars(&self, row: usize) -> Vec<char> {
-        self.data[row].clone()
+        self.data.row(row).map(<[char]>::to_vec).unwrap_or_default()
     }
 
     fn rows(&self) -> usize {
-        self.data.len()
+        self.data.height()
     }
 
     fn cols(&self) -> usize {
-        self.data.first().map(|elem| elem.len()).unwrap_or(0)
+        self.data.width()
     }
 }
 
@@ -184,6 +186,7 @@ impl FromStr for TileRaw {
             .into());
         }
 
+        let data = Grid::from_rows(data)?;
         Ok(Self { id, data })
     }
 }
@@ -227,23 +230,21 @@ struct Disposition {
 }
 
 struct TileLayout {
-    store: Vec2<Option<Disposition>>,
+    store: Grid<Option<Disposition>, usize>,
     dim: usize,
 }
 
 impl TileLayout {
-    fn new(dim: usize) -> Self {
-        Self {
-            store: vec![vec![None; dim]; dim],
+    fn new(dim: usize) -> Result<Self> {
+        Ok(Self {
+            store: Grid::filled(dim, dim, None)?,
             dim,
-        }
+        })
     }
 
-    fn encode_pos(&self, pos: usize) -> (usize, usize) {
-        (
-            pos / self.dim, // row
-            pos % self.dim, // col
-        )
+    /// The places are numbered row by row.
+    fn point(&self, pos: usize) -> Point2d<usize> {
+        Point2d::new(pos % self.dim, pos / self.dim)
     }
 
     fn at_end(&self, pos: usize) -> bool {
@@ -251,70 +252,43 @@ impl TileLayout {
     }
 
     fn set(&mut self, pos: usize, value: Disposition) {
-        let (row, col) = self.encode_pos(pos);
-        self.store[row][col] = Some(value);
+        let point = self.point(pos);
+        self.store[point] = Some(value);
     }
 
     fn get(&self, pos: usize) -> Option<&Disposition> {
         if self.at_end(pos) {
             return None;
         }
-        let (row, col) = self.encode_pos(pos);
-        self.store[row][col].as_ref()
+        self.store[self.point(pos)].as_ref()
     }
 
     fn remove(&mut self, pos: usize) {
-        let (row, col) = self.encode_pos(pos);
-        self.store[row][col] = None;
+        let point = self.point(pos);
+        self.store[point] = None;
     }
 
     fn constraints(&self, pos: usize) -> Constraints {
-        let (row, col) = self.encode_pos(pos);
-
-        let top = if row > 0 {
-            self.store[row - 1][col]
-                .as_ref()
-                .map(|elem| elem.edges.bottom)
-        } else {
-            None
-        };
-
-        let left = if col > 0 {
-            self.store[row][col - 1]
-                .as_ref()
-                .map(|elem| elem.edges.right)
-        } else {
-            None
-        };
-
-        let bottom = if row < self.store.len() - 1 {
-            self.store[row + 1][col].as_ref().map(|elem| elem.edges.top)
-        } else {
-            None
-        };
-
-        let right = if col < self.store[row].len() - 1 {
-            self.store[row][col + 1]
-                .as_ref()
-                .map(|elem| elem.edges.left)
-        } else {
-            None
+        let edges = |direction: Direction| {
+            let (_, neighbor) = self.store.neighbor(self.point(pos), direction)?;
+            Some(&neighbor.as_ref()?.edges)
         };
 
         Constraints {
-            top,
-            right,
-            bottom,
-            left,
+            top: edges(Direction::Up).map(|edges| edges.bottom),
+            right: edges(Direction::Right).map(|edges| edges.left),
+            bottom: edges(Direction::Down).map(|edges| edges.top),
+            left: edges(Direction::Left).map(|edges| edges.right),
         }
     }
 
     fn product(&self) -> Option<usize> {
-        let val = self.store[0][0].as_ref()?.tile_id
-            * self.store[0][self.dim - 1].as_ref()?.tile_id
-            * self.store[self.dim - 1][0].as_ref()?.tile_id
-            * self.store[self.dim - 1][self.dim - 1].as_ref()?.tile_id;
-        Some(val)
+        let last = self.dim.checked_sub(1)?;
+        let tile_id = |x: usize, y: usize| {
+            let tile = self.store.get(Point2d::new(x, y))?.as_ref()?;
+            Some(tile.tile_id)
+        };
+        Some(tile_id(0, 0)? * tile_id(last, 0)? * tile_id(0, last)? * tile_id(last, last)?)
     }
 }
 
@@ -322,7 +296,7 @@ impl TileLayout {
 struct TileDataStore {
     edges: HashMap<usize, Vec<TileEdge>>,
     transformations: HashMap<(usize, TileEdge), Vec<Transformation>>,
-    data: HashMap<usize, Vec2<char>>,
+    data: HashMap<usize, Pixels>,
 }
 
 impl TileDataStore {
@@ -376,7 +350,7 @@ impl TileDataStore {
             .expect("transformations can't be None")
     }
 
-    fn data(&self, id: usize) -> &Vec2<char> {
+    fn data(&self, id: usize) -> &Pixels {
         self.data.get(&id).expect("data can't be missed")
     }
 }
@@ -419,7 +393,7 @@ fn make_layout(tiles: &[TileRaw]) -> Result<(TileLayout, TileDataStore)> {
     }
 
     let tile_store = TileDataStore::with(tiles);
-    let mut layout = TileLayout::new(dim);
+    let mut layout = TileLayout::new(dim)?;
     let is_ok = dfs(&tile_store, &mut layout, 0, &mut HashSet::new());
 
     if !is_ok {
@@ -439,7 +413,7 @@ fn part1(tiles: &[TileRaw]) -> Result<usize> {
 fn part2(tiles: &[TileRaw]) -> Result<usize> {
     let (layout, tile_store) = make_layout(tiles)?;
     let dim = tiles.len().isqrt();
-    let (mut image, pixels) = assemble_image(layout, tile_store, dim);
+    let (mut image, pixels) = assemble_image(layout, tile_store, dim)?;
 
     let mut result = pixels;
     let pattern = build_pattern();
@@ -460,10 +434,10 @@ fn assemble_image(
     layout: TileLayout,
     tile_store: TileDataStore,
     dim: usize,
-) -> (Vec2<char>, usize) {
+) -> Result<(Pixels, usize)> {
     let reduced_dim = TILE_SIZE - 2;
     let image_dim = dim * reduced_dim;
-    let mut image = vec![vec!['x'; image_dim]; image_dim];
+    let mut image = Pixels::filled(image_dim, image_dim, 'x')?;
 
     let mut pixels = 0;
     for r in 0..dim {
@@ -471,37 +445,41 @@ fn assemble_image(
             let pos = r * dim + c;
             let disp = layout.get(pos).expect("Can't be none");
             let trans = tile_store.transformations(disp);
-            let data = transform_series(tile_store.data(disp.tile_id), trans)
-                .diminished(1)
-                .expect("Failed to diminish data");
+            let data = transform_series(tile_store.data(disp.tile_id), trans);
 
-            for (i, row) in data.iter().enumerate() {
-                for (j, val) in row.iter().enumerate() {
-                    assert_eq!(image[reduced_dim * r + i][reduced_dim * c + j], 'x');
-                    image[reduced_dim * r + i][reduced_dim * c + j] = *val;
-                    if *val == '#' {
-                        pixels += 1;
-                    }
+            for (p, val) in without_border(&data)?.iter() {
+                let place = Point2d::new(reduced_dim * c + p.x, reduced_dim * r + p.y);
+                assert_eq!(image[place], 'x');
+                image[place] = *val;
+                if *val == '#' {
+                    pixels += 1;
                 }
             }
         }
     }
     // debug validation
     {
-        let valid_fill = image.iter().all(|row| row.iter().all(|ch| *ch != 'x'));
+        let valid_fill = image.cells().all(|ch| *ch != 'x');
         assert!(valid_fill);
     }
 
-    (image, pixels)
+    Ok((image, pixels))
 }
 
-fn transform_series<T: Clone>(data: &Vec2<T>, series: &[Transformation]) -> Vec2<T> {
+/// The pixels of a tile without its border: the outermost rows and columns.
+fn without_border(tile: &Pixels) -> Result<Pixels> {
+    let size = TILE_SIZE - 2;
+    let inner = Pixels::from_fn(size, size, |p| tile[Point2d::new(p.x + 1, p.y + 1)])?;
+    Ok(inner)
+}
+
+fn transform_series(data: &Pixels, series: &[Transformation]) -> Pixels {
     series
         .iter()
         .fold(data.clone(), |acc, t| transform(&acc, *t))
 }
 
-fn transform<T: Clone>(data: &Vec2<T>, t: Transformation) -> Vec2<T> {
+fn transform(data: &Pixels, t: Transformation) -> Pixels {
     match t {
         Transformation::Rotate => data.transposed().flipped_horizontally(),
         Transformation::FlipVertical => data.flipped_vertically(),
@@ -509,21 +487,13 @@ fn transform<T: Clone>(data: &Vec2<T>, t: Transformation) -> Vec2<T> {
 }
 
 /// Counts image pixels covered by the pattern; `rows` and `cols` are the pattern size.
-fn check_pattern(
-    image: &Vec2<char>,
-    pattern: &[Point2d<usize>],
-    rows: usize,
-    cols: usize,
-) -> usize {
+fn check_pattern(image: &Pixels, pattern: &[Point2d<usize>], rows: usize, cols: usize) -> usize {
     let mut sum = 0;
 
-    for r in 0..(image.len() + 1).saturating_sub(rows) {
-        for c in 0..(image[r].len() + 1).saturating_sub(cols) {
-            let tmp = pattern
-                .iter()
-                .map(|p| Point2d::new(p.x + c, p.y + r))
-                .collect::<Vec<_>>();
-            let is_match = tmp.iter().all(|p| image[p.y][p.x] == '#');
+    for r in 0..(image.height() + 1).saturating_sub(rows) {
+        for c in 0..(image.width() + 1).saturating_sub(cols) {
+            let corner = Point2d::new(c, r);
+            let is_match = pattern.iter().all(|p| image[*p + corner] == '#');
             if is_match {
                 sum += pattern.len();
             }
@@ -631,8 +601,8 @@ mod tests {
     }
 
     #[test]
-    fn pattern_matching() {
-        let mut inp = ".#.#..#.##...#.##..#####
+    fn pattern_matching() -> Result<()> {
+        let rows = ".#.#..#.##...#.##..#####
         ###....#.#....#..#......
         ##.##.###.#.#..######...
         ###.#####...#.#####.#..#
@@ -659,41 +629,37 @@ mod tests {
             .trim()
             .split('\n')
             .filter(|s| !s.is_empty())
-            .map(|s| s.trim().chars().collect::<Vec<_>>())
-            .collect::<Vec<_>>();
+            .map(|s| s.trim().chars());
+        let mut inp = Pixels::from_rows(rows)?;
 
         inp = inp
             .transposed()
             .flipped_horizontally()
             .flipped_horizontally();
 
-        for r in inp.iter() {
-            for c in r.iter() {
-                print!("{c}");
-            }
-            println!();
-        }
+        println!("{inp}");
 
         let pattern = build_pattern();
         let cols = 1 + pattern.iter().map(|p| p.x).max().unwrap_or(0);
         let rows = 1 + pattern.iter().map(|p| p.y).max().unwrap_or(0);
 
         let count = check_pattern(&inp, &pattern, rows, cols);
-        assert_eq!(30, count)
+        assert_eq!(30, count);
+        Ok(())
     }
 
     #[test]
-    fn pattern_at_image_edge() {
-        let image = [
+    fn pattern_at_image_edge() -> Result<()> {
+        let image: Pixels = [
             "#...................#.",
             "..#....##....##....###",
             "...#..#..#..#..#..#...",
         ]
-        .iter()
-        .map(|row| row.chars().collect())
-        .collect::<Vec2<char>>();
+        .join("\n")
+        .parse()?;
         let pattern = build_pattern();
         assert_eq!(pattern.len(), check_pattern(&image, &pattern, 3, 20));
+        Ok(())
     }
 
     fn raw_tile() -> Result<TileRaw> {
