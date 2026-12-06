@@ -1,4 +1,5 @@
 use std::{
+    borrow::Borrow,
     collections::{HashMap, HashSet},
     hash::Hash,
 };
@@ -20,6 +21,11 @@ impl<T> Default for UnweightedGraph<T> {
 impl<T: Hash + Eq> UnweightedGraph<T> {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The vertices, in no particular order.
+    pub fn vertices(&self) -> impl Iterator<Item = &T> {
+        self.store.keys()
     }
 
     /// The vertices, each with the vertices its edges lead to, in no particular order.
@@ -53,7 +59,14 @@ impl<T: Hash + Eq> UnweightedGraph<T> {
     }
 
     /// The vertices the edges of a vertex lead to, or `None` if the graph has no such vertex.
-    pub fn neighbors(&self, vertex: &T) -> Option<&HashSet<T>> {
+    ///
+    /// The vertex may be given in any borrowed form of its type, the way a key of a `HashMap` is:
+    /// a graph of `String`s is asked with a `&str`.
+    pub fn neighbors<Q>(&self, vertex: &Q) -> Option<&HashSet<T>>
+    where
+        T: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
         self.store.get(vertex)
     }
 
@@ -81,6 +94,17 @@ mod test {
         graph.add_directed_edge(1, 2);
         assert_eq!(graph.vertex_count(), 2);
         assert_eq!(graph.neighbors(&2), Some(&HashSet::new()));
+    }
+
+    #[test]
+    fn unweighted_graph_of_strings_is_asked_with_str() {
+        let mut graph = UnweightedGraph::new();
+        graph.add_directed_edge("a".to_string(), "b".to_string());
+        assert!(graph.neighbors("a").is_some_and(|adj| adj.contains("b")));
+        assert!(graph.neighbors("c").is_none());
+        let mut vertices = graph.vertices().collect::<Vec<_>>();
+        vertices.sort();
+        assert_eq!(vertices, ["a", "b"]);
     }
 
     #[test]
