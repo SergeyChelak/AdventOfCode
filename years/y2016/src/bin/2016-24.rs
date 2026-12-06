@@ -1,4 +1,5 @@
-use algo::{Grid, Permutable, Point2d, search};
+use algo::{Grid, Point2d, search};
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -58,8 +59,7 @@ fn part1(weights: &Weights) -> Result<usize> {
     let len = weights.len();
     let mut total = usize::MAX;
     (1..len)
-        .collect::<Vec<usize>>()
-        .permut_iter()
+        .permutations(len.saturating_sub(1))
         .for_each(|arr| {
             let mut sum = 0usize;
             let mut prev = 0;
@@ -76,8 +76,7 @@ fn part2(weights: &Weights) -> Result<usize> {
     let len = weights.len();
     let mut total = usize::MAX;
     (1..len)
-        .collect::<Vec<usize>>()
-        .permut_iter()
+        .permutations(len.saturating_sub(1))
         .for_each(|arr| {
             let mut sum = 0usize;
             let mut prev = 0;
