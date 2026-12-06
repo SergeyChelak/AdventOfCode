@@ -13,19 +13,6 @@ pub enum Direction {
 impl Direction {
     pub const ALL: [Self; 4] = [Self::Up, Self::Down, Self::Left, Self::Right];
 
-    pub fn circular_directions() -> Vec<Vec<Direction>> {
-        vec![
-            vec![Self::Up],
-            vec![Self::Up, Self::Right],
-            vec![Self::Right],
-            vec![Self::Right, Self::Down],
-            vec![Self::Down],
-            vec![Self::Down, Self::Left],
-            vec![Self::Left],
-            vec![Self::Left, Self::Up],
-        ]
-    }
-
     /// The direction an arrow points to: `^`, `v`, `<` or `>`.
     pub fn from_arrow(arrow: char) -> Option<Self> {
         match arrow {

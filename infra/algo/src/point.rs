@@ -2,7 +2,7 @@ use std::fmt;
 use std::ops::{Add, AddAssign, Sub, SubAssign};
 use std::str::FromStr;
 
-use super::{Direction, Direction8, checked_ops::CheckedOps};
+use super::{Direction8, checked_ops::CheckedOps};
 
 /// A point of a plane, or the shift from one point to another.
 ///
@@ -115,28 +115,6 @@ where
     }
 }
 
-impl<T> Point2d<T>
-where
-    T: Copy + Add<Output = T> + Sub<Output = T> + From<u8>,
-{
-    pub fn moved_with_dirs(&self, directions: &[Direction]) -> Self {
-        directions
-            .iter()
-            .fold(*self, |point, direction| point.step(*direction))
-    }
-}
-
-impl<T> Point2d<T>
-where
-    T: Copy + CheckedOps + From<u8>,
-{
-    pub fn safe_moved_with_dirs(&self, directions: &[Direction]) -> Option<Self> {
-        directions
-            .iter()
-            .try_fold(*self, |point, direction| point.checked_step(*direction))
-    }
-}
-
 /// A point is written as its two coordinates with a comma between them: `3,-4`.
 impl<T: FromStr> FromStr for Point2d<T> {
     type Err = ParsePointError;
@@ -172,6 +150,7 @@ impl std::error::Error for ParsePointError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Direction;
 
     #[test]
     fn checked_step_stops_where_the_type_ends() {
