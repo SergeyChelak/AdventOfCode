@@ -1,7 +1,8 @@
-use crate::solution::Solution;
+use launcher::{ExitCode, Result};
 
-use std::fs::read_to_string;
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 11: Hex Ed", parse, part1, part2)
+}
 
 #[derive(Clone, Copy)]
 enum Edge {
@@ -14,16 +15,17 @@ enum Edge {
 }
 
 impl Edge {
-    fn with_str(s: &str) -> Self {
-        match s {
+    fn with_str(s: &str) -> Result<Self> {
+        let edge = match s {
             "n" => Self::North,
             "ne" => Self::NorthEast,
             "se" => Self::SouthEast,
             "s" => Self::South,
             "sw" => Self::SouthWest,
             "nw" => Self::NorthWest,
-            _ => panic!("Unexpected value '{s}'"),
-        }
+            _ => return Err(format!("unexpected step `{s}`").into()),
+        };
+        Ok(edge)
     }
 }
 
@@ -98,56 +100,18 @@ fn distance(steps: &[Edge]) -> usize {
     sum
 }
 
-pub struct AoC2017_11 {
-    steps: Vec<Edge>,
+fn parse(input: &str) -> Result<Vec<Edge>> {
+    input.trim().split(',').map(Edge::with_str).collect()
 }
 
-impl AoC2017_11 {
-    pub fn new() -> io::Result<Self> {
-        let input = read_to_string("input/aoc2017_11")?;
-        Ok(Self::with_input(&input))
-    }
-
-    fn with_input(s: &str) -> Self {
-        let steps = s.trim().split(',').map(Edge::with_str).collect();
-        Self { steps }
-    }
+fn part1(steps: &[Edge]) -> Result<usize> {
+    Ok(distance(steps))
 }
 
-impl Solution for AoC2017_11 {
-    fn part_one(&self) -> String {
-        distance(&self.steps).to_string()
+fn part2(steps: &[Edge]) -> Result<usize> {
+    let mut max_steps = 0usize;
+    for l in 1..=steps.len() {
+        max_steps = max_steps.max(distance(&steps[0..l]));
     }
-
-    fn part_two(&self) -> String {
-        let mut max_steps = 0usize;
-        for l in 1..=self.steps.len() {
-            max_steps = max_steps.max(distance(&self.steps[0..l]));
-        }
-        max_steps.to_string()
-    }
-
-    fn description(&self) -> String {
-        "AoC 2017/Day 11: Hex Ed".to_string()
-    }
-}
-
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2017_11_input_load_test() -> io::Result<()> {
-        let sol = AoC2017_11::new()?;
-        assert!(!sol.steps.is_empty());
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2017_11_correctness() -> io::Result<()> {
-        let sol = AoC2017_11::new()?;
-        assert_eq!(sol.part_one(), "773");
-        assert_eq!(sol.part_two(), "1560");
-        Ok(())
-    }
+    Ok(max_steps)
 }
