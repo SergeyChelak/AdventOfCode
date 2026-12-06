@@ -1,3 +1,4 @@
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -6,7 +7,7 @@ fn main() -> ExitCode {
     launcher::run("Day 19: A Series of Tubes", parse, part1, part2)
 }
 
-type Matrix = Vec<Vec<char>>;
+type Diagram = Grid<char, usize>;
 
 #[derive(Clone, Copy, Hash, PartialEq, Eq, Debug)]
 enum Direction {
@@ -34,11 +35,7 @@ impl Direction {
     }
 }
 
-#[derive(Clone, Copy, Hash, PartialEq, Eq)]
-struct Location {
-    row: usize,
-    col: usize,
-}
+type Location = Point2d<usize>;
 
 #[derive(Default, Hash)]
 struct VisitKind {
@@ -46,35 +43,21 @@ struct VisitKind {
     vertical: bool,
 }
 
-fn parse(input: &str) -> Result<Matrix> {
-    let maze = input
-        .lines()
-        .map(|s| s.chars().collect::<Vec<char>>())
-        .collect::<Matrix>();
-    let width = maze.first().ok_or("empty maze")?.len();
-    if maze.iter().any(|row| row.len() != width) {
-        return Err("rows of different length".into());
-    }
-    Ok(maze)
+fn parse(input: &str) -> Result<Diagram> {
+    Ok(input.parse()?)
 }
 
-fn input_location(maze: &Matrix) -> Result<Location> {
-    let col = maze[0]
-        .iter()
-        .enumerate()
-        .find(|(_, ch)| !ch.is_whitespace())
-        .ok_or("input should be present at the top row")?
-        .0;
-    Ok(Location { row: 0, col })
+fn input_location(maze: &Diagram) -> Result<Location> {
+    let col = maze
+        .row(0)
+        .and_then(|top_row| top_row.iter().position(|ch| !ch.is_whitespace()))
+        .ok_or("input should be present at the top row")?;
+    Ok(Location::new(col, 0))
 }
 
-fn get(maze: &Matrix, location: &Location) -> char {
-    maze[location.row][location.col]
-}
-
-fn route(maze: &Matrix) -> Result<(String, usize)> {
+fn route(maze: &Diagram) -> Result<(String, usize)> {
     let mut loc = input_location(maze)?;
-    let mut direction = Direction::from_char(get(maze, &loc)).ok_or("direction not determined")?;
+    let mut direction = Direction::from_char(maze[loc]).ok_or("direction not determined")?;
     if direction == Direction::Any {
         return Err("invalid direction".into());
     }
@@ -83,7 +66,7 @@ fn route(maze: &Matrix) -> Result<(String, usize)> {
     let mut steps = 0;
     loop {
         steps += 1;
-        let ch = get(maze, &loc);
+        let ch = maze[loc];
         assert!(!ch.is_whitespace());
         if ch.is_alphabetic() {
             chars.push(ch);
@@ -103,7 +86,7 @@ fn route(maze: &Matrix) -> Result<(String, usize)> {
             }
         }
         let is_allowed = |adj: &Location| {
-            if get(maze, adj).is_whitespace() {
+            if maze[*adj].is_whitespace() {
                 return false;
             }
             if let Some(step_kind) = prev_steps.get(adj) {
@@ -116,57 +99,16 @@ fn route(maze: &Matrix) -> Result<(String, usize)> {
                 true
             }
         };
-        let next = match direction {
-            Direction::Horizontal => {
-                let block = |loc: &Location| {
-                    if loc.col > 0 {
-                        let next = Location {
-                            col: loc.col - 1,
-                            ..*loc
-                        };
-                        if is_allowed(&next) {
-                            return Some(next);
-                        }
-                    }
-                    if loc.col < maze[loc.row].len() - 1 {
-                        let next = Location {
-                            col: loc.col + 1,
-                            ..*loc
-                        };
-                        if is_allowed(&next) {
-                            return Some(next);
-                        }
-                    }
-                    None
-                };
-                block(&loc)
-            }
-            Direction::Vertical => {
-                let block = |loc: &Location| {
-                    if loc.row > 0 {
-                        let next = Location {
-                            row: loc.row - 1,
-                            ..*loc
-                        };
-                        if is_allowed(&next) {
-                            return Some(next);
-                        }
-                    }
-                    if loc.row < maze.len() - 1 {
-                        let next = Location {
-                            row: loc.row + 1,
-                            ..*loc
-                        };
-                        if is_allowed(&next) {
-                            return Some(next);
-                        }
-                    }
-                    None
-                };
-                block(&loc)
-            }
+        let sides = match direction {
+            Direction::Horizontal => [algo::Direction::Left, algo::Direction::Right],
+            Direction::Vertical => [algo::Direction::Up, algo::Direction::Down],
             _ => panic!("Unexpected direction"),
         };
+        let next = sides
+            .into_iter()
+            .filter_map(|side| maze.neighbor(loc, side))
+            .map(|(adj, _)| adj)
+            .find(is_allowed);
         if let Some(next) = next {
             loc = next;
         } else {
@@ -176,11 +118,11 @@ fn route(maze: &Matrix) -> Result<(String, usize)> {
     Ok((chars.into_iter().collect(), steps))
 }
 
-fn part1(maze: &Matrix) -> Result<String> {
+fn part1(maze: &Diagram) -> Result<String> {
     Ok(route(maze)?.0)
 }
 
-fn part2(maze: &Matrix) -> Result<usize> {
+fn part2(maze: &Diagram) -> Result<usize> {
     Ok(route(maze)?.1)
 }
 
@@ -195,11 +137,8 @@ mod tests {
         A  |  C    
     F---|----E|--+ 
         |  |  |  D 
-        +B-+  +--+     
-        "#
-        .split('\n')
-        .map(|s| s.chars().collect::<Vec<char>>())
-        .collect::<Matrix>();
+        +B-+  +--+ "#
+            .parse::<Diagram>()?;
         assert_eq!(part1(&maze)?, "ABCDEF");
         Ok(())
     }
