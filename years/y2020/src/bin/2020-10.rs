@@ -9,8 +9,7 @@ fn main() -> ExitCode {
 type Int = usize;
 
 fn parse(input: &str) -> Result<Vec<Int>> {
-    let lines = input.lines().collect::<Vec<_>>();
-    let adapters: Vec<Int> = algo::parse(&lines)?;
+    let adapters: Vec<Int> = parsing::lines(input)?;
     if adapters.contains(&0) {
         return Err("an adapter of 0 jolts".into());
     }
