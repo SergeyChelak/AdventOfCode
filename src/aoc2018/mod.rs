@@ -2,9 +2,6 @@ use super::solution::{PuzzleFactory, PuzzleFactoryMethod};
 
 mod machine;
 
-mod day_12;
-use day_12::*;
-
 mod day_13;
 use day_13::*;
 
@@ -46,7 +43,6 @@ use day_25::*;
 
 pub fn puzzle_factory_2018() -> PuzzleFactory {
     let producers: Vec<&'static PuzzleFactoryMethod> = vec![
-        &|| Ok(Box::new(AoC2018_12::new()?)),
         &|| Ok(Box::new(AoC2018_13::new()?)),
         &|| Ok(Box::new(AoC2018_14::new()?)),
         &|| Ok(Box::new(AoC2018_15::new()?)),
