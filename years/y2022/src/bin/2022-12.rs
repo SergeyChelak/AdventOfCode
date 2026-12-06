@@ -1,7 +1,6 @@
+use algo::search::bfs;
 use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
-
-use std::collections::{HashSet, VecDeque};
 
 fn main() -> ExitCode {
     launcher::run("Day 12: Hill Climbing Algorithm", parse, part1, part2)
@@ -36,69 +35,29 @@ fn parse(input: &str) -> Result<Heightmap> {
 }
 
 fn part1(heightmap: &Heightmap) -> Result<usize> {
+    let map = &heightmap.map;
     bfs(
-        &heightmap.map,
         heightmap.start,
-        can_move_forward,
-        |_map, p| p == heightmap.end,
+        |&point| moves(map, point, can_move_forward),
+        |&point| point == heightmap.end,
     )
     .ok_or("no path to the end point".into())
 }
 
 fn part2(heightmap: &Heightmap) -> Result<usize> {
+    let map = &heightmap.map;
     bfs(
-        &heightmap.map,
         heightmap.end,
-        can_move_backward,
-        |map, p| map[p] == 'a',
+        |&point| moves(map, point, can_move_backward),
+        |&point| map[point] == 'a',
     )
     .ok_or("no path from the lowest elevation".into())
 }
 
-fn bfs(
-    map: &Map,
-    start: Point,
-    can_move: impl Fn(char, char) -> bool,
-    is_target: impl Fn(&Map, Point) -> bool,
-) -> Option<usize> {
-    struct Elem {
-        point: Point,
-        length: usize,
-    }
-
-    let mut dequeue = VecDeque::new();
-    dequeue.push_front(Elem {
-        point: start,
-        length: 0,
-    });
-
-    let mut seen = HashSet::<Point>::new();
-
-    while let Some(elem) = dequeue.pop_back() {
-        if !seen.insert(elem.point) {
-            continue;
-        }
-
-        let value = map[elem.point];
-
-        if is_target(map, elem.point) {
-            return Some(elem.length);
-        }
-
-        for (next_point, next_value) in map.neighbors(elem.point) {
-            if seen.contains(&next_point) {
-                continue;
-            }
-
-            if can_move(value, *next_value) {
-                dequeue.push_front(Elem {
-                    point: next_point,
-                    length: 1 + elem.length,
-                });
-            }
-        }
-    }
-    None
+fn moves(map: &Map, from: Point, can_move: fn(char, char) -> bool) -> impl Iterator<Item = Point> {
+    map.neighbors(from)
+        .filter(move |(_, height)| can_move(map[from], **height))
+        .map(|(next, _)| next)
 }
 
 fn can_move_forward(current: char, next: char) -> bool {
