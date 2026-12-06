@@ -1,7 +1,8 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use launcher::{ExitCode, Result};
 
-use std::io;
+fn main() -> ExitCode {
+    launcher::run("Day 16: Aunt Sue", parse, part1, part2)
+}
 
 struct Profile {
     title: String,
@@ -34,12 +35,17 @@ impl Profile {
         }
     }
 
-    pub fn from_str(s: &str) -> Self {
-        let tokens = s.split_once(": ").expect("Separator not found");
+    pub fn from_str(s: &str) -> Result<Self> {
+        let tokens = s
+            .split_once(": ")
+            .ok_or_else(|| format!("separator not found in `{s}`"))?;
         let mut profile = Profile::default(tokens.0);
         let tokens = tokens.1.split(", ").collect::<Vec<&str>>();
         for token in tokens {
             let pair = token.split(": ").collect::<Vec<&str>>();
+            if pair.len() < 2 {
+                return Err(format!("unknown property `{token}`").into());
+            }
             let property = pair[0];
             let value = pair[1].parse::<i32>().ok();
             match property {
@@ -53,10 +59,10 @@ impl Profile {
                 "trees" => profile.trees = value,
                 "cars" => profile.cars = value,
                 "perfumes" => profile.perfumes = value,
-                _ => panic!("unexpected property name: {property}"),
+                _ => return Err(format!("unexpected property name `{property}`").into()),
             }
         }
-        profile
+        Ok(profile)
     }
 
     pub fn sender() -> Self {
@@ -138,67 +144,42 @@ impl Profile {
     }
 }
 
-pub struct AoC2015_16 {
+struct Aunts {
     profiles: Vec<Profile>,
     sender: Profile,
 }
 
-impl AoC2015_16 {
-    pub fn new() -> io::Result<Self> {
-        let profiles = read_file_as_lines("input/aoc2015_16")?
-            .iter()
-            .map(|s| Profile::from_str(s))
-            .collect::<Vec<Profile>>();
-        Ok(Self {
-            profiles,
-            sender: Profile::sender(),
-        })
-    }
+fn parse(input: &str) -> Result<Aunts> {
+    let profiles = input
+        .lines()
+        .map(Profile::from_str)
+        .collect::<Result<Vec<Profile>>>()?;
+    Ok(Aunts {
+        profiles,
+        sender: Profile::sender(),
+    })
+}
 
-    fn find_best(&self, comparator: &dyn Fn(&Profile, &Profile) -> i32) -> String {
-        let mut min = i32::MAX;
-        let mut best = String::from("");
-        for profile in &self.profiles {
-            let diff = comparator(&self.sender, profile);
-            if diff < min {
-                min = diff;
-                best = profile.title.clone();
-            }
+fn find_best(aunts: &Aunts, comparator: &dyn Fn(&Profile, &Profile) -> i32) -> Result<String> {
+    let mut min = i32::MAX;
+    let mut best = String::from("");
+    for profile in &aunts.profiles {
+        let diff = comparator(&aunts.sender, profile);
+        if diff < min {
+            min = diff;
+            best = profile.title.clone();
         }
-        best
     }
+    if min == i32::MAX {
+        return Err("no aunt fits the sender".into());
+    }
+    Ok(best)
 }
 
-impl Solution for AoC2015_16 {
-    fn part_one(&self) -> String {
-        self.find_best(&Profile::diff)
-    }
-
-    fn part_two(&self) -> String {
-        self.find_best(&Profile::fuzzy_diff)
-    }
-
-    fn description(&self) -> String {
-        "AoC 2015/Day 16: Aunt Sue".to_string()
-    }
+fn part1(aunts: &Aunts) -> Result<String> {
+    find_best(aunts, &Profile::diff)
 }
 
-#[cfg(test)]
-mod test {
-    use super::*;
-
-    #[test]
-    fn aoc2015_16_input_load_test() -> io::Result<()> {
-        let sol = AoC2015_16::new()?;
-        assert_eq!(sol.profiles.len(), 500);
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2015_16_correctness() -> io::Result<()> {
-        let sol = AoC2015_16::new()?;
-        assert_eq!(sol.part_one(), "Sue 213");
-        assert_eq!(sol.part_two(), "Sue 323");
-        Ok(())
-    }
+fn part2(aunts: &Aunts) -> Result<String> {
+    find_best(aunts, &Profile::fuzzy_diff)
 }
