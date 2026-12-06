@@ -31,9 +31,7 @@ impl FromStr for Board {
             rows = rows.max(row);
             for (col, token) in line.split_ascii_whitespace().enumerate() {
                 cols = cols.max(col);
-                let value = token
-                    .parse::<Int>()
-                    .map_err(|_| format!("board values must be integer: `{token}`"))?;
+                let value = parsing::value::<Int>(token)?;
                 let pos = Position::new(col, row);
                 data.insert(value, pos);
                 marked.insert(value, false);
@@ -83,27 +81,11 @@ struct Bingo {
 }
 
 fn parse(data: &str) -> Result<Bingo> {
-    let sections = data.split("\n\n").collect::<Vec<_>>();
-    let numbers = parse_numbers(sections[0])?;
-    let boards = sections
-        .into_iter()
-        .skip(1)
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .map(str::parse)
-        .collect::<Result<Vec<_>>>()?;
+    let (numbers, boards) = parsing::pair(data, "\n\n")?;
+    let numbers = parsing::list(numbers, ',')?;
+    let boards = parsing::blocks(boards)?;
 
     Ok(Bingo { numbers, boards })
-}
-
-fn parse_numbers(input: &str) -> Result<Vec<Int>> {
-    input
-        .split(',')
-        .map(|x| {
-            x.parse::<Int>()
-                .map_err(|_| format!("invalid numbers format: `{x}`").into())
-        })
-        .collect()
 }
 
 fn part1(bingo: &Bingo) -> Result<Int> {
