@@ -1,25 +1,21 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
     launcher::run("Day 4: Printing Department", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec2<char>> {
-    let diagram = input
-        .lines()
-        .map(|x| x.trim())
-        .filter(|x| !x.is_empty())
-        .map(|x| x.chars().collect::<Vec<_>>())
-        .collect::<Vec2<_>>();
-    Ok(diagram)
+type Diagram = Grid<char, usize>;
+
+fn parse(input: &str) -> Result<Diagram> {
+    Ok(input.parse()?)
 }
 
-fn part1(diagram: &Vec2<char>) -> Result<usize> {
+fn part1(diagram: &Diagram) -> Result<usize> {
     Ok(reachable_positions(diagram).len())
 }
 
-fn part2(diagram: &Vec2<char>) -> Result<usize> {
+fn part2(diagram: &Diagram) -> Result<usize> {
     let mut diagram = diagram.clone();
     let mut count = 0;
     loop {
@@ -30,7 +26,7 @@ fn part2(diagram: &Vec2<char>) -> Result<usize> {
         }
         count += len;
         for p in positions {
-            diagram[p.y][p.x] = DIAGRAM_EMPTY;
+            diagram[p] = DIAGRAM_EMPTY;
         }
     }
     Ok(count)
@@ -41,29 +37,15 @@ const DIAGRAM_EMPTY: char = '.';
 
 type Position = Point2d<usize>;
 
-fn reachable_positions(diagram: &Vec2<char>) -> Vec<Position> {
-    let mut positions = Vec::new();
-    let directions = Direction::circular_directions();
-    for (row, arr) in diagram.iter().enumerate() {
-        for (col, ch) in arr.iter().enumerate() {
-            if *ch != DIAGRAM_ROLL {
-                continue;
-            }
-            let p = Point2d::new(col, row);
-            let adjacent_count = directions
-                .iter()
-                .filter_map(|dir| p.safe_moved_with_dirs(dir))
-                .filter(|adj| {
-                    let Some(val) = diagram.get(adj.y).and_then(|v| v.get(adj.x)) else {
-                        return false;
-                    };
-                    *val == DIAGRAM_ROLL
-                })
-                .count();
-            if adjacent_count < 4 {
-                positions.push(p);
-            }
-        }
-    }
-    positions
+fn reachable_positions(diagram: &Diagram) -> Vec<Position> {
+    let is_roll = |ch: &char| *ch == DIAGRAM_ROLL;
+    diagram
+        .iter()
+        .filter(|(_, ch)| is_roll(ch))
+        .filter(|(p, _)| {
+            let adjacent_rolls = diagram.neighbors_with_diagonals(*p);
+            adjacent_rolls.filter(|(_, ch)| is_roll(ch)).count() < 4
+        })
+        .map(|(p, _)| p)
+        .collect()
 }
