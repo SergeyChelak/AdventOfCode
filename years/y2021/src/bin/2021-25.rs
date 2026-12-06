@@ -1,22 +1,18 @@
-use algo::Vec2;
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, NoAnswer, Result};
 
 fn main() -> ExitCode {
     launcher::run("Day 25: Sea Cucumber", parse, part1, part2)
 }
 
-fn parse(input: &str) -> Result<Vec2<char>> {
-    let sea_floor = input
-        .lines()
-        .map(|s| s.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    if sea_floor.iter().any(|row| row.len() != sea_floor[0].len()) {
-        return Err("lines of different length".into());
-    }
-    Ok(sea_floor)
+type Point = Point2d<usize>;
+type SeaFloor = Grid<char, usize>;
+
+fn parse(input: &str) -> Result<SeaFloor> {
+    Ok(input.parse()?)
 }
 
-fn part1(sea_floor: &Vec2<char>) -> Result<usize> {
+fn part1(sea_floor: &SeaFloor) -> Result<usize> {
     let mut buffer_1 = sea_floor.clone();
     let mut buffer_2 = sea_floor.clone();
 
@@ -34,7 +30,7 @@ fn part1(sea_floor: &Vec2<char>) -> Result<usize> {
 }
 
 /// The last day of the year has one part.
-fn part2(_: &Vec2<char>) -> Result<NoAnswer> {
+fn part2(_: &SeaFloor) -> Result<NoAnswer> {
     Ok(NoAnswer)
 }
 
@@ -42,7 +38,7 @@ const EAST: char = '>';
 const SOUTH: char = 'v';
 const EMPTY: char = '.';
 
-fn make_movement(template: char, input: &Vec2<char>, output: &mut Vec2<char>) -> bool {
+fn make_movement(template: char, input: &SeaFloor, output: &mut SeaFloor) -> bool {
     let (d_row, d_col) = match template {
         EAST => (0, 1),
         SOUTH => (1, 0),
@@ -51,27 +47,26 @@ fn make_movement(template: char, input: &Vec2<char>, output: &mut Vec2<char>) ->
 
     let mut moved = Vec::new();
 
-    let rows = input.len();
-    for (row, array) in input.iter().enumerate() {
-        let cols = array.len();
-        for (col, ch) in array.iter().enumerate() {
-            output[row][col] = *ch;
-            if *ch != template {
-                continue;
-            }
-            let (n_row, n_col) = ((row + d_row) % rows, (col + d_col) % cols);
-            if input[n_row][n_col] == EMPTY {
-                moved.push((row, col, n_row, n_col));
-            }
+    for (point, ch) in input.iter() {
+        output[point] = *ch;
+        if *ch != template {
+            continue;
+        }
+        let next = Point::new(
+            (point.x + d_col) % input.width(),
+            (point.y + d_row) % input.height(),
+        );
+        if input[next] == EMPTY {
+            moved.push((point, next));
         }
     }
     if moved.is_empty() {
         return false;
     }
 
-    for (row, col, n_row, n_col) in moved {
-        output[row][col] = EMPTY;
-        output[n_row][n_col] = template;
+    for (point, next) in moved {
+        output[point] = EMPTY;
+        output[next] = template;
     }
     true
 }
@@ -86,7 +81,7 @@ mod tests {
         Ok(())
     }
 
-    fn example() -> Result<Vec2<char>> {
+    fn example() -> Result<SeaFloor> {
         let lines = [
             "v...>>.vv>",
             ".vv>>.vv..",
