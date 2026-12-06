@@ -1,3 +1,4 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -6,11 +7,16 @@ fn main() -> ExitCode {
     launcher::run("Day 11: Reactor", parse, part1, part2)
 }
 
-type Connections = HashMap<String, Vec<String>>;
+type Connections = UnweightedGraph<String>;
 
 fn parse(input: &str) -> Result<Connections> {
-    let connections = parsing::lines_with(input, parse_line)?;
-    Ok(connections.into_iter().collect())
+    let mut connections = Connections::new();
+    for (device, outputs) in parsing::lines_with(input, parse_line)? {
+        for output in outputs {
+            connections.add_directed_edge(device.clone(), output);
+        }
+    }
+    Ok(connections)
 }
 
 fn parse_line(line: &str) -> Result<(String, Vec<String>)> {
@@ -52,7 +58,7 @@ fn paths_count(
     if let Some(count) = memo.get(device) {
         return *count;
     }
-    let Some(devices) = connections.get(device) else {
+    let Some(devices) = connections.neighbors(device) else {
         return 0;
     };
     let count = devices
