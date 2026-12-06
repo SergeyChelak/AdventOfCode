@@ -1,9 +1,12 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::Point2d;
+use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 22: Mode Maze", parse, part1, part2)
+}
 
 type UInt = usize;
 type Coordinate = Point2d<UInt>;
@@ -17,53 +20,52 @@ enum RegionErosion {
     Narrow,
 }
 
-pub struct AoC2018_22 {
+struct Cave {
     depth: usize,
     target: Coordinate,
 }
 
-impl AoC2018_22 {
-    pub fn new() -> io::Result<Self> {
-        Ok(Self::with_parameters(9171, 7, 721))
-    }
-
-    fn with_parameters(depth: usize, x: UInt, y: UInt) -> Self {
-        Self {
-            depth,
-            target: Coordinate::new(x, y),
-        }
-    }
+fn parse(input: &str) -> Result<Cave> {
+    let lines = input.lines().collect::<Vec<_>>();
+    let [depth, target] = lines.as_slice() else {
+        return Err("a depth and a target are expected".into());
+    };
+    let depth = depth
+        .strip_prefix("depth: ")
+        .and_then(|value| value.parse::<usize>().ok())
+        .ok_or_else(|| format!("unknown depth `{depth}`"))?;
+    let target = target
+        .strip_prefix("target: ")
+        .and_then(|value| Coordinate::parse_csv(value).ok())
+        .ok_or_else(|| format!("unknown target `{target}`"))?;
+    Ok(Cave { depth, target })
 }
 
-impl Solution for AoC2018_22 {
-    fn part_one(&self) -> String {
-        let map = geologic_map(
-            self.target.y + 1,
-            self.target.x + 1,
-            self.depth,
-            self.target,
-        );
-        risk(&map, self.depth).to_string()
-    }
+fn part1(cave: &Cave) -> Result<UInt> {
+    let map = geologic_map(
+        cave.target.y + 1,
+        cave.target.x + 1,
+        cave.depth,
+        cave.target,
+    );
+    Ok(risk(&map, cave.depth))
+}
 
-    fn part_two(&self) -> String {
-        let rate = 20;
-        let geologic_map = geologic_map(
-            1 + rate * self.target.y,
-            1 + rate * self.target.x,
-            self.depth,
-            self.target,
-        );
-        let erosion_map = erosion_map(&geologic_map, self.depth);
-        // dump(&erosion_map);
-        find(&erosion_map, self.target)
-            .map(|x| x.to_string())
-            .unwrap_or("Not found".to_string())
+fn part2(cave: &Cave) -> Result<usize> {
+    let rate = 20;
+    let geologic_map = geologic_map(
+        1 + rate * cave.target.y,
+        1 + rate * cave.target.x,
+        cave.depth,
+        cave.target,
+    );
+    let erosion_map = erosion_map(&geologic_map, cave.depth);
+    // dump(&erosion_map);
+    // the way starts with the torch, which cannot be used in a wet region
+    if matches!(erosion_map[0][0], RegionErosion::Wet) {
+        return Err("the mouth of the cave is wet".into());
     }
-
-    fn description(&self) -> String {
-        "AoC 2018/Day 22: Mode Maze".to_string()
-    }
+    find(&erosion_map, cave.target).ok_or("the target is not reachable".into())
 }
 
 fn geologic_map(rows: usize, cols: usize, depth: UInt, target: Coordinate) -> GeologicMap {
@@ -280,26 +282,20 @@ fn modified_coordinate(
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2018_22_example1() {
-        let sol = AoC2018_22::with_parameters(510, 10, 10);
-        assert_eq!(sol.part_one(), "114")
+    fn example1() -> Result<()> {
+        let cave = parse("depth: 510\ntarget: 10,10")?;
+        assert_eq!(part1(&cave)?, 114);
+        Ok(())
     }
 
     #[test]
-    fn aoc2018_22_example2() {
-        let sol = AoC2018_22::with_parameters(510, 10, 10);
-        assert_eq!(sol.part_two(), "45")
-    }
-
-    #[test]
-    fn aoc2018_22_correctness() -> io::Result<()> {
-        let sol = AoC2018_22::new()?;
-        assert_eq!(sol.part_one(), "5786");
-        assert_eq!(sol.part_two(), "986");
+    fn example2() -> Result<()> {
+        let cave = parse("depth: 510\ntarget: 10,10")?;
+        assert_eq!(part2(&cave)?, 45);
         Ok(())
     }
 }
