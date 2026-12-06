@@ -1,4 +1,4 @@
-use algo::{Transformable2d, Vec2};
+use algo::Grid;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -13,7 +13,7 @@ struct Command {
 }
 
 struct Rearrangement {
-    stacks: Vec2<char>,
+    stacks: Vec<Vec<char>>,
     commands: Vec<Command>,
 }
 
@@ -32,18 +32,13 @@ fn parse(data: &str) -> Result<Rearrangement> {
     Ok(Rearrangement { stacks, commands })
 }
 
-fn parse_stacks(data: &str) -> Result<Vec2<char>> {
-    let rows = data
-        .split('\n')
-        .map(|row| row.chars().collect::<Vec<_>>())
-        .collect::<Vec<_>>();
-    if rows.iter().any(|row| row.len() != rows[0].len()) {
-        return Err("lines of the stacks have different length".into());
-    }
-    let stacks = rows
+fn parse_stacks(data: &str) -> Result<Vec<Vec<char>>> {
+    let drawing: Grid<char, usize> = data.parse()?;
+    // turned on its side, the drawing has a stack in a row, from its number at the bottom to the top
+    let stacks = drawing
         .transposed()
         .flipped_horizontally()
-        .into_iter()
+        .rows()
         .filter_map(|chars| {
             if chars.first().map(|ch| ch.is_ascii_digit()) != Some(true) {
                 return None;
@@ -107,7 +102,7 @@ fn part2(rearrangement: &Rearrangement) -> Result<String> {
     Ok(top_chars(&stacks))
 }
 
-fn top_chars(stacks: &Vec2<char>) -> String {
+fn top_chars(stacks: &[Vec<char>]) -> String {
     stacks
         .iter()
         .filter_map(|arr| arr.last())
