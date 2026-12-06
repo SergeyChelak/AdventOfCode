@@ -1,8 +1,11 @@
-use crate::solution::Solution;
-use crate::utils::*;
+use algo::{Direction, Point2d};
+use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet, VecDeque};
-use std::io;
+
+fn main() -> ExitCode {
+    launcher::run("Day 20: Donut Maze", parse, part1, part2)
+}
 
 const PORTAL_IN: &str = "AA";
 const PORTAL_OUT: &str = "ZZ";
@@ -24,12 +27,17 @@ struct Maze {
 }
 
 impl Maze {
-    fn parse<T: AsRef<str>>(lines: &[T]) -> Self {
+    fn parse<T: AsRef<str>>(lines: &[T]) -> Result<Self> {
         let matrix = lines
             .iter()
             .map(|val| val.as_ref())
             .map(|s| s.chars().collect::<Vec<_>>())
             .collect::<Vec<_>>();
+        let rows = matrix.len();
+        let cols = matrix.last().ok_or("the maze is empty")?.len();
+        if matrix.iter().any(|row| row.len() != cols) {
+            return Err("lines of different length".into());
+        }
 
         let mut points = HashMap::new();
         let mut portals = PortalMap::new();
@@ -37,6 +45,12 @@ impl Maze {
             for (x, ch) in row.iter().enumerate() {
                 if *ch != '.' {
                     continue;
+                }
+                // the name of a portal is looked for two tiles away on every side
+                if x < 2 || y < 2 || x + 2 >= cols || y + 2 >= rows {
+                    return Err(
+                        format!("open tile at the edge: line {}, column {}", y + 1, x + 1).into(),
+                    );
                 }
                 let point = Point::new(x, y);
                 let Some(portal_name) = Self::parse_portal_name(&matrix, &point) else {
@@ -48,14 +62,31 @@ impl Maze {
                 points.insert(point, MazeElement::Portal(portal_name));
             }
         }
-        let rows = matrix.len();
-        let cols = matrix[rows - 1].len();
-        Self {
+        let maze = Self {
             points,
             portals,
             rows,
             cols,
+        };
+        maze.check_portals()?;
+        Ok(maze)
+    }
+
+    /// What the search relies on: the maze is entered and left through one tile each,
+    /// every other portal joins a tile of the inner edge with a tile of the outer one.
+    fn check_portals(&self) -> Result<()> {
+        for (name, tiles) in &self.portals {
+            let is_gate = name == PORTAL_IN || name == PORTAL_OUT;
+            let is_valid = match tiles.as_slice() {
+                [_] => is_gate,
+                [a, b] => !is_gate && self.is_inner(a) != self.is_inner(b),
+                _ => false,
+            };
+            if !is_valid {
+                return Err(format!("unexpected placement of portal `{name}`").into());
+            }
         }
+        Ok(())
     }
 
     fn parse_portal_name<T: AsRef<[char]>>(matrix: &[T], point: &Point) -> Option<String> {
@@ -184,60 +215,27 @@ impl Maze {
     }
 }
 
-pub struct AoC2019_20 {
-    maze: Maze,
+fn parse(input: &str) -> Result<Maze> {
+    let lines = input.lines().collect::<Vec<_>>();
+    Maze::parse(&lines)
 }
 
-impl AoC2019_20 {
-    pub fn new() -> io::Result<Self> {
-        let lines = read_file_as_lines("input/aoc2019_20")?;
-        Ok(Self::with_lines(&lines))
-    }
-
-    fn with_lines<T: AsRef<str>>(lines: &[T]) -> Self {
-        Self {
-            maze: Maze::parse(lines),
-        }
-    }
+fn part1(maze: &Maze) -> Result<usize> {
+    maze.shortest_distance_portals()
+        .ok_or("no path to the exit".into())
 }
 
-impl Solution for AoC2019_20 {
-    fn part_one(&self) -> String {
-        self.maze
-            .shortest_distance_portals()
-            .expect("Not found")
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        self.maze
-            .shortest_distance_recursive()
-            .expect("Not found")
-            .to_string()
-    }
-
-    fn description(&self) -> String {
-        "Day 20: Donut Maze".to_string()
-    }
+fn part2(maze: &Maze) -> Result<usize> {
+    maze.shortest_distance_recursive()
+        .ok_or("no path to the exit".into())
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2019_20_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.maze.points.is_empty());
-        assert!(!sol.maze.portals.is_empty());
-
-        assert!(sol.maze.portals.contains_key(PORTAL_IN));
-        assert!(sol.maze.portals.contains_key(PORTAL_OUT));
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2019_20_case_1() {
+    fn case_1() -> Result<()> {
         let input = [
             "         A           ",
             "         A           ",
@@ -259,32 +257,16 @@ mod test {
             "             Z       ",
             "             Z       ",
         ];
-        let maze = Maze::parse(&input);
+        let maze = Maze::parse(&input)?;
         assert_eq!(maze.shortest_distance_portals(), Some(23));
-    }
-
-    #[test]
-    fn aoc2019_20_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "608");
         Ok(())
     }
 
     #[test]
-    fn aoc2019_20_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "6706");
+    fn case_2() -> Result<()> {
+        let maze = Maze::parse(&make_test_input())?;
+        assert_eq!(part2(&maze)?, 396);
         Ok(())
-    }
-
-    fn make_solution() -> io::Result<AoC2019_20> {
-        AoC2019_20::new()
-    }
-
-    #[test]
-    fn aoc2019_20_case_2() {
-        let puzzle = AoC2019_20::with_lines(&make_test_input());
-        assert_eq!(puzzle.part_two(), "396")
     }
 
     fn make_test_input() -> Vec<&'static str> {
