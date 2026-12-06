@@ -54,6 +54,30 @@ impl<T: Hash + Eq> UnweightedGraph<T> {
         forward || backward
     }
 
+    /// Removes an edge that leads one way; its vertices stay in the graph.
+    /// Returns `false` if the graph had no such edge.
+    pub fn remove_directed_edge<Q>(&mut self, from: &Q, to: &Q) -> bool
+    where
+        T: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        self.store
+            .get_mut(from)
+            .is_some_and(|adjacent| adjacent.remove(to))
+    }
+
+    /// Removes an edge in both directions; its vertices stay in the graph.
+    /// Returns `false` if the graph had this edge in neither direction.
+    pub fn remove_undirected_edge<Q>(&mut self, a: &Q, b: &Q) -> bool
+    where
+        T: Borrow<Q>,
+        Q: Hash + Eq + ?Sized,
+    {
+        let forward = self.remove_directed_edge(a, b);
+        let backward = self.remove_directed_edge(b, a);
+        forward || backward
+    }
+
     pub fn is_empty(&self) -> bool {
         self.store.is_empty()
     }
@@ -94,6 +118,29 @@ mod test {
         graph.add_directed_edge(1, 2);
         assert_eq!(graph.vertex_count(), 2);
         assert_eq!(graph.neighbors(&2), Some(&HashSet::new()));
+    }
+
+    #[test]
+    fn unweighted_graph_remove_directed_edge() {
+        let mut graph = UnweightedGraph::new();
+        graph.add_undirected_edge(1, 2);
+        assert!(graph.remove_directed_edge(&1, &2));
+        assert!(!graph.remove_directed_edge(&1, &2));
+        assert_eq!(graph.neighbors(&1), Some(&HashSet::new()));
+        assert_eq!(graph.neighbors(&2), Some(&HashSet::from([1])));
+        assert!(!graph.remove_directed_edge(&3, &1));
+    }
+
+    #[test]
+    fn unweighted_graph_remove_undirected_edge() {
+        let mut graph = UnweightedGraph::new();
+        graph.add_undirected_edge(1, 2);
+        graph.add_directed_edge(2, 3);
+        assert!(graph.remove_undirected_edge(&2, &1));
+        assert!(!graph.remove_undirected_edge(&1, &2));
+        assert_eq!(graph.neighbors(&2), Some(&HashSet::from([3])));
+        assert!(graph.remove_undirected_edge(&3, &2));
+        assert_eq!(graph.vertex_count(), 3);
     }
 
     #[test]
