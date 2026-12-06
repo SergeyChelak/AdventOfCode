@@ -82,13 +82,7 @@ impl Store {
 }
 
 fn parse(data: &str) -> Result<Vec<Int>> {
-    data.split(",")
-        .map(|s| s.trim())
-        .map(|x| {
-            x.parse::<Int>()
-                .map_err(|_| format!("invalid starting number `{x}`").into())
-        })
-        .collect()
+    Ok(parsing::list(data, ',')?)
 }
 
 fn spoken_number(numbers: &[Int], index: usize) -> Result<Int> {
