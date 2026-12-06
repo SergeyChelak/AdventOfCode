@@ -1,0 +1,294 @@
+//! Running days: building the program, starting it with its files, judging the answers.
+
+use std::fs::File;
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use crate::Result;
+use crate::project::{Project, Puzzle};
+
+const PARTS: [usize; 2] = [1, 2];
+
+/// How long a day may run when all days are checked.
+const TIME_LIMIT: Duration = Duration::from_secs(300);
+
+/// Runs a day in the console and compares its answers with the accepted ones.
+pub fn run(project: &Project, puzzle: Puzzle) -> Result<bool> {
+    build(project, &[puzzle.package()], Some(puzzle))?;
+    let mut passed = start(project, puzzle, None)?.is_some_and(|code| code == 0);
+    for part in PARTS {
+        let verdict = Verdict::of(project, puzzle, part);
+        match &verdict {
+            Verdict::Match => println!("part {part} matches the accepted answer"),
+            Verdict::Differs { accepted, .. } => {
+                println!(
+                    "part {part} differs from the accepted answer{}",
+                    block(accepted)
+                );
+            }
+            Verdict::Missing | Verdict::New(_) | Verdict::Nothing => {}
+        }
+        passed &= !verdict.is_failure();
+    }
+    Ok(passed)
+}
+
+/// Runs a day and keeps its answers as the accepted ones.
+pub fn save(project: &Project, puzzle: Puzzle) -> Result<bool> {
+    build(project, &[puzzle.package()], Some(puzzle))?;
+    let passed = start(project, puzzle, None)?.is_some_and(|code| code == 0);
+    for part in PARTS {
+        let file = project.accepted(puzzle, part);
+        let name = project.shown(&file);
+        match Verdict::of(project, puzzle, part) {
+            Verdict::Match => println!("part {part}: {name} already holds this answer"),
+            Verdict::New(answer) => {
+                store(&file, &answer)?;
+                println!("part {part}: kept in {name}");
+            }
+            Verdict::Differs { produced, accepted } => {
+                store(&file, &produced)?;
+                println!("part {part}: {name} replaced, it was{}", block(&accepted));
+            }
+            Verdict::Missing | Verdict::Nothing => {}
+        }
+    }
+    Ok(passed)
+}
+
+/// Runs the tests of a day.
+pub fn test(project: &Project, puzzle: Puzzle) -> Result<bool> {
+    require_source(project, puzzle)?;
+    let status = cargo()
+        .current_dir(project.root())
+        .args(["test", "-p", &puzzle.package(), "--bin", &puzzle.program()])
+        .status()
+        .map_err(|error| format!("cannot start cargo: {error}"))?;
+    Ok(status.success())
+}
+
+/// Runs every solved day, or those of one year, and compares the answers with the
+/// accepted ones. One line per day; what a failed day printed is in its log.
+pub fn check(project: &Project, year: Option<u16>) -> Result<bool> {
+    let puzzles = project.solved(year)?;
+    if puzzles.is_empty() {
+        return Err("no solved days found".into());
+    }
+    let mut packages = puzzles.iter().map(Puzzle::package).collect::<Vec<_>>();
+    packages.dedup();
+    build(project, &packages, None)?;
+
+    let mut failed = Vec::new();
+    let begin = Instant::now();
+    for puzzle in &puzzles {
+        let start_time = Instant::now();
+        let log = project.log(*puzzle);
+        let state = match input_problem(project, *puzzle) {
+            Some(problem) => problem,
+            None => match start(project, *puzzle, Some(&log))? {
+                Some(0) => String::new(),
+                Some(code) => format!("exit code {code}, see {}", project.shown(&log)),
+                None => format!("stopped after {} s", TIME_LIMIT.as_secs()),
+            },
+        };
+        let verdicts = PARTS.map(|part| Verdict::of(project, *puzzle, part));
+        let labels = verdicts.each_ref().map(Verdict::label);
+        println!(
+            "{:<12} {:<7} {:<7} {:>6.1} s  {state}",
+            puzzle.to_string(),
+            labels[0],
+            labels[1],
+            start_time.elapsed().as_secs_f64()
+        );
+        if !state.is_empty() || verdicts.iter().any(Verdict::is_failure) {
+            failed.push(*puzzle);
+        }
+    }
+    println!(
+        "\n{} days in {:.0} s, {} failed",
+        puzzles.len(),
+        begin.elapsed().as_secs_f64(),
+        failed.len()
+    );
+    for puzzle in &failed {
+        println!("  {puzzle}");
+    }
+    Ok(failed.is_empty())
+}
+
+/// How the answer a run produced relates to the accepted one.
+enum Verdict {
+    Match,
+    Differs {
+        produced: String,
+        accepted: String,
+    },
+    /// An answer is accepted but the run produced none.
+    Missing,
+    /// Nothing is accepted yet; holds the produced answer.
+    New(String),
+    Nothing,
+}
+
+impl Verdict {
+    fn of(project: &Project, puzzle: Puzzle, part: usize) -> Self {
+        let produced = read(&project.produced(puzzle, part));
+        let accepted = read(&project.accepted(puzzle, part));
+        match (produced, accepted) {
+            (Some(produced), Some(accepted)) if same(&produced, &accepted) => Self::Match,
+            (Some(produced), Some(accepted)) => Self::Differs { produced, accepted },
+            (None, Some(_)) => Self::Missing,
+            (Some(produced), None) => Self::New(produced),
+            (None, None) => Self::Nothing,
+        }
+    }
+
+    fn is_failure(&self) -> bool {
+        matches!(self, Self::Differs { .. } | Self::Missing)
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            Self::Match => "ok",
+            Self::Differs { .. } => "WRONG",
+            Self::Missing => "MISSING",
+            Self::New(_) => "new",
+            Self::Nothing => "-",
+        }
+    }
+}
+
+/// Answers are compared without the line ends a file may or may not have at its end.
+fn same(first: &str, second: &str) -> bool {
+    first.trim_end() == second.trim_end()
+}
+
+/// An answer for a message: after a colon, on lines of its own if it is a picture.
+fn block(answer: &str) -> String {
+    let answer = answer.trim_end();
+    let gap = if answer.contains('\n') { '\n' } else { ' ' };
+    format!(":{gap}{answer}")
+}
+
+fn read(file: &Path) -> Option<String> {
+    std::fs::read_to_string(file).ok()
+}
+
+fn store(file: &Path, answer: &str) -> Result<()> {
+    if let Some(folder) = file.parent() {
+        std::fs::create_dir_all(folder)?;
+    }
+    std::fs::write(file, answer)
+        .map_err(|error| format!("cannot write {}: {error}", file.display()).into())
+}
+
+fn require_source(project: &Project, puzzle: Puzzle) -> Result<()> {
+    let source = project.source(puzzle);
+    if source.exists() {
+        return Ok(());
+    }
+    let name = project.shown(&source);
+    let (year, day) = (puzzle.year, puzzle.day);
+    Err(format!(
+        "{puzzle} is not solved: there is no {name}\ncreate it with `cargo aoc new {year} {day}`"
+    )
+    .into())
+}
+
+fn input_problem(project: &Project, puzzle: Puzzle) -> Option<String> {
+    let input = project.input(puzzle);
+    let (year, day) = (puzzle.year, puzzle.day);
+    (!input.exists()).then(|| {
+        let name = project.shown(&input);
+        format!("there is no {name}, download it with `cargo aoc input {year} {day}`")
+    })
+}
+
+fn cargo() -> Command {
+    Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
+}
+
+/// Builds the programs of the packages, or of one day only.
+fn build(project: &Project, packages: &[String], only: Option<Puzzle>) -> Result<()> {
+    if let Some(puzzle) = only {
+        require_source(project, puzzle)?;
+        if let Some(problem) = input_problem(project, puzzle) {
+            return Err(problem.into());
+        }
+    }
+    let mut command = cargo();
+    command
+        .current_dir(project.root())
+        .args(["build", "--release", "--quiet"]);
+    for package in packages {
+        command.args(["-p", package]);
+    }
+    if let Some(puzzle) = only {
+        command.args(["--bin", &puzzle.program()]);
+    }
+    let status = command
+        .status()
+        .map_err(|error| format!("cannot start cargo: {error}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err("the build failed".into())
+    }
+}
+
+/// Starts the program of a day and waits for it. It prints to the console, or to the
+/// log file if one is given; then it is also stopped at the time limit.
+///
+/// Gives the exit code; `None` if the program was stopped or killed.
+fn start(project: &Project, puzzle: Puzzle, log: Option<&Path>) -> Result<Option<i32>> {
+    std::fs::create_dir_all(project.scratch())?;
+    let mut command = Command::new(project.executable(puzzle));
+    command
+        .current_dir(project.root())
+        .arg(project.input(puzzle));
+    for part in PARTS {
+        let file = project.produced(puzzle, part);
+        // an answer left by an earlier run must not pass for a new one
+        let _ = std::fs::remove_file(&file);
+        command.arg(format!("--answer-{part}")).arg(file);
+    }
+    if let Some(log) = log {
+        let file = File::create(log)?;
+        command
+            .stdin(Stdio::null())
+            .stdout(file.try_clone()?)
+            .stderr(file);
+    }
+    let mut child = command
+        .spawn()
+        .map_err(|error| format!("cannot start the program of {puzzle}: {error}"))?;
+    if log.is_none() {
+        return Ok(child.wait()?.code());
+    }
+    let begin = Instant::now();
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status.code());
+        }
+        if begin.elapsed() > TIME_LIMIT {
+            child.kill()?;
+            child.wait()?;
+            return Ok(None);
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn line_end_does_not_make_answers_differ() {
+        assert!(same("40\n", "40"));
+        assert!(same("#..#\n.##.\n", "#..#\n.##."));
+        assert!(!same("40", "41"));
+        assert!(!same(" #.\n", "#.\n"));
+    }
+}

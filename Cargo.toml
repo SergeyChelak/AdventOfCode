@@ -1,5 +1,5 @@
 [workspace]
-members = ["infra/*"]
+members = ["infra/*", "xtask"]
 resolver = "3"
 
 [workspace.package]

@@ -1,6 +1,6 @@
 use serde_derive::{Deserialize, Serialize};
 
-pub const AOC_CONFIG_FILE: &str = "aoc.toml";
+pub const AOC_CONFIG_FILE: &str = "xtask/aoc.toml";
 
 #[derive(Serialize, Deserialize)]
 pub struct AocConfig {
