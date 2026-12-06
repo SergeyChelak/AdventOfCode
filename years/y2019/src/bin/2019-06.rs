@@ -1,3 +1,4 @@
+use algo::UnweightedGraph;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -82,8 +83,8 @@ fn make_distance_map(input: &[Element]) -> HashMap<String, DistanceInfo> {
     let links = make_map(input);
     let mut queue = vec!["COM".to_string()];
     while let Some(node) = queue.pop() {
-        let Some(orbits) = links.get(&node) else {
-            // leaf node, do nothing
+        let Some(orbits) = links.neighbors(&node) else {
+            // nothing is known about this object
             continue;
         };
         let dist = distances.get(&node).map(|x| x.length).unwrap_or(0);
@@ -99,11 +100,10 @@ fn make_distance_map(input: &[Element]) -> HashMap<String, DistanceInfo> {
     distances
 }
 
-fn make_map(input: &[Element]) -> HashMap<String, Vec<String>> {
-    let mut map = HashMap::<String, Vec<String>>::new();
+fn make_map(input: &[Element]) -> UnweightedGraph<String> {
+    let mut map = UnweightedGraph::new();
     for elem in input {
-        let entry = map.entry(elem.center.clone()).or_default();
-        entry.push(elem.orbit.clone());
+        map.add_directed_edge(elem.center.clone(), elem.orbit.clone());
     }
     map
 }
