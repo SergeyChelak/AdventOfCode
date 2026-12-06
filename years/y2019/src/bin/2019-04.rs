@@ -12,12 +12,11 @@ struct PasswordRange {
 }
 
 fn parse(input: &str) -> Result<PasswordRange> {
-    let s = input.trim_end();
-    let unknown = || format!("unknown range `{s}`");
-    let (from, to) = s.split_once('-').ok_or_else(unknown)?;
-    let from = from.parse::<Int>().map_err(|_| unknown())?;
-    let to = to.parse::<Int>().map_err(|_| unknown())?;
-    Ok(PasswordRange { from, to })
+    let (from, to) = parsing::pair(input, '-')?;
+    Ok(PasswordRange {
+        from: parsing::value(from)?,
+        to: parsing::value(to)?,
+    })
 }
 
 fn part1(range: &PasswordRange) -> Result<usize> {
