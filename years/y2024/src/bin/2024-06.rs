@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2};
+use algo::{Direction, Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -9,30 +9,21 @@ fn main() -> ExitCode {
 
 type Position = Point2d<usize>;
 
+type Map = Grid<char, usize>;
+
 struct Lab {
-    map: Vec2<char>,
+    map: Map,
     start_position: Position,
 }
 
 fn parse(input: &str) -> Result<Lab> {
-    let arr = input.lines().collect::<Vec<_>>();
-    let mut map = Vec::with_capacity(arr.len());
-    let mut start: Option<Position> = None;
-
-    for (row, s) in arr.iter().enumerate() {
-        let chars = s.chars().collect::<Vec<_>>();
-        if let Some(col) = chars.iter().position(|x| *x == '^') {
-            start = Some(Position::new(col, row));
-        }
-        map.push(chars);
-    }
-    if map.iter().any(|row| row.len() != map[0].len()) {
-        return Err("lines of different length".into());
-    }
-
+    let map: Map = input.parse()?;
+    let start_position = map
+        .position(|tile| *tile == '^')
+        .ok_or("initial position not found")?;
     Ok(Lab {
         map,
-        start_position: start.ok_or("initial position not found")?,
+        start_position,
     })
 }
 
@@ -42,10 +33,10 @@ fn part1(lab: &Lab) -> Result<usize> {
     let mut position = lab.start_position;
     loop {
         visited.insert(position);
-        let Some(next) = next_position(&lab.map, position, direction) else {
+        let Some((next, tile)) = lab.map.neighbor(position, direction) else {
             break;
         };
-        if lab.map[next.y][next.x] == '#' {
+        if *tile == '#' {
             direction = direction.turn_right();
             continue;
         }
@@ -57,22 +48,20 @@ fn part1(lab: &Lab) -> Result<usize> {
 fn part2(lab: &Lab) -> Result<usize> {
     let mut total = 0;
     let mut matrix = lab.map.clone();
-    for row in 0..matrix.len() {
-        for col in 0..matrix[row].len() {
-            if matrix[row][col] != '.' {
-                continue;
-            }
-            matrix[row][col] = '#';
-            if is_stuck(&matrix, lab.start_position, Direction::Up) {
-                total += 1;
-            }
-            matrix[row][col] = '.';
+    for point in matrix.points() {
+        if matrix[point] != '.' {
+            continue;
         }
+        matrix[point] = '#';
+        if is_stuck(&matrix, lab.start_position, Direction::Up) {
+            total += 1;
+        }
+        matrix[point] = '.';
     }
     Ok(total)
 }
 
-fn is_stuck(matrix: &[Vec<char>], mut position: Position, mut direction: Direction) -> bool {
+fn is_stuck(matrix: &Map, mut position: Position, mut direction: Direction) -> bool {
     let mut visited = HashSet::<Visit>::new();
     loop {
         let visit = Visit {
@@ -83,10 +72,10 @@ fn is_stuck(matrix: &[Vec<char>], mut position: Position, mut direction: Directi
             return true;
         }
         visited.insert(visit);
-        let Some(next) = next_position(matrix, position, direction) else {
+        let Some((next, tile)) = matrix.neighbor(position, direction) else {
             return false;
         };
-        if matrix[next.y][next.x] == '#' {
+        if *tile == '#' {
             direction = direction.turn_right();
             continue;
         }
@@ -98,18 +87,6 @@ fn is_stuck(matrix: &[Vec<char>], mut position: Position, mut direction: Directi
 struct Visit {
     position: Position,
     direction: Direction,
-}
-
-fn next_position(
-    matrix: &[Vec<char>],
-    position: Position,
-    direction: Direction,
-) -> Option<Position> {
-    let result = position.checked_step(direction)?;
-    if result.y < matrix.len() && result.x < matrix[position.y].len() {
-        return Some(result);
-    }
-    None
 }
 
 #[cfg(test)]
