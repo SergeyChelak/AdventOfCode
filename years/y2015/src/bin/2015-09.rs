@@ -17,10 +17,7 @@ struct Locations {
 }
 
 fn parse(input: &str) -> Result<Locations> {
-    let distances = input
-        .lines()
-        .map(parse_line)
-        .collect::<Result<Vec<Distance>>>()?;
+    let distances = parsing::lines_with(input, parse_line)?;
     let mut cities = String2IdMapper::new();
     let mut graph = Graph::new();
     for dist in distances {
@@ -39,18 +36,9 @@ fn parse(input: &str) -> Result<Locations> {
 }
 
 fn parse_line(s: &str) -> Result<Distance> {
-    let unknown = || format!("unknown distance `{s}`");
-    let equation = s.split(" = ").collect::<Vec<&str>>();
-    let [cities, weight] = equation[..] else {
-        return Err(unknown().into());
-    };
-    let weight = weight
-        .parse::<usize>()
-        .map_err(|_| format!("integer value expected after = in `{s}`"))?;
-    let cities = cities.split(" to ").collect::<Vec<&str>>();
-    let [from, to] = cities[..] else {
-        return Err(unknown().into());
-    };
+    let (cities, weight) = parsing::pair(s, " = ")?;
+    let (from, to) = parsing::pair(cities, " to ")?;
+    let weight = parsing::value(weight)?;
     Ok(Distance(from.to_string(), to.to_string(), weight))
 }
 
