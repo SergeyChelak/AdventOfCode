@@ -33,6 +33,9 @@ pub use interval::*;
 pub mod bounds;
 pub use bounds::*;
 
+pub mod grid;
+pub use grid::*;
+
 pub mod checked_ops;
 
 pub mod cartesian;
