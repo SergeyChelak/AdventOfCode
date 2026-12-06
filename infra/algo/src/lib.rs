@@ -12,9 +12,6 @@ pub use strings::*;
 pub mod point;
 pub use point::*;
 
-pub mod math;
-pub use math::*;
-
 pub mod direction;
 pub use direction::*;
 
