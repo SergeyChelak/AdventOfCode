@@ -1,4 +1,4 @@
-use algo::{Direction, Point2d, Vec2, bounds};
+use algo::{Direction, Point2d, bounds};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -12,19 +12,19 @@ type Point = Point2d<Int>;
 
 type Rocks = HashSet<Point>;
 
-fn parse(data: &str) -> Result<Vec2<Point>> {
+fn parse(data: &str) -> Result<Vec<Vec<Point>>> {
     Ok(parsing::lines_with(data, |path| {
         parsing::list(path, " -> ")
     })?)
 }
 
-fn part1(paths: &Vec2<Point>) -> Result<usize> {
+fn part1(paths: &[Vec<Point>]) -> Result<usize> {
     let rock_map = make_map(paths)?;
     let bounds = bounds(&rock_map.iter().cloned().collect::<Vec<_>>()).ok_or("no rocks")?;
     Ok(simulate(|p| rock_map.contains(p), |p| p.y <= bounds.high.y))
 }
 
-fn part2(paths: &Vec2<Point>) -> Result<usize> {
+fn part2(paths: &[Vec<Point>]) -> Result<usize> {
     let rock_map = make_map(paths)?;
     let bounds = bounds(&rock_map.iter().cloned().collect::<Vec<_>>()).ok_or("no rocks")?;
     Ok(simulate(
@@ -76,7 +76,7 @@ fn simulate(is_rock: impl Fn(&Point) -> bool, in_range: impl Fn(&Point) -> bool)
     units
 }
 
-fn make_map(input: &Vec2<Point>) -> Result<Rocks> {
+fn make_map(input: &[Vec<Point>]) -> Result<Rocks> {
     let mut map = Rocks::new();
     for line in input {
         for window in line.windows(2) {
@@ -112,7 +112,7 @@ mod tests {
         Ok(())
     }
 
-    fn example_paths() -> Result<Vec2<Point>> {
+    fn example_paths() -> Result<Vec<Vec<Point>>> {
         let input = [
             "498,4 -> 498,6 -> 496,6",
             "503,4 -> 502,4 -> 502,9 -> 494,9",
