@@ -1,9 +1,11 @@
-use crate::{solution::Solution, utils::hyper_point::HyperPoint};
+use algo::hyper_point::HyperPoint;
+use launcher::{ExitCode, Result};
 
-use std::{
-    collections::{HashSet, VecDeque},
-    io,
-};
+use std::collections::{HashSet, VecDeque};
+
+fn main() -> ExitCode {
+    launcher::run("Day 19: Beacon Scanner", parse, part1, part2)
+}
 
 type Int = isize;
 type Point = HyperPoint<Int>;
@@ -71,7 +73,17 @@ impl Scanner {
     }
 }
 
-impl Point {
+trait PointExt {
+    fn x(&self) -> Int;
+    fn y(&self) -> Int;
+    fn z(&self) -> Int;
+    fn manhattan(&self, other: &Self) -> usize;
+    fn rotated_x(&self) -> Self;
+    fn rotated_y(&self) -> Self;
+    fn rotated_z(&self) -> Self;
+}
+
+impl PointExt for Point {
     fn x(&self) -> Int {
         (self.0)[0]
     }
@@ -181,106 +193,72 @@ fn resolve_scanner_poles(input: &[PointSet]) -> Vec<Scanner> {
     aligned
 }
 
-pub struct AoC2021_19 {
-    input: Vec<PointSet>,
+fn parse(data: &str) -> Result<Vec<PointSet>> {
+    let reports = data
+        .split("\n\n")
+        .map(|x| x.trim())
+        .filter(|x| !x.is_empty())
+        .map(parse_point_set)
+        .collect::<Result<Vec<_>>>()?;
+    if reports.is_empty() {
+        return Err("no scanners".into());
+    }
+    Ok(reports)
 }
 
-impl AoC2021_19 {
-    pub fn new() -> io::Result<Self> {
-        let data = std::fs::read_to_string("input/aoc2021_19")?;
-        Ok(Self::parse_data(&data))
-    }
-
-    fn parse_data(data: &str) -> Self {
-        let input = data
-            .split("\n\n")
-            .map(|x| x.trim())
-            .filter(|x| !x.is_empty())
-            .map(Self::parse_point_set)
-            .collect::<Vec<_>>();
-        Self { input }
-    }
-
-    fn parse_point_set(data: &str) -> PointSet {
-        data.split('\n')
-            .map(|x| x.trim())
-            .skip(1)
-            .map(|x| HyperPoint::from_csv(x).expect("Invalid point format"))
-            .inspect(|p| assert_eq!(p.dimension(), 3))
-            .collect()
-    }
-}
-
-impl Solution for AoC2021_19 {
-    fn part_one(&self) -> String {
-        let scanners = resolve_scanner_poles(&self.input);
-        scanners
-            .into_iter()
-            .flat_map(|s| s.absolute_beacons())
-            .collect::<HashSet<_>>()
-            .len()
-            .to_string()
-    }
-
-    fn part_two(&self) -> String {
-        let scanners = resolve_scanner_poles(&self.input);
-        let mut max_dist = 0;
-        for (i, first) in scanners.iter().enumerate() {
-            for second in scanners.iter().skip(i + 1) {
-                let dist = first.pole.manhattan(&second.pole);
-                max_dist = max_dist.max(dist);
+fn parse_point_set(data: &str) -> Result<PointSet> {
+    data.split('\n')
+        .map(|x| x.trim())
+        .skip(1)
+        .map(|x| {
+            let point = Point::from_csv(x).map_err(|_| format!("invalid point format: `{x}`"))?;
+            if point.dimension() != 3 {
+                return Err(format!("a point must have 3 coordinates: `{x}`").into());
             }
-        }
-        max_dist.to_string()
-    }
+            Ok(point)
+        })
+        .collect()
+}
 
-    fn description(&self) -> String {
-        "Day 19: Beacon Scanner".to_string()
+fn part1(reports: &[PointSet]) -> Result<usize> {
+    let scanners = resolve_scanner_poles(reports);
+    let beacons = scanners
+        .into_iter()
+        .flat_map(|s| s.absolute_beacons())
+        .collect::<HashSet<_>>()
+        .len();
+    Ok(beacons)
+}
+
+fn part2(reports: &[PointSet]) -> Result<usize> {
+    let scanners = resolve_scanner_poles(reports);
+    let mut max_dist = 0;
+    for (i, first) in scanners.iter().enumerate() {
+        for second in scanners.iter().skip(i + 1) {
+            let dist = first.pole.manhattan(&second.pole);
+            max_dist = max_dist.max(dist);
+        }
     }
+    Ok(max_dist)
 }
 
 #[cfg(test)]
-mod test {
+mod tests {
     use super::*;
 
     #[test]
-    fn aoc2021_19_input_load_test() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert!(!sol.input.is_empty());
+    fn case1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 79);
         Ok(())
     }
 
     #[test]
-    fn aoc2021_19_correctness_part_1() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_one(), "332");
+    fn case2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 3621);
         Ok(())
     }
 
-    #[test]
-    fn aoc2021_19_correctness_part_2() -> io::Result<()> {
-        let sol = make_solution()?;
-        assert_eq!(sol.part_two(), "8507");
-        Ok(())
-    }
-
-    #[test]
-    fn aoc2021_19_case1() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_one(), "79")
-    }
-
-    #[test]
-    fn aoc2021_19_case2() {
-        let sol = make_test_solution();
-        assert_eq!(sol.part_two(), "3621")
-    }
-
-    fn make_solution() -> io::Result<AoC2021_19> {
-        AoC2021_19::new()
-    }
-
-    fn make_test_solution() -> AoC2021_19 {
+    fn example() -> Result<Vec<PointSet>> {
         let data = "--- scanner 0 ---
         404,-588,-901
         528,-643,409
@@ -418,6 +396,6 @@ mod test {
         -652,-548,-490
         30,-46,-14
 ";
-        AoC2021_19::parse_data(data)
+        parse(data)
     }
 }
