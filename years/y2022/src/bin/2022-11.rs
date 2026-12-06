@@ -120,18 +120,13 @@ impl FromStr for Monkey {
             .map(|x| x.trim())
             .collect::<Vec<_>>();
         if lines.len() < 5 {
-            return Err(format!("a monkey takes six lines, not `{value}`").into());
+            return Err("a monkey takes six lines".into());
         }
 
         let items = lines[0]
             .strip_prefix("Starting items: ")
-            .ok_or_else(|| format!("invalid items format `{}`", lines[0]))?
-            .split(", ")
-            .map(|x| {
-                x.parse::<Int>()
-                    .map_err(|_| format!("item must be integer: `{x}`"))
-            })
-            .collect::<std::result::Result<Vec<_>, _>>()?;
+            .ok_or_else(|| format!("invalid items format `{}`", lines[0]))?;
+        let items = parsing::list(items, ", ")?;
 
         let transform = lines[1].parse::<Transform>()?;
 
@@ -179,10 +174,7 @@ impl FromStr for Transform {
 }
 
 fn parse(data: &str) -> Result<Vec<Monkey>> {
-    let monkeys = data
-        .split("\n\n")
-        .map(str::parse)
-        .collect::<Result<Vec<Monkey>>>()?;
+    let monkeys: Vec<Monkey> = parsing::blocks(data)?;
     for monkey in monkeys.iter() {
         let logic = &monkey.logic;
         if logic.divider == 0 {
