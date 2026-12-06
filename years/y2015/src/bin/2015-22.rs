@@ -267,13 +267,12 @@ fn calc_min_mana_amount(
 fn parse(input: &str) -> Result<Boss> {
     let (mut hit_points, mut damage) = (None, None);
     for line in input.lines() {
-        let unknown = || format!("unknown statistic of the boss `{line}`");
-        let (name, value) = line.split_once(": ").ok_or_else(unknown)?;
-        let value = value.parse::<i32>().map_err(|_| unknown())?;
+        let (name, value) = parsing::pair(line, ": ")?;
+        let value = parsing::value::<i32>(value)?;
         match name {
             "Hit Points" => hit_points = Some(value),
             "Damage" => damage = Some(value),
-            _ => return Err(unknown().into()),
+            _ => return Err(format!("unknown statistic of the boss `{name}`").into()),
         }
     }
     Ok(Boss {
