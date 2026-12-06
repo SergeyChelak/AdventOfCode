@@ -1,3 +1,4 @@
+use algo::{Grid, Point2d};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -24,25 +25,23 @@ impl Command {
     }
 }
 
-struct Coordinate(usize, usize);
+type Coordinate = Point2d<usize>;
 
-impl Coordinate {
-    fn parse(s: &str) -> Result<Self> {
-        let items: Vec<&str> = s.split(',').collect();
-        let [x, y, ..] = items[..] else {
-            return Err(format!("unknown coordinate `{s}`").into());
-        };
-        let x = x
-            .parse::<usize>()
-            .map_err(|_| format!("wrong x value `{x}`, expected usize"))?;
-        let y = y
-            .parse::<usize>()
-            .map_err(|_| format!("wrong y value `{y}`, expected usize"))?;
-        if x >= DIM || y >= DIM {
-            return Err(format!("coordinate `{s}` is out of the grid").into());
-        }
-        Ok(Self(x, y))
+fn parse_coordinate(s: &str) -> Result<Coordinate> {
+    let items: Vec<&str> = s.split(',').collect();
+    let [x, y, ..] = items[..] else {
+        return Err(format!("unknown coordinate `{s}`").into());
+    };
+    let x = x
+        .parse::<usize>()
+        .map_err(|_| format!("wrong x value `{x}`, expected usize"))?;
+    let y = y
+        .parse::<usize>()
+        .map_err(|_| format!("wrong y value `{y}`, expected usize"))?;
+    if x >= DIM || y >= DIM {
+        return Err(format!("coordinate `{s}` is out of the grid").into());
     }
+    Ok(Coordinate::new(x, y))
 }
 
 struct Instruction {
@@ -61,13 +60,13 @@ impl Instruction {
         let to_str = tokens[tokens.len() - 1];
         Ok(Self {
             command: Command::parse(s)?,
-            from: Coordinate::parse(from_str)?,
-            to: Coordinate::parse(to_str)?,
+            from: parse_coordinate(from_str)?,
+            to: parse_coordinate(to_str)?,
         })
     }
 }
 
-type Matrix = Vec<Vec<i32>>;
+type Lights = Grid<i32, usize>;
 
 const DIM: usize = 1000;
 
@@ -75,56 +74,52 @@ fn parse(input: &str) -> Result<Vec<Instruction>> {
     input.lines().map(Instruction::from_str).collect()
 }
 
-fn create_matrix() -> Matrix {
-    vec![vec![0; DIM]; DIM]
+fn create_lights() -> Result<Lights> {
+    Ok(Grid::filled(DIM, DIM, 0)?)
 }
 
-fn get_lit_count(matrix: &Matrix) -> usize {
-    matrix
-        .iter()
-        .map(|v| {
-            v.iter()
-                .map(|u| if *u > 0 { *u } else { 0 } as usize)
-                .sum::<usize>()
-        })
+fn get_lit_count(lights: &Lights) -> usize {
+    lights
+        .cells()
+        .map(|u| if *u > 0 { *u } else { 0 } as usize)
         .sum()
 }
 
-#[allow(clippy::needless_range_loop)]
 fn part1(instructions: &[Instruction]) -> Result<usize> {
-    let mut matrix = create_matrix();
+    let mut lights = create_lights()?;
     for cmd in instructions {
         let from = &cmd.from;
         let to = &cmd.to;
-        for row in from.0..=to.0 {
-            for col in from.1..=to.1 {
-                matrix[row][col] = match &cmd.command {
+        for y in from.y..=to.y {
+            for x in from.x..=to.x {
+                let light = &mut lights[Coordinate::new(x, y)];
+                *light = match &cmd.command {
                     Command::TurnOn => 1,
                     Command::TurnOff => 0,
-                    Command::Toggle => 1 - matrix[row][col],
+                    Command::Toggle => 1 - *light,
                 };
             }
         }
     }
-    Ok(get_lit_count(&matrix))
+    Ok(get_lit_count(&lights))
 }
 
-#[allow(clippy::needless_range_loop)]
 fn part2(instructions: &[Instruction]) -> Result<usize> {
-    let mut matrix = create_matrix();
+    let mut lights = create_lights()?;
     for cmd in instructions {
         let from = &cmd.from;
         let to = &cmd.to;
-        for row in from.0..=to.0 {
-            for col in from.1..=to.1 {
-                matrix[row][col] += match &cmd.command {
+        for y in from.y..=to.y {
+            for x in from.x..=to.x {
+                let light = &mut lights[Coordinate::new(x, y)];
+                *light += match &cmd.command {
                     Command::TurnOn => 1,
                     Command::TurnOff => -1,
                     Command::Toggle => 2,
                 };
-                matrix[row][col] = matrix[row][col].max(0);
+                *light = (*light).max(0);
             }
         }
     }
-    Ok(get_lit_count(&matrix))
+    Ok(get_lit_count(&lights))
 }
