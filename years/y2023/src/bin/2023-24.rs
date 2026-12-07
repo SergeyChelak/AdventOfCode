@@ -1,3 +1,4 @@
+use algo::linear::{self, Solution};
 use launcher::{ExitCode, Result};
 
 use std::str::FromStr;
@@ -7,7 +8,6 @@ fn main() -> ExitCode {
 }
 
 type Number = f64;
-const TOLERANCE: Number = 1e-10;
 
 #[derive(Debug, Copy, Clone)]
 struct Vector3d {
@@ -161,40 +161,17 @@ fn part2(hailstones: &[Hailstone]) -> Result<Number> {
     Ok(p.x + p.y + p.z)
 }
 
+/// The times at which each of the two hailstones is at the point where their paths cross.
 fn intersection(a: &Hailstone, b: &Hailstone) -> Option<(Number, Number)> {
-    let a_x = a.position.x; // A
-    let a_dx = a.velocity.x; // alpha
-    if a_dx.abs() < TOLERANCE {
-        return None;
+    // a.position + t1 * a.velocity = b.position + t2 * b.velocity: along x, and along y
+    let equations = [
+        ([a.velocity.x, -b.velocity.x], b.position.x - a.position.x),
+        ([a.velocity.y, -b.velocity.y], b.position.y - a.position.y),
+    ];
+    match linear::solve(&equations) {
+        Ok(Solution::Unique(times)) => Some((*times.first()?, *times.get(1)?)),
+        _ => None,
     }
-
-    let a_y = a.position.y; // C
-    let a_dy = a.velocity.y; // gamma
-
-    let b_x = b.position.x; // B
-    let b_dx = b.velocity.x; // beta
-
-    let b_y = b.position.y; // D
-    let b_dy = b.velocity.y; // delta
-
-    // linear equation
-    // a_x + t1 * a_dx = b_x + t2 * b_dx
-    // a_y + t1 * a_dy = b_y + t2 * b_dy
-
-    // solution
-    // t2 = (alpha * D - alpha * C - gamma * B + gamma * A) / (gamma * beta - alpha * delta)
-    // t1 = (B - A + beta * t2) / alpha
-
-    let denom: Number = a_dy * b_dx - a_dx * b_dy;
-    if denom.abs() < TOLERANCE {
-        return None;
-    }
-
-    let t2 = (a_dx * b_y - a_dx * a_y - a_dy * b_x + a_dy * a_x) / denom;
-
-    let t1 = (b_x - a_x + b_dx * t2) / a_dx;
-
-    Some((t1, t2))
 }
 
 #[cfg(test)]
