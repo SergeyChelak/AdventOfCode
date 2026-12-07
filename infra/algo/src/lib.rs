@@ -21,6 +21,8 @@ pub use grid::*;
 pub mod hyper_point;
 pub use hyper_point::*;
 
+pub mod linear;
+
 pub mod search;
 
 pub mod simplex;
