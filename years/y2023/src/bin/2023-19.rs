@@ -1,0 +1,258 @@
+use launcher::{ExitCode, Result};
+
+use std::{collections::HashMap, str::FromStr};
+
+fn main() -> ExitCode {
+    launcher::run("Day 19: Aplenty", parse, part1, part2)
+}
+
+type Int = u64;
+type Part = [Int; 4];
+type Interval = algo::Interval<Int>;
+type Intervals = [Interval; 4];
+
+const RATING_MIN: Int = 1;
+const RATING_MAX: Int = 4000;
+const WORKFLOW_START: &str = "in";
+const WORKFLOW_ACCEPT: &str = "A";
+const WORKFLOW_REJECT: &str = "R";
+
+struct Workflow {
+    id: String,
+    rules: Vec<Rule>,
+}
+
+impl FromStr for Workflow {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        let (id, rules) = parsing::pair(value, '{')?;
+        let rules = rules.strip_suffix('}').ok_or("no `}` after the rules")?;
+        Ok(Self {
+            id: id.to_string(),
+            rules: parsing::list(rules, ',')?,
+        })
+    }
+}
+
+fn full_interval() -> Interval {
+    Interval::new(RATING_MIN, RATING_MAX)
+}
+
+enum Criteria {
+    Greater,
+    Less,
+}
+
+enum Rule {
+    Operation(Criteria, usize, Int, String),
+    Jump(String),
+}
+
+impl Rule {
+    fn exec(&self, part: &Part) -> Option<String> {
+        match self {
+            Rule::Jump(next) => Some(next.clone()),
+            Rule::Operation(criteria, idx, value, next) => {
+                let res = match criteria {
+                    Criteria::Greater => part[*idx] > *value,
+                    Criteria::Less => part[*idx] < *value,
+                };
+                if res { Some(next.clone()) } else { None }
+            }
+        }
+    }
+
+    fn interval(&self) -> Option<Interval> {
+        match self {
+            Rule::Jump(_) => None,
+            Rule::Operation(Criteria::Greater, _, value, _) => {
+                Some(Interval::new(value + 1, RATING_MAX))
+            }
+            Rule::Operation(Criteria::Less, _, value, _) => {
+                Some(Interval::new(RATING_MIN, value - 1))
+            }
+        }
+    }
+
+    fn rev_interval(&self) -> Option<Interval> {
+        match self {
+            Rule::Jump(_) => None,
+            Rule::Operation(Criteria::Greater, _, value, _) => {
+                Some(Interval::new(RATING_MIN, *value))
+            }
+            Rule::Operation(Criteria::Less, _, value, _) => Some(Interval::new(*value, RATING_MAX)),
+        }
+    }
+}
+
+impl FromStr for Rule {
+    type Err = launcher::Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        if let Some((condition, jump)) = value.split_once(':') {
+            let mut chars = condition.chars();
+            let (Some(tag_id), Some(comparison)) = (chars.next(), chars.next()) else {
+                return Err("a condition is a tag id, `<` or `>` and a number".into());
+            };
+            let operand = ch_to_idx(tag_id)?;
+            let number = parsing::value(chars.as_str())?;
+            let criteria = match comparison {
+                '>' => Criteria::Greater,
+                '<' => Criteria::Less,
+                ch => return Err(format!("unexpected condition `{ch}`").into()),
+            };
+            Ok(Rule::Operation(criteria, operand, number, jump.to_string()))
+        } else {
+            Ok(Self::Jump(value.to_string()))
+        }
+    }
+}
+
+struct System {
+    parts: Vec<Part>,
+    workflows: HashMap<String, Workflow>,
+}
+
+fn parse(input: &str) -> Result<System> {
+    let [workflows, parts] = parsing::sections(input.trim())?;
+
+    let parts = parsing::lines_with(parts, parse_ratings)?;
+    let workflows = parsing::lines::<Workflow>(workflows)?
+        .into_iter()
+        .map(|workflow| (workflow.id.clone(), workflow))
+        .collect();
+    Ok(System { workflows, parts })
+}
+
+fn parse_ratings(value: &str) -> Result<Part> {
+    let tokens = parsing::enclosed(value, '{', '}')?
+        .split(',')
+        .collect::<Vec<_>>();
+    let mut result = [0; 4];
+    for token in tokens {
+        let (tag_name, tag_value) = parsing::pair(token, '=')?;
+        let tag_id = parsing::value(tag_name)?;
+        result[ch_to_idx(tag_id)?] = parsing::value(tag_value)?;
+    }
+    Ok(result)
+}
+
+fn part1(system: &System) -> Result<Int> {
+    let mut accepted: Vec<&Part> = Vec::new();
+    for part in &system.parts {
+        let mut id = WORKFLOW_START.to_string();
+        loop {
+            let workflow = system
+                .workflows
+                .get(&id)
+                .ok_or_else(|| format!("unknown workflow `{id}`"))?;
+            for rule in &workflow.rules {
+                if let Some(next) = rule.exec(part) {
+                    id = next;
+                    break;
+                }
+            }
+            if id == WORKFLOW_ACCEPT {
+                accepted.push(part);
+                break;
+            }
+            if id == WORKFLOW_REJECT {
+                break;
+            }
+        }
+    }
+    Ok(accepted.iter().map(|p| p.iter().sum::<Int>()).sum::<Int>())
+}
+
+fn part2(system: &System) -> Result<Int> {
+    let mut accepted: Vec<Intervals> = Vec::new();
+    let mut stack = vec![(WORKFLOW_START.to_string(), [full_interval(); 4])];
+    while let Some(state) = stack.pop() {
+        let id = state.0;
+        let mut current = state.1;
+        if id == WORKFLOW_ACCEPT {
+            accepted.push(current);
+            continue;
+        }
+        if id == WORKFLOW_REJECT {
+            continue;
+        }
+        let Some(workflow) = system.workflows.get(&id) else {
+            return Err(format!("unknown workflow `{id}`").into());
+        };
+        for rule in &workflow.rules {
+            match rule {
+                Rule::Jump(next) => stack.push((next.clone(), current)),
+                Rule::Operation(_, idx, _, next) => {
+                    let interval = rule.interval().unwrap();
+                    if let Some(intersection) = interval.intersection(current[*idx]) {
+                        let mut tmp = current;
+                        tmp[*idx] = intersection;
+                        stack.push((next.clone(), tmp));
+                    }
+                    let interval = rule.rev_interval().unwrap();
+                    if let Some(intersection) = interval.intersection(current[*idx]) {
+                        current[*idx] = intersection;
+                    } else {
+                        return Err("a rule leaves no ratings for the rules after it".into());
+                    }
+                }
+            }
+        }
+    }
+    Ok(accepted
+        .iter()
+        .map(|interval| interval.iter().map(Interval::len).product::<Int>())
+        .sum::<Int>())
+}
+
+fn ch_to_idx(ch: char) -> Result<usize> {
+    match ch {
+        'x' => Ok(0),
+        'm' => Ok(1),
+        'a' => Ok(2),
+        's' => Ok(3),
+        _ => Err(format!("unexpected tag id `{ch}`").into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ex1() -> Result<()> {
+        assert_eq!(part1(&example()?)?, 19114);
+        Ok(())
+    }
+
+    #[test]
+    fn ex2() -> Result<()> {
+        assert_eq!(part2(&example()?)?, 167409079868000);
+        Ok(())
+    }
+
+    fn example() -> Result<System> {
+        let input = r#"
+px{a<2006:qkq,m>2090:A,rfg}
+pv{a>1716:R,A}
+lnx{m>1548:A,A}
+rfg{s<537:gd,x>2440:R,A}
+qs{s>3448:A,lnx}
+qkq{x<1416:A,crn}
+crn{x>2662:A,R}
+in{s<1351:px,qqz}
+qqz{s>2770:qs,m<1801:hdj,R}
+gd{a>3333:R,R}
+hdj{m>838:A,pv}
+
+{x=787,m=2655,a=1222,s=2876}
+{x=1679,m=44,a=2067,s=496}
+{x=2036,m=264,a=79,s=2244}
+{x=2461,m=1339,a=466,s=291}
+{x=2127,m=1623,a=2188,s=1013}
+        "#;
+        parse(input)
+    }
+}

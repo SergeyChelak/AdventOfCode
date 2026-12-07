@@ -1,0 +1,12 @@
+[package]
+name = "y2018"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+algo.workspace = true
+launcher.workspace = true
+parsing.workspace = true
+chrono.workspace = true
+regex.workspace = true

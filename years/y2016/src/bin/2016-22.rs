@@ -1,0 +1,174 @@
+use algo::{Direction, Point2d, search};
+use launcher::{ExitCode, Result};
+
+use std::collections::HashMap;
+use std::hash::Hash;
+
+fn main() -> ExitCode {
+    launcher::run("Day 22: Grid Computing", parse, part1, part2)
+}
+
+#[derive(Copy, Clone)]
+struct StorageInfo {
+    size: usize,
+    used: usize,
+}
+
+impl StorageInfo {
+    fn avail(&self) -> usize {
+        self.size - self.used
+    }
+
+    fn is_empty(&self) -> bool {
+        self.used == 0
+    }
+
+    /// Check if node would fit on other node
+    fn is_fit(&self, other: &Self) -> bool {
+        self.used <= other.avail()
+    }
+}
+
+type Coordinate = Point2d<usize>;
+
+#[derive(Copy, Clone, Hash, Eq, PartialEq)]
+struct SearchState {
+    empty: Coordinate,
+    target: Coordinate,
+}
+
+type Grid = HashMap<Coordinate, StorageInfo>;
+
+fn make_search_state(grid: &Grid) -> Result<SearchState> {
+    let target = {
+        let max_x = grid
+            .keys()
+            .copied()
+            .max_by(|&a, &b| a.x.cmp(&b.x))
+            .ok_or("no nodes")?
+            .x;
+        Coordinate { x: max_x, y: 0 }
+    };
+
+    let empty = *grid
+        .iter()
+        .find(|(_, info)| info.is_empty())
+        .ok_or("no empty node")?
+        .0;
+
+    Ok(SearchState { empty, target })
+}
+
+fn bfs_fewest_steps(grid: &Grid) -> Result<usize> {
+    let state = make_search_state(grid)?;
+    let empty = grid
+        .get(&state.empty)
+        .expect("Empty node should be present");
+    let grid = grid
+        .iter()
+        .filter(|(_, info)| info.is_fit(empty))
+        .map(|(&pos, &info)| (pos, info))
+        .collect::<Grid>();
+    let moves = |&from: &SearchState| {
+        let adjacent = adjacent_nodes(&grid, &from.empty);
+        adjacent.into_iter().map(move |pos| {
+            let target = if pos == from.target {
+                from.empty
+            } else {
+                from.target
+            };
+            SearchState { empty: pos, target }
+        })
+    };
+    let is_goal = |state: &SearchState| state.target.x == 0 && state.target.y == 0;
+    search::bfs(state, moves, is_goal)
+        .ok_or("no way to move the goal data to the node x0-y0".into())
+}
+
+fn adjacent_nodes(grid: &Grid, position: &Coordinate) -> Vec<Coordinate> {
+    Direction::ALL
+        .iter()
+        .filter_map(|dir| position.checked_step(*dir))
+        .filter(|pos| grid.contains_key(pos))
+        .collect()
+}
+
+fn parse(input: &str) -> Result<Grid> {
+    let lines = input.lines().collect::<Vec<_>>();
+    let nodes = lines
+        .get(2..)
+        .ok_or("the command and the header of the table are expected")?;
+    parse_nodes(nodes)
+}
+
+fn parse_nodes(lines: &[&str]) -> Result<Grid> {
+    let mut grid = HashMap::new();
+    for s in lines {
+        let (pos, info) = parse_node_info(s)?;
+        grid.insert(pos, info);
+    }
+    Ok(grid)
+}
+
+fn parse_node_info(s: &str) -> Result<(Coordinate, StorageInfo)> {
+    let numbers = parsing::numbers::<usize>(s)?;
+    let &[x, y, size, used, ..] = numbers.as_slice() else {
+        return Err(format!("unknown node `{s}`").into());
+    };
+    if used > size {
+        return Err(format!("node `{s}` uses more than its size").into());
+    }
+    Ok((Coordinate { x, y }, StorageInfo { size, used }))
+}
+
+fn part1(grid: &Grid) -> Result<usize> {
+    let mut count = 0usize;
+    for (i, (_, info_i)) in grid.iter().enumerate() {
+        if info_i.is_empty() {
+            continue;
+        }
+        for (j, (_, info_j)) in grid.iter().enumerate() {
+            if i != j && info_i.is_fit(info_j) {
+                count += 1;
+            }
+        }
+    }
+    Ok(count)
+}
+
+fn part2(grid: &Grid) -> Result<usize> {
+    bfs_fewest_steps(grid)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_example() -> Result<()> {
+        let (pos, info) = parse_node_info("/dev/grid/node-x2-y5     87T   65T    22T   74%")?;
+        assert_eq!(pos.x, 2);
+        assert_eq!(pos.y, 5);
+        assert_eq!(info.size, 87);
+        assert_eq!(info.used, 65);
+        Ok(())
+    }
+
+    #[test]
+    fn fewest_steps() -> Result<()> {
+        let lines = [
+            "/dev/grid/node-x0-y0   10T    8T     2T   80%",
+            "/dev/grid/node-x0-y1   11T    6T     5T   54%",
+            "/dev/grid/node-x0-y2   32T   28T     4T   87%",
+            "/dev/grid/node-x1-y0    9T    7T     2T   77%",
+            "/dev/grid/node-x1-y1    8T    0T     8T    0%",
+            "/dev/grid/node-x1-y2   11T    7T     4T   63%",
+            "/dev/grid/node-x2-y0   10T    6T     4T   60%",
+            "/dev/grid/node-x2-y1    9T    8T     1T   88%",
+            "/dev/grid/node-x2-y2    9T    6T     3T   66%",
+        ];
+        let grid = parse_nodes(&lines)?;
+        assert_eq!(part2(&grid)?, 7);
+        Ok(())
+    }
+}

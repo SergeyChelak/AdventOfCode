@@ -1,0 +1,11 @@
+[package]
+name = "y2020"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+algo.workspace = true
+itertools.workspace = true
+launcher.workspace = true
+parsing.workspace = true

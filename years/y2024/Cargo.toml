@@ -1,0 +1,11 @@
+[package]
+name = "y2024"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+algo.workspace = true
+launcher.workspace = true
+parsing.workspace = true
+regex.workspace = true
