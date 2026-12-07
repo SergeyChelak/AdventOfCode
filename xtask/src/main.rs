@@ -20,10 +20,14 @@ use project::{Project, Puzzle};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+/// What stands before the names of the tests to run.
+const FILTER: &str = "-f";
+
 const USAGE: &str = "usage: cargo aoc [COMMAND]
 
   run, r  [YEAR DAY]   run a day and compare its answers with the accepted ones (the default)
-  test, t [YEAR DAY]   run the tests of a day
+  test, t [YEAR DAY] [-f NAME...]
+                       run the tests of a day, or only those with a NAME in their names
   save    [YEAR DAY]   run a day and keep its answers as the accepted ones
   input   [YEAR DAY]   download the input of a day
   new     [YEAR DAY]   create a day from the template, download its input, make it current;
@@ -53,7 +57,10 @@ fn execute(args: &[String]) -> Result<bool> {
     };
     match command {
         "run" | "r" => runner::run(&project, chosen(&project, args)?),
-        "test" | "t" => runner::test(&project, chosen(&project, args)?),
+        "test" | "t" => {
+            let (day, names) = day_and_tests(args)?;
+            runner::test(&project, chosen(&project, day)?, names)
+        }
         "save" => runner::save(&project, chosen(&project, args)?),
         "input" => site::download_input(&project, chosen(&project, args)?).map(|()| true),
         "new" => create::new_day(&project, args).map(|()| true),
@@ -72,6 +79,17 @@ fn chosen(project: &Project, args: &[String]) -> Result<Puzzle> {
         [] => pointer::read(project),
         [year, day] => Puzzle::parse(year, day),
         _ => Err(format!("expected YEAR DAY or nothing\n\n{USAGE}").into()),
+    }
+}
+
+/// Splits the arguments of `test`: the day is named before `-f`, the tests to run after it.
+fn day_and_tests(args: &[String]) -> Result<(&[String], &[String])> {
+    let mut parts = args.splitn(2, |arg| arg == FILTER);
+    let day = parts.next().unwrap_or_default();
+    match parts.next() {
+        None => Ok((day, &[])),
+        Some([]) => Err(format!("names of tests are expected after {FILTER}\n\n{USAGE}").into()),
+        Some(names) => Ok((day, names)),
     }
 }
 

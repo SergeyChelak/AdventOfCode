@@ -57,12 +57,15 @@ pub fn save(project: &Project, puzzle: Puzzle) -> Result<bool> {
     Ok(passed)
 }
 
-/// Runs the tests of a day.
-pub fn test(project: &Project, puzzle: Puzzle) -> Result<bool> {
+/// Runs the tests of a day: all of them, or those that have one of `names` in their
+/// names. The names go to the test program as they are.
+pub fn test(project: &Project, puzzle: Puzzle, names: &[String]) -> Result<bool> {
     require_source(project, puzzle)?;
     let status = cargo()
         .current_dir(project.root())
         .args(["test", "-p", &puzzle.package(), "--bin", &puzzle.program()])
+        .arg("--")
+        .args(names)
         .status()
         .map_err(|error| format!("cannot start cargo: {error}"))?;
     Ok(status.success())

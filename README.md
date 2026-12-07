@@ -49,6 +49,13 @@ cargo aoc r 2017 5
 cargo aoc t
 ```
 
+`test` runs only a part of the tests if parts of their names are given after `-f`:
+
+```
+cargo aoc t -f parse               # tests of the current day with `parse` in their names
+cargo aoc t 2017 5 -f parse case   # with `parse` or `case`
+```
+
 ## How a day looks
 
 ```rust
