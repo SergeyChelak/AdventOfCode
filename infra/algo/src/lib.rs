@@ -19,9 +19,7 @@ pub mod grid;
 pub use grid::*;
 
 pub mod hyper_point;
-
-pub mod hyper_point_n;
-pub use hyper_point_n::*;
+pub use hyper_point::*;
 
 pub mod search;
 
