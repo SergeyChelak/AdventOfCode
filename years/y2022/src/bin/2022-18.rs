@@ -1,5 +1,4 @@
-use algo::hyper_point::HyperPoint;
-use algo::search;
+use algo::{HyperPoint, search};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -9,16 +8,10 @@ fn main() -> ExitCode {
 }
 
 type Int = i32;
-type Point = HyperPoint<Int>;
+type Point = HyperPoint<Int, 3>;
 
 fn parse(data: &str) -> Result<Vec<Point>> {
-    let cubes = data
-        .lines()
-        .map(|x| match Point::from_csv(x) {
-            Ok(point) if point.dimension() == 3 => Ok(point),
-            _ => Err(format!("unknown cube `{x}`")),
-        })
-        .collect::<std::result::Result<Vec<_>, _>>()?;
+    let cubes: Vec<Point> = parsing::lines(data)?;
     if cubes.is_empty() {
         return Err("no cubes".into());
     }
@@ -26,12 +19,12 @@ fn parse(data: &str) -> Result<Vec<Point>> {
 }
 
 fn part1(cubes: &[Point]) -> Result<usize> {
-    let all_points = cubes.iter().cloned().collect::<HashSet<_>>();
+    let all_points = cubes.iter().copied().collect::<HashSet<_>>();
     let mut surface = 0;
     for point in cubes.iter() {
         surface += 6 - deltas()
             .iter()
-            .map(|delta| point.add(delta))
+            .map(|delta| *point + *delta)
             .filter(|p| all_points.contains(p))
             .count();
     }
@@ -52,10 +45,10 @@ fn part2(cubes: &[Point]) -> Result<usize> {
         get_max(cubes, |p| p.0[2]) + 1,
     );
 
-    let all_points = cubes.iter().cloned().collect::<HashSet<_>>();
-    let start = Point::from(vec![min_x, min_y, min_z]);
+    let all_points = cubes.iter().copied().collect::<HashSet<_>>();
+    let start = HyperPoint([min_x, min_y, min_z]);
     let steam = search::reachable([start], |point| {
-        let adjacent = deltas().map(|delta| point.add(&delta));
+        let adjacent = deltas().map(|delta| *point + delta);
         adjacent.into_iter().filter(|p| {
             let in_range = (min_x..=max_x).contains(&p.0[0])
                 && (min_y..=max_y).contains(&p.0[1])
@@ -68,7 +61,7 @@ fn part2(cubes: &[Point]) -> Result<usize> {
         .map(|(point, _)| {
             deltas()
                 .iter()
-                .map(|delta| point.add(delta))
+                .map(|delta| point + *delta)
                 .filter(|p| all_points.contains(p))
                 .count()
         })
@@ -87,12 +80,12 @@ fn get_max(input: &[Point], transform: impl Fn(&Point) -> Int) -> Int {
 
 fn deltas() -> [Point; 6] {
     [
-        Point::from(vec![1, 0, 0]),
-        Point::from(vec![-1, 0, 0]),
-        Point::from(vec![0, 1, 0]),
-        Point::from(vec![0, -1, 0]),
-        Point::from(vec![0, 0, 1]),
-        Point::from(vec![0, 0, -1]),
+        HyperPoint([1, 0, 0]),
+        HyperPoint([-1, 0, 0]),
+        HyperPoint([0, 1, 0]),
+        HyperPoint([0, -1, 0]),
+        HyperPoint([0, 0, 1]),
+        HyperPoint([0, 0, -1]),
     ]
 }
 
