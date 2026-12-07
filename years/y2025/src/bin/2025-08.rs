@@ -1,4 +1,4 @@
-use algo::hyper_point::HyperPoint;
+use algo::HyperPoint;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -8,10 +8,9 @@ fn main() -> ExitCode {
 }
 
 type Int = isize;
-type Point = HyperPoint<Int>;
+type Point = HyperPoint<Int, 3>;
 
 fn dist_sqr(first: &Point, second: &Point) -> usize {
-    assert_eq!(first.dimension(), second.dimension());
     first
         .0
         .iter()
@@ -21,17 +20,7 @@ fn dist_sqr(first: &Point, second: &Point) -> usize {
 }
 
 fn parse(input: &str) -> Result<Vec<Point>> {
-    let points = input
-        .lines()
-        .map(Point::from_csv)
-        .collect::<std::result::Result<Vec<_>, _>>()?;
-    if points
-        .windows(2)
-        .any(|w| w[0].dimension() != w[1].dimension())
-    {
-        return Err("points of different dimensions".into());
-    }
-    Ok(points)
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(points: &[Point]) -> Result<usize> {
