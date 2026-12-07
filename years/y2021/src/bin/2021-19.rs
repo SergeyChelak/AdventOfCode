@@ -1,4 +1,4 @@
-use algo::hyper_point::HyperPoint;
+use algo::HyperPoint;
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashSet, VecDeque};
@@ -8,7 +8,7 @@ fn main() -> ExitCode {
 }
 
 type Int = isize;
-type Point = HyperPoint<Int>;
+type Point = HyperPoint<Int, 3>;
 type PointSet = HashSet<Point>;
 
 #[derive(Clone)]
@@ -19,18 +19,18 @@ struct Scanner {
 
 impl Scanner {
     fn absolute_beacons(&self) -> PointSet {
-        self.beacons.iter().map(|p| p.add(&self.pole)).collect()
+        self.beacons.iter().map(|p| *p + self.pole).collect()
     }
 
     fn update_pole(&mut self, relative: &Self) -> bool {
         let mut offset: Option<Point> = None;
         'outer: for point in self.beacons.iter() {
             for other in relative.beacons.iter() {
-                let delta = other.sub(point);
+                let delta = *other - *point;
                 let count = self
                     .beacons
                     .iter()
-                    .map(|p| p.add(&delta))
+                    .map(|p| *p + delta)
                     .filter(|p| relative.beacons.contains(p))
                     .count();
                 if count == 12 {
@@ -42,33 +42,29 @@ impl Scanner {
         let Some(offset) = offset else {
             return false;
         };
-        self.pole = relative.pole.add(&offset);
+        self.pole = relative.pole + offset;
         true
     }
 
-    fn remapped(&self, mapping: &HyperPoint<AxeMapping>) -> Self {
+    fn remapped(&self, mapping: &HyperPoint<AxeMapping, 3>) -> Self {
         let beacons = self
             .beacons
             .iter()
             .map(|p| {
-                let arr = mapping
-                    .0
-                    .iter()
-                    .map(|am| match am {
-                        AxeMapping::X => p.x(),
-                        AxeMapping::MinusX => -p.x(),
-                        AxeMapping::Y => p.y(),
-                        AxeMapping::MinusY => -p.y(),
-                        AxeMapping::Z => p.z(),
-                        AxeMapping::MinusZ => -p.z(),
-                    })
-                    .collect::<Vec<_>>();
+                let arr = mapping.0.each_ref().map(|am| match am {
+                    AxeMapping::X => p.x(),
+                    AxeMapping::MinusX => -p.x(),
+                    AxeMapping::Y => p.y(),
+                    AxeMapping::MinusY => -p.y(),
+                    AxeMapping::Z => p.z(),
+                    AxeMapping::MinusZ => -p.z(),
+                });
                 HyperPoint(arr)
             })
             .collect::<PointSet>();
         Self {
             beacons,
-            pole: self.pole.clone(),
+            pole: self.pole,
         }
     }
 }
@@ -105,15 +101,15 @@ impl PointExt for Point {
     }
 
     fn rotated_x(&self) -> Self {
-        HyperPoint(vec![self.x(), -self.z(), self.y()])
+        HyperPoint([self.x(), -self.z(), self.y()])
     }
 
     fn rotated_y(&self) -> Self {
-        HyperPoint(vec![self.z(), self.y(), -self.x()])
+        HyperPoint([self.z(), self.y(), -self.x()])
     }
 
     fn rotated_z(&self) -> Self {
-        HyperPoint(vec![self.y(), -self.x(), self.z()])
+        HyperPoint([self.y(), -self.x(), self.z()])
     }
 }
 enum AxeMapping {
@@ -126,13 +122,13 @@ enum AxeMapping {
 }
 
 impl AxeMapping {
-    fn all() -> Vec<HyperPoint<Self>> {
+    fn all() -> Vec<HyperPoint<Self, 3>> {
         let mut store = HashSet::new();
-        let mut point = HyperPoint(vec![1, 2, 3]);
+        let mut point = HyperPoint([1, 2, 3]);
         for _ in 0..4 {
             for _ in 0..4 {
                 for _ in 0..4 {
-                    store.insert(point.clone());
+                    store.insert(point);
                     point = point.rotated_x();
                 }
                 point = point.rotated_y();
@@ -144,21 +140,18 @@ impl AxeMapping {
         store
             .into_iter()
             .map(|p| {
-                let arr =
-                    p.0.into_iter()
-                        .map(|val| {
-                            use AxeMapping::*;
-                            match val {
-                                1 => X,
-                                -1 => MinusX,
-                                2 => Y,
-                                -2 => MinusY,
-                                3 => Z,
-                                -3 => MinusZ,
-                                _ => unreachable!(),
-                            }
-                        })
-                        .collect::<Vec<_>>();
+                let arr = p.0.map(|val| {
+                    use AxeMapping::*;
+                    match val {
+                        1 => X,
+                        -1 => MinusX,
+                        2 => Y,
+                        -2 => MinusY,
+                        3 => Z,
+                        -3 => MinusZ,
+                        _ => unreachable!(),
+                    }
+                });
                 HyperPoint(arr)
             })
             .collect::<Vec<_>>()
@@ -171,7 +164,7 @@ fn resolve_scanner_poles(input: &[PointSet]) -> Vec<Scanner> {
         .cloned()
         .map(|beacons| Scanner {
             beacons,
-            pole: Point::from(vec![0; 3]),
+            pole: HyperPoint([0; 3]),
         })
         .collect::<VecDeque<_>>();
 
@@ -203,13 +196,7 @@ fn parse(data: &str) -> Result<Vec<PointSet>> {
 
 fn parse_point_set(data: &str) -> Result<PointSet> {
     let (_scanner, beacons) = data.split_once('\n').ok_or("a scanner without beacons")?;
-    let beacons = parsing::lines_with(beacons, |line| -> Result<Point> {
-        let point = Point::from(parsing::list::<Int>(line, ',')?);
-        if point.dimension() != 3 {
-            return Err("a point must have 3 coordinates".into());
-        }
-        Ok(point)
-    })?;
+    let beacons: Vec<Point> = parsing::lines(beacons)?;
     Ok(beacons.into_iter().collect())
 }
 
