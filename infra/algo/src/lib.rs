@@ -24,5 +24,3 @@ pub use hyper_point::*;
 pub mod linear;
 
 pub mod search;
-
-pub mod simplex;
