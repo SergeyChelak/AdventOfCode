@@ -20,6 +20,9 @@ pub use grid::*;
 
 pub mod hyper_point;
 
+pub mod hyper_point_n;
+pub use hyper_point_n::*;
+
 pub mod search;
 
 pub mod simplex;
