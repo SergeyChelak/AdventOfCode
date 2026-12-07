@@ -1,6 +1,8 @@
-use algo::simplex::solve_ilp_bnb;
+use algo::linear::{self, Solution};
+use itertools::Itertools;
 use launcher::{ExitCode, Result};
 
+use std::cmp::Reverse;
 use std::collections::{HashMap, VecDeque};
 use std::str::FromStr;
 
@@ -27,11 +29,11 @@ fn part1(machines: &[MachineConfiguration]) -> Result<usize> {
 }
 
 fn part2(machines: &[MachineConfiguration]) -> Result<usize> {
-    let presses = machines
-        .iter()
-        .map(solve_lp)
-        .map(|x| x as usize)
-        .sum::<usize>();
+    let mut presses = 0;
+    for machine in machines {
+        let fewest = fewest_joltage_presses(machine)?;
+        presses += fewest.ok_or("the buttons of a machine cannot set its joltage")?;
+    }
     Ok(presses)
 }
 
@@ -98,35 +100,48 @@ fn parse_indicators(s: &str) -> Result<usize> {
         .fold(0usize, |acc, ch| acc << 1 | if ch == '#' { 1 } else { 0 }))
 }
 
-fn solve_lp(config: &MachineConfiguration) -> f64 {
-    let num_goals = config.joltage.len();
-    let num_buttons = config.buttons.len();
+/// The fewest presses that bring every joltage counter to its level, if the buttons can do it.
+fn fewest_joltage_presses(config: &MachineConfiguration) -> Result<Option<usize>> {
+    // a button is pressed at most as many times as the lowest counter it feeds allows
+    let limit = |button: &[usize]| {
+        let counters = button.iter().map(|counter| config.joltage[*counter]);
+        i64::try_from(counters.min().unwrap_or(0))
+    };
+    // the presses that the equations leave open are tried one by one, and it is the last
+    // unknowns that stay open: so the buttons with the lowest limits go last
+    let mut buttons = Vec::new();
+    for button in &config.buttons {
+        buttons.push((limit(button)?, button));
+    }
+    buttons.sort_by_key(|(limit, _)| Reverse(*limit));
 
-    let rows = 2 * num_goals + num_buttons;
-    let cols = num_buttons + 1;
-
-    let mut matrix = vec![vec![0.0; cols]; rows];
-
-    for (j, row) in matrix.iter_mut().rev().take(num_buttons).enumerate() {
-        row[j] = -1.0;
+    // an equation for every counter: the presses of the buttons that feed it add up to its joltage
+    let mut equations = Vec::new();
+    for (counter, joltage) in config.joltage.iter().enumerate() {
+        let feeds = |(_, button): &(i64, &Vec<usize>)| i64::from(button.contains(&counter));
+        let presses = buttons.iter().map(feeds).collect::<Vec<_>>();
+        equations.push((presses, i64::try_from(*joltage)?));
     }
 
-    for (j, button) in config.buttons.iter().enumerate() {
-        for &i in button {
-            matrix[i][j] = 1.0;
-            matrix[i + num_goals][j] = -1.0;
+    // no total for presses below zero
+    let total = |presses: Vec<i64>| -> Option<usize> {
+        let presses = presses.into_iter().map(|count| usize::try_from(count).ok());
+        presses.sum()
+    };
+    match linear::solve_exact(&equations)? {
+        Solution::None => Ok(None),
+        Solution::Unique(presses) => Ok(linear::whole_numbers(&presses)?.and_then(total)),
+        Solution::Family(family) => {
+            let open = family.free().iter().map(|button| 0..=buttons[*button].0);
+            let mut fewest: Option<usize> = None;
+            for presses in open.multi_cartesian_product() {
+                if let Some(count) = family.whole_at(&presses)?.and_then(total) {
+                    fewest = Some(fewest.map_or(count, |fewest| fewest.min(count)));
+                }
+            }
+            Ok(fewest)
         }
     }
-
-    for i in 0..num_goals {
-        let val = config.joltage[i] as f64;
-        matrix[i][cols - 1] = val;
-        matrix[i + num_goals][cols - 1] = -val;
-    }
-
-    let obj_coeffs = vec![1.0; num_buttons];
-    let val = solve_ilp_bnb(matrix, &obj_coeffs);
-    val.round()
 }
 
 #[cfg(test)]
