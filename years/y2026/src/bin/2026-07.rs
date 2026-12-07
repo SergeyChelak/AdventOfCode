@@ -55,39 +55,14 @@ fn parse_line(value: &str) -> Result<InputElement> {
 }
 
 fn part1(input: &[InputElement]) -> Result<String> {
-    let mut map = HashMap::<&str, Instruction>::new();
-    input.iter().for_each(|(name, instr)| {
-        map.insert(name.as_str(), instr.clone());
-    });
-
-    let Some(p) = eval(&mut map, "SHOVEL") else {
-        return Err("Shovel not found".into());
-    };
-
-    Ok(format!("{},{}", p.x, p.y))
-}
-
-fn eval(map: &mut HashMap<&str, Instruction>, name: &str) -> Option<Point> {
-    let instr = map.get(name)?.clone();
-    match instr {
-        Instruction::Exact(p) => Some(p),
-        Instruction::Relative { offset, to } => {
-            let relative = eval(map, to.as_str())?;
-            let p = relative + offset;
-            *map.get_mut(name)? = Instruction::Exact(p);
-            Some(p)
-        }
-        Instruction::Between { a, b } => {
-            let a = eval(map, a.as_str())?;
-            let b = eval(map, b.as_str())?;
-            let p = (a + b) / 2;
-            *map.get_mut(name)? = Instruction::Exact(p);
-            Some(p)
-        }
-    }
+    solve(input, "SHOVEL")
 }
 
 fn part2(input: &[InputElement]) -> Result<String> {
+    solve(input, "X")
+}
+
+fn solve(input: &[InputElement], variable: &str) -> Result<String> {
     let equations = input
         .iter()
         .map(|(name, instr)| match instr {
@@ -114,8 +89,8 @@ fn part2(input: &[InputElement]) -> Result<String> {
         })
         .collect::<Vec<_>>();
 
-    let Some(&x) = indices.get("X") else {
-        return Err("X not found".into());
+    let Some(&x) = indices.get(variable) else {
+        return Err(format!("{variable} not found").into());
     };
 
     let coordinate = |axis: fn(&Point) -> Int| -> Result<Fraction> {
@@ -127,12 +102,12 @@ fn part2(input: &[InputElement]) -> Result<String> {
 
         solve_exact(&system)?
             .determined(x)
-            .ok_or_else(|| "X cannot be determined".into())
+            .ok_or_else(|| format!("{variable} cannot be determined").into())
     };
 
     let coordinates = [coordinate(|p| p.x)?, coordinate(|p| p.y)?];
     let Some(whole) = whole_numbers(&coordinates)? else {
-        return Err("X is not at whole coordinates".into());
+        return Err(format!("{variable} is not at whole coordinates").into());
     };
 
     Ok(format!("{},{}", whole[0], whole[1]))
