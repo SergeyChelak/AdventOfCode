@@ -1,13 +1,16 @@
 use std::{collections::HashMap, str::FromStr};
 
-use algo::Point2d;
+use algo::{
+    Point2d,
+    linear::{Fraction, Solution, solve_exact, whole_numbers},
+};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
     launcher::run("Day 7: Lava Flows", parse, part1, part2)
 }
 
-type Int = isize;
+type Int = i64;
 type Point = Point2d<Int>;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,8 +87,60 @@ fn eval(map: &mut HashMap<&str, Instruction>, name: &str) -> Option<Point> {
     }
 }
 
-fn part2(_input: &[InputElement]) -> Result<usize> {
-    Err("not solved yet".into())
+fn part2(input: &[InputElement]) -> Result<String> {
+    let equations = input
+        .iter()
+        .map(|(name, instr)| match instr {
+            Instruction::Exact(p) => (vec![(name, 1)], *p),
+            Instruction::Relative { offset, to } => (vec![(name, 1), (to, -1)], *offset),
+            Instruction::Between { a, b } => (vec![(name, 2), (a, -1), (b, -1)], Point::zero()),
+        })
+        .collect::<Vec<_>>();
+
+    let mut indices = HashMap::<&str, usize>::new();
+    for (name, _) in equations.iter().flat_map(|(terms, _)| terms) {
+        let next = indices.len();
+        indices.entry(name.as_str()).or_insert(next);
+    }
+
+    let rows = equations
+        .iter()
+        .map(|(terms, _)| {
+            let mut row = vec![0; indices.len()];
+            for (name, coefficient) in terms {
+                row[indices[name.as_str()]] += coefficient;
+            }
+            row
+        })
+        .collect::<Vec<_>>();
+
+    let Some(&x) = indices.get("X") else {
+        return Err("X not found".into());
+    };
+
+    let coordinate = |axis: fn(&Point) -> Int| -> Result<Fraction> {
+        let system = rows
+            .iter()
+            .zip(&equations)
+            .map(|(row, (_, value))| (row, axis(value)))
+            .collect::<Vec<_>>();
+
+        match solve_exact(&system)? {
+            Solution::None => Err("Instructions contradict each other".into()),
+            Solution::Unique(values) => Ok(values[x]),
+            Solution::Family(family) => {
+                let free = vec![Fraction::from_integer(0); family.free().len()];
+                Ok(family.at(&free)?[x])
+            }
+        }
+    };
+
+    let coordinates = [coordinate(|p| p.x)?, coordinate(|p| p.y)?];
+    let Some(whole) = whole_numbers(&coordinates)? else {
+        return Err("X is not at whole coordinates".into());
+    };
+
+    Ok(format!("{},{}", whole[0], whole[1]))
 }
 
 #[cfg(test)]
@@ -105,6 +160,18 @@ mod tests {
     fn parse_example_input() {
         let input = parse(EXAMPLE_INPUT).unwrap();
         assert_eq!(8, input.len());
+    }
+
+    #[test]
+    fn part2_finds_x_through_points_that_stay_unknown() {
+        let input = parse(
+            "M is at 10,20
+            M is between P and Q
+            N is between P and Q
+            X is +1,+2 from N",
+        )
+        .unwrap();
+        assert_eq!("11,22", part2(&input).unwrap());
     }
 
     #[test]
