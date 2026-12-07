@@ -80,7 +80,7 @@ fn eval(map: &mut HashMap<&str, Instruction>, name: &str) -> Option<Point> {
         Instruction::Between { a, b } => {
             let a = eval(map, a.as_str())?;
             let b = eval(map, b.as_str())?;
-            let p = Point::new((a.x + b.x) / 2, (a.y + b.y) / 2);
+            let p = (a + b) / 2;
             *map.get_mut(name)? = Instruction::Exact(p);
             Some(p)
         }

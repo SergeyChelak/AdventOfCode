@@ -1,5 +1,5 @@
 use std::fmt;
-use std::ops::{Add, AddAssign, Sub, SubAssign};
+use std::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign, Neg, Sub, SubAssign};
 use std::str::FromStr;
 
 use num_traits::{CheckedAdd, CheckedSub, One, Zero};
@@ -43,6 +43,15 @@ impl<T: Sub<Output = T>> Sub for Point2d<T> {
     }
 }
 
+/// The opposite shift, or the point mirrored in the origin: `-point`.
+impl<T: Neg<Output = T>> Neg for Point2d<T> {
+    type Output = Self;
+
+    fn neg(self) -> Self {
+        Self::new(-self.x, -self.y)
+    }
+}
+
 impl<T: AddAssign> AddAssign for Point2d<T> {
     fn add_assign(&mut self, other: Self) {
         self.x += other.x;
@@ -56,6 +65,54 @@ impl<T: SubAssign> SubAssign for Point2d<T> {
         self.y -= other.y;
     }
 }
+
+/// Every coordinate is multiplied by the number: `point * 2`.
+impl<T: Copy + Mul<Output = T>> Mul<T> for Point2d<T> {
+    type Output = Self;
+
+    fn mul(self, number: T) -> Self {
+        Self::new(self.x * number, self.y * number)
+    }
+}
+
+/// Every coordinate is divided by the number the way its type divides: `(a + b) / 2` is the middle
+/// between two points, with whole coordinates rounded towards zero.
+impl<T: Copy + Div<Output = T>> Div<T> for Point2d<T> {
+    type Output = Self;
+
+    fn div(self, number: T) -> Self {
+        Self::new(self.x / number, self.y / number)
+    }
+}
+
+impl<T: Copy + MulAssign> MulAssign<T> for Point2d<T> {
+    fn mul_assign(&mut self, number: T) {
+        self.x *= number;
+        self.y *= number;
+    }
+}
+
+impl<T: Copy + DivAssign> DivAssign<T> for Point2d<T> {
+    fn div_assign(&mut self, number: T) {
+        self.x /= number;
+        self.y /= number;
+    }
+}
+
+macro_rules! number_times_point {
+    ($($number:ty)*) => {$(
+        /// A number of a built-in type may stand first as well: `2 * point`.
+        impl Mul<Point2d<$number>> for $number {
+            type Output = Point2d<$number>;
+
+            fn mul(self, point: Point2d<$number>) -> Point2d<$number> {
+                point * self
+            }
+        }
+    )*};
+}
+
+number_times_point!(i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64);
 
 impl<T> Point2d<T>
 where
@@ -184,6 +241,42 @@ mod tests {
             Point2d::new(-3, 2).manhattan_distance(Point2d::new(1, -1)),
             7
         );
+    }
+
+    #[test]
+    fn point_is_multiplied_and_divided_by_a_number() {
+        let point = Point2d::<i64>::new(6, -9);
+        assert_eq!(point * 2, Point2d::new(12, -18));
+        assert_eq!(2 * point, Point2d::new(12, -18));
+        assert_eq!(point / 3, Point2d::new(2, -3));
+        assert_eq!(0.5 * Point2d::new(3.0, -1.0), Point2d::new(1.5, -0.5));
+        assert_eq!(3 * Point2d::<usize>::new(1, 2), Point2d::new(3, 6));
+    }
+
+    #[test]
+    fn point_is_scaled_in_place() {
+        let mut point = Point2d::new(6, -9);
+        point *= 2;
+        assert_eq!(point, Point2d::new(12, -18));
+        point /= 6;
+        assert_eq!(point, Point2d::new(2, -3));
+    }
+
+    #[test]
+    fn middle_and_reflection_are_written_as_formulas() {
+        let a = Point2d::<i32>::new(2, 10);
+        let b = Point2d::<i32>::new(8, -4);
+        let middle = (a + b) / 2;
+        assert_eq!(middle, Point2d::new(5, 3));
+        assert_eq!(2 * middle - a, b);
+    }
+
+    #[test]
+    fn minus_turns_a_point_into_the_opposite_one() {
+        let point = Point2d::new(3, -4);
+        assert_eq!(-point, Point2d::new(-3, 4));
+        assert_eq!(point + -point, Point2d::zero());
+        assert_eq!(-Point2d::new(1.5, 0.0), Point2d::new(-1.5, 0.0));
     }
 
     #[test]
