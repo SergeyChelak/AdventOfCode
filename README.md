@@ -42,6 +42,13 @@ cargo aoc input    # download the input of the day
 cargo aoc check    # run all solved days (or those of one year: cargo aoc check 2017) and compare the answers
 ```
 
+`run` and `test` have short forms, as in cargo itself:
+
+```
+cargo aoc r 2017 5
+cargo aoc t
+```
+
 ## How a day looks
 
 ```rust

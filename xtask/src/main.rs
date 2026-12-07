@@ -22,13 +22,13 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 const USAGE: &str = "usage: cargo aoc [COMMAND]
 
-  run   [YEAR DAY]   run a day and compare its answers with the accepted ones (the default)
-  test  [YEAR DAY]   run the tests of a day
-  save  [YEAR DAY]   run a day and keep its answers as the accepted ones
-  input [YEAR DAY]   download the input of a day
-  new   [YEAR DAY]   create a day from the template, download its input, make it current;
-                     without YEAR DAY it is the day after the current one
-  check [YEAR]       run all solved days, or those of a year, and compare the answers
+  run, r  [YEAR DAY]   run a day and compare its answers with the accepted ones (the default)
+  test, t [YEAR DAY]   run the tests of a day
+  save    [YEAR DAY]   run a day and keep its answers as the accepted ones
+  input   [YEAR DAY]   download the input of a day
+  new     [YEAR DAY]   create a day from the template, download its input, make it current;
+                       without YEAR DAY it is the day after the current one
+  check   [YEAR]       run all solved days, or those of a year, and compare the answers
 
 Without YEAR DAY a command works with the current day, kept in xtask/aoc.toml.";
 
@@ -52,8 +52,8 @@ fn execute(args: &[String]) -> Result<bool> {
         None => ("run", args),
     };
     match command {
-        "run" => runner::run(&project, chosen(&project, args)?),
-        "test" => runner::test(&project, chosen(&project, args)?),
+        "run" | "r" => runner::run(&project, chosen(&project, args)?),
+        "test" | "t" => runner::test(&project, chosen(&project, args)?),
         "save" => runner::save(&project, chosen(&project, args)?),
         "input" => site::download_input(&project, chosen(&project, args)?).map(|()| true),
         "new" => create::new_day(&project, args).map(|()| true),
