@@ -5,16 +5,17 @@ fn main() -> ExitCode {
 }
 
 type Input = Vec<String>;
+type Output = usize;
 
 fn parse(input: &str) -> Result<Input> {
     Ok(input.lines().map(str::to_string).collect())
 }
 
-fn part1(_input: &[String]) -> Result<usize> {
+fn part1(_input: &Input) -> Result<Output> {
     Err("not solved yet".into())
 }
 
-fn part2(_input: &[String]) -> Result<usize> {
+fn part2(_input: &Input) -> Result<Output> {
     Err("not solved yet".into())
 }
 
@@ -22,13 +23,12 @@ fn part2(_input: &[String]) -> Result<usize> {
 mod tests {
     use super::*;
 
-    const EXAMPLE: &str = "";
-
     #[test]
     fn example() -> Result<()> {
-        let input = parse(EXAMPLE)?;
-        assert_eq!(part1(&input)?, 0);
-        assert_eq!(part2(&input)?, 0);
         Ok(())
+    }
+
+    fn make_test_input() -> Result<Input> {
+        todo!()
     }
 }
