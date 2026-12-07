@@ -27,6 +27,18 @@ pub enum Solution<T> {
     Family(Family<T>),
 }
 
+impl<T: Scalar> Solution<T> {
+    /// The value the unknown has in every solution, or `None` if there is no such value: nothing
+    /// satisfies the equations, the solutions differ in the unknown, or there is no such unknown.
+    pub fn determined(&self, unknown: usize) -> Option<T> {
+        match self {
+            Self::None => None,
+            Self::Unique(values) => values.get(unknown).copied(),
+            Self::Family(family) => family.determined(unknown),
+        }
+    }
+}
+
 /// Solves equations in real numbers.
 ///
 /// Rounding makes exact zeros rare, so a number counts as zero when it is a billion times smaller
@@ -120,6 +132,19 @@ impl<T: Scalar> Family<T> {
             solution[dependent.unknown] = value.ok_or(LinearError::Overflow)?;
         }
         Ok(solution)
+    }
+
+    /// The value the unknown has in every solution of the family, or `None` if the solutions differ
+    /// in it: the unknown is free or follows from a free one. See also [`Solution::determined`].
+    pub fn determined(&self, unknown: usize) -> Option<T> {
+        let follows = |dependent: &&Dependent<T>| dependent.unknown == unknown;
+        let dependent = self.dependent.iter().find(follows)?;
+        let ignored = |coefficient: &T| coefficient.weight(T::ZERO) == 0.0;
+        dependent
+            .coefficients
+            .iter()
+            .all(ignored)
+            .then_some(dependent.constant)
     }
 
     fn check_count(&self, found: usize) -> Result<(), LinearError> {
@@ -259,10 +284,18 @@ fn eliminate<T: Scalar>(
     let free: Vec<usize> = (0..unknowns)
         .filter(|unknown| !expressed.contains(unknown))
         .collect();
+    // what rounding left of a free unknown in a row is not a dependence on it
+    let coefficient = |row: &Vec<T>, free: usize| {
+        if row[free].weight(tolerances[free]) > 0.0 {
+            row[free]
+        } else {
+            T::ZERO
+        }
+    };
     let dependent = expressed.iter().zip(&rows).map(|(unknown, row)| Dependent {
         unknown: *unknown,
         constant: row[unknowns],
-        coefficients: free.iter().map(|free| row[*free]).collect(),
+        coefficients: free.iter().map(|free| coefficient(row, *free)).collect(),
     });
     Ok(Solution::Family(Family {
         unknowns,
@@ -467,6 +500,32 @@ mod tests {
     }
 
     #[test]
+    fn an_unknown_can_be_determined_while_others_stay_free() {
+        // x + y + z = 6, x + y - z = 2: z = 2, y is free, x = 4 - y
+        let solution = solve_exact(&[([1, 1, 1], 6), ([1, 1, -1], 2)]).unwrap();
+        assert!(matches!(solution, Solution::Family(_)));
+        assert_eq!(solution.determined(2), Some(fraction(2, 1)));
+        assert_eq!(solution.determined(0), None);
+        assert_eq!(solution.determined(1), None);
+        assert_eq!(solution.determined(3), None);
+    }
+
+    #[test]
+    fn the_only_solution_determines_every_unknown() {
+        // 2x + 3y = 7, x - y = 1
+        let solution = solve_exact(&[([2, 3], 7), ([1, -1], 1)]).unwrap();
+        assert_eq!(solution.determined(0), Some(fraction(2, 1)));
+        assert_eq!(solution.determined(1), Some(fraction(1, 1)));
+        assert_eq!(solution.determined(2), None);
+    }
+
+    #[test]
+    fn contradicting_equations_determine_nothing() {
+        let solution = solve_exact(&[([1, 1], 3), ([2, 2], 7)]).unwrap();
+        assert_eq!(solution.determined(0), None);
+    }
+
+    #[test]
     fn real_numbers_are_solved_within_rounding() {
         // 0.1x + 0.2y = 0.5, 3x - y = 1
         let solution = solve(&[([0.1, 0.2], 0.5), ([3.0, -1.0], 1.0)]).unwrap();
@@ -483,6 +542,18 @@ mod tests {
         assert!(matches!(solve(&same_line), Ok(Solution::Family(_))));
         let parallel = [([0.3, 0.7], 1.1), ([0.03, 0.07], 0.12)];
         assert_eq!(solve(&parallel), Ok(Solution::None));
+    }
+
+    #[test]
+    fn rounding_does_not_hide_a_determined_unknown() {
+        // 0.1x + 0.7y + z = 2.8, 0.3x + 2.1y + 0.5z = 3.4: z = 2, y is free, x = 8 - 7y;
+        // the second equation has the x and y of the first one multiplied by 3, which no float does exactly
+        let solution = solve(&[([0.1, 0.7, 1.0], 2.8), ([0.3, 2.1, 0.5], 3.4)]).unwrap();
+        assert!(matches!(solution, Solution::Family(_)));
+        let z = solution.determined(2).unwrap();
+        assert!((z - 2.0).abs() < 1e-12);
+        assert_eq!(solution.determined(0), None);
+        assert_eq!(solution.determined(1), None);
     }
 
     #[test]

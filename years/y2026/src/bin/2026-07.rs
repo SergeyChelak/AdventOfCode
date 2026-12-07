@@ -2,7 +2,7 @@ use std::{collections::HashMap, str::FromStr};
 
 use algo::{
     Point2d,
-    linear::{Fraction, Solution, solve_exact, whole_numbers},
+    linear::{Fraction, solve_exact, whole_numbers},
 };
 use launcher::{ExitCode, Result};
 
@@ -125,14 +125,9 @@ fn part2(input: &[InputElement]) -> Result<String> {
             .map(|(row, (_, value))| (row, axis(value)))
             .collect::<Vec<_>>();
 
-        match solve_exact(&system)? {
-            Solution::None => Err("Instructions contradict each other".into()),
-            Solution::Unique(values) => Ok(values[x]),
-            Solution::Family(family) => {
-                let free = vec![Fraction::from_integer(0); family.free().len()];
-                Ok(family.at(&free)?[x])
-            }
-        }
+        solve_exact(&system)?
+            .determined(x)
+            .ok_or_else(|| "X cannot be determined".into())
     };
 
     let coordinates = [coordinate(|p| p.x)?, coordinate(|p| p.y)?];
@@ -172,6 +167,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!("11,22", part2(&input).unwrap());
+    }
+
+    #[test]
+    fn part2_refuses_x_that_is_not_determined() {
+        let input = parse("X is +1,+2 from N").unwrap();
+        assert!(part2(&input).is_err());
     }
 
     #[test]
