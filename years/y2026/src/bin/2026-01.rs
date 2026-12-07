@@ -1,40 +1,31 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
-
-use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 1: Dusty Shed", parse, part1, part2)
 }
 
 type Int = u32;
-type FreqMap = HashMap<Int, usize>;
 
 fn parse(input: &str) -> Result<Vec<Int>> {
     Ok(parsing::lines(input)?)
 }
 
 fn part1(numbers: &[Int]) -> Result<Int> {
-    solve(numbers, |map| map.iter().max_by_key(|x| *x.1).map(|x| *x.0))
+    Ok(by_frequency(numbers)?.iter().take(3).product())
 }
 
 fn part2(numbers: &[Int]) -> Result<Int> {
-    solve(numbers, |map| map.iter().min_by_key(|x| *x.1).map(|x| *x.0))
+    Ok(by_frequency(numbers)?.iter().rev().take(3).product())
 }
 
-fn solve(numbers: &[Int], search: impl Fn(&FreqMap) -> Option<Int>) -> Result<Int> {
-    let mut map = FreqMap::new();
-    numbers.iter().for_each(|x| {
-        let entry = map.entry(*x).or_default();
-        *entry += 1;
-    });
-
-    let mut result = 1;
-    for _ in 0..3 {
-        let k = search(&map).ok_or("fewer than three different numbers")?;
-        result *= k;
-        map.remove(&k);
+fn by_frequency(numbers: &[Int]) -> Result<Vec<Int>> {
+    let frequencies = numbers.iter().copied().collect::<Counter<_>>();
+    let ranked = frequencies.most_common();
+    if ranked.len() < 3 {
+        return Err("fewer than three different numbers".into());
     }
-    Ok(result)
+    Ok(ranked.into_iter().map(|(number, _)| *number).collect())
 }
 
 #[cfg(test)]

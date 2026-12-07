@@ -1,3 +1,4 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -15,7 +16,7 @@ impl RoomCode {
         let (room, checksum) = parsing::pair(s, '[')?;
         let checksum = checksum.strip_suffix(']').ok_or("there is no ']'")?;
         let (name, sector_id) = room.rsplit_once('-').ok_or("there is no '-'")?;
-        // the checksum counts letters by their distance from `a`
+        // a name is decrypted by rotating letters from `a` to `z`
         if name
             .chars()
             .any(|ch| ch.is_alphabetic() && !ch.is_ascii_lowercase())
@@ -29,33 +30,18 @@ impl RoomCode {
         })
     }
 
-    #[allow(clippy::needless_range_loop)]
     fn calc_checksum(&self) -> String {
-        let mut freq = [0i32; 26];
-        let offset = b'a' as usize;
-        for ch in self.encrypted_name.chars() {
-            if !ch.is_alphabetic() {
-                continue;
-            }
-            let index = ch as u8 as usize - offset;
-            freq[index] += 1;
-        }
-        let mut char_data: Vec<(usize, i32)> = Vec::new();
-        for i in 0..freq.len() {
-            let val = freq[i];
-            if val == 0 {
-                continue;
-            }
-            char_data.push((i, val));
-        }
-        char_data.sort_by(|(a_code, a_freq), (b_code, b_freq)| {
-            b_freq.cmp(a_freq).then(a_code.cmp(b_code))
-        });
-        char_data
+        let letters = self
+            .encrypted_name
+            .chars()
+            .filter(|ch| ch.is_alphabetic())
+            .collect::<Counter<_>>();
+        letters
+            .most_common()
             .iter()
             .take(5)
-            .map(|(chr, _)| (chr + offset) as u8 as char)
-            .collect::<String>()
+            .map(|(ch, _)| **ch)
+            .collect()
     }
 
     fn is_valid_checksum(&self) -> bool {

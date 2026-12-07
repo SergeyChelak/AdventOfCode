@@ -1,7 +1,5 @@
-use algo::HyperPoint;
+use algo::{Counter, HyperPoint};
 use launcher::{ExitCode, Result};
-
-use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 8: Playground", parse, part1, part2)
@@ -35,14 +33,13 @@ fn largest_chains_product(points: &[Point], connections: usize) -> usize {
     }
 
     // calc chain's sizes
-    let mut size_map = HashMap::new();
-    engine.chain_mapping.iter().for_each(|x| {
-        let entry = size_map.entry(*x).or_insert(0usize);
-        *entry += 1;
-    });
-    let mut arr = size_map.values().collect::<Vec<_>>();
-    arr.sort();
-    arr.into_iter().rev().take(3).product::<usize>()
+    let sizes = engine.chain_mapping.iter().collect::<Counter<_>>();
+    sizes
+        .most_common()
+        .iter()
+        .take(3)
+        .map(|(_, size)| size)
+        .product()
 }
 
 fn part2(points: &[Point]) -> Result<Int> {

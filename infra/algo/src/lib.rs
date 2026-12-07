@@ -12,6 +12,9 @@ pub use interval::*;
 pub mod bounds;
 pub use bounds::*;
 
+pub mod counter;
+pub use counter::*;
+
 pub mod graph;
 pub use graph::*;
 

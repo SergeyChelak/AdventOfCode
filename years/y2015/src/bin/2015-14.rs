@@ -1,7 +1,7 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
 
 use std::cmp::Ordering;
-use std::collections::HashMap;
 use std::str::FromStr;
 
 fn main() -> ExitCode {
@@ -65,7 +65,7 @@ fn part1(race: &Race) -> Result<i32> {
 }
 
 fn part2(race: &Race) -> Result<usize> {
-    let mut scores: HashMap<String, usize> = HashMap::new();
+    let mut scores = Counter::new();
     for i in 1..=race.duration {
         let mut score = 0;
         let mut best: Vec<String> = Vec::new();
@@ -83,16 +83,12 @@ fn part2(race: &Race) -> Result<usize> {
                 _ => {}
             }
         }
-        for name in best.iter() {
-            let total = scores.get(name).unwrap_or(&0);
-            let total = 1 + *total;
-            scores.insert(name.clone(), total);
-        }
+        scores.extend(best);
     }
     scores
-        .values()
+        .iter()
+        .map(|(_, score)| score)
         .max()
-        .copied()
         .ok_or("no reindeer has a point".into())
 }
 

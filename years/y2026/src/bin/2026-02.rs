@@ -1,3 +1,4 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -20,12 +21,12 @@ fn calc_distance(ptr: &mut usize, target: u8) -> usize {
     }
 }
 
-type FrequencyMap = HashMap<u8, usize>;
+type FrequencyMap = Counter<u8>;
 type DestinationMap = HashMap<Target, Destination>;
 
 fn make_destination_map(freq_map: &FrequencyMap) -> DestinationMap {
     let mut dist_map = HashMap::new();
-    for instr in freq_map.keys() {
+    for (instr, _) in freq_map.iter() {
         for p in 0..PATTERN_LEN {
             let mut ptr = p;
             let d = calc_distance(&mut ptr, *instr);
@@ -82,11 +83,7 @@ fn part1(targets: &[u8]) -> Result<usize> {
 }
 
 fn part2(targets: &[u8]) -> Result<usize> {
-    let mut freq_map = FrequencyMap::new();
-    for instr in targets.iter() {
-        let entry = freq_map.entry(*instr).or_default();
-        *entry += 1;
-    }
+    let mut freq_map = targets.iter().copied().collect::<FrequencyMap>();
 
     let dist_map = make_destination_map(&freq_map);
 
@@ -96,7 +93,7 @@ fn part2(targets: &[u8]) -> Result<usize> {
         let mut selected: Option<Selection> = None;
 
         let mut best = 0;
-        for target in freq_map.keys() {
+        for (target, _) in freq_map.iter() {
             let key = Target {
                 target: *target,
                 position: row,
@@ -122,11 +119,7 @@ fn part2(targets: &[u8]) -> Result<usize> {
         total += sel.destination.distance;
         row = sel.destination.position;
 
-        let entry = freq_map.entry(sel.target).or_default();
-        *entry = entry.saturating_sub(1);
-        if *entry == 0 {
-            freq_map.remove(&sel.target);
-        }
+        freq_map.remove(&sel.target, 1);
     }
 
     Ok(total)

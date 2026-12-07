@@ -1,3 +1,4 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -72,7 +73,7 @@ impl Key {
 }
 
 type Memo = HashMap<Key, [usize; 2]>;
-type FrequencyMap = HashMap<usize, usize>;
+type FrequencyMap = Counter<usize>;
 
 fn make_frequency_map() -> FrequencyMap {
     let mut f_map = FrequencyMap::new();
@@ -80,7 +81,7 @@ fn make_frequency_map() -> FrequencyMap {
         for val2 in [1, 2, 3] {
             for val3 in [1, 2, 3] {
                 let key = val3 + val2 + val1;
-                *f_map.entry(key).or_default() += 1;
+                f_map.inc(key);
             }
         }
     }
@@ -110,7 +111,7 @@ fn simulate_21(
         return *result;
     }
 
-    for (val, times) in frequency_map {
+    for (val, times) in frequency_map.iter() {
         let (f, s) = match idx {
             0 => (&first.moved_by(*val), second),
             1 => (first, &second.moved_by(*val)),

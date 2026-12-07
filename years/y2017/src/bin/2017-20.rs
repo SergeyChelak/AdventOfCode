@@ -1,6 +1,6 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
 
-use std::collections::HashMap;
 use std::str::FromStr;
 
 fn main() -> ExitCode {
@@ -89,16 +89,9 @@ fn part1(particles: &[Particle]) -> Result<usize> {
 fn part2(particles: &[Particle]) -> Result<usize> {
     let mut particles = particles.to_vec();
     for _ in 0..1000 {
-        let mut pos_map: HashMap<Value3d, usize> = HashMap::new();
-        particles.iter_mut().for_each(|p| {
-            p.teak();
-            let count = pos_map.entry(p.position).or_default();
-            *count += 1;
-        });
-        particles.retain(|p| {
-            let count = pos_map.get(&p.position).unwrap_or(&0);
-            *count < 2
-        });
+        particles.iter_mut().for_each(Particle::teak);
+        let positions = particles.iter().map(|p| p.position).collect::<Counter<_>>();
+        particles.retain(|p| positions.get(&p.position) < 2);
     }
     Ok(particles.len())
 }

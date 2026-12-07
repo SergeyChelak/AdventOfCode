@@ -1,4 +1,4 @@
-use algo::{Bounds, Direction, Direction8, Point2d};
+use algo::{Bounds, Counter, Direction, Direction8, Point2d};
 use launcher::{ExitCode, Result};
 
 use std::collections::{HashMap, HashSet};
@@ -85,7 +85,7 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
     ];
 
     let mut attempt = HashMap::<Point, Point>::new();
-    let mut point_count = HashMap::<Point, usize>::new();
+    let mut point_count = Counter::new();
 
     let mut result = HashSet::new();
 
@@ -109,7 +109,7 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
             }
         }
         if let Some(d) = destination {
-            *point_count.entry(d).or_insert(0) += 1;
+            point_count.inc(d);
             attempt.insert(*p, d);
         } else {
             result.insert(*p);
@@ -121,7 +121,7 @@ fn simulate_step(positions: &HashSet<Point>, step: usize) -> Option<HashSet<Poin
     }
 
     for (from, to) in attempt.into_iter() {
-        if *point_count.get(&to).expect("missing mapping") == 1 {
+        if point_count.get(&to) == 1 {
             result.insert(to);
         } else {
             result.insert(from);

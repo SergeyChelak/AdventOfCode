@@ -1,6 +1,5 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
-
-use std::collections::HashMap;
 
 fn main() -> ExitCode {
     launcher::run("Day 1: Historian Hysteria", parse, part1, part2)
@@ -43,15 +42,10 @@ fn part1(lists: &Lists) -> Result<u32> {
 }
 
 fn part2(lists: &Lists) -> Result<Int> {
-    let mut times = HashMap::<Int, usize>::new();
-    for x in &lists.list_b {
-        let entry = times.entry(*x).or_insert(0);
-        *entry += 1;
-    }
+    let times = lists.list_b.iter().copied().collect::<Counter<_>>();
     let mut sum = 0;
     for x in &lists.list_a {
-        let rate = *times.get(x).unwrap_or(&0);
-        sum += *x * rate as Int
+        sum += *x * times.get(x) as Int
     }
     Ok(sum)
 }

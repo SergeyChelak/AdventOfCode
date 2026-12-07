@@ -1,3 +1,4 @@
+use algo::Counter;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -55,51 +56,39 @@ fn part2(instructions: &Instructions) -> Result<usize> {
 }
 
 struct State {
-    frequencies: [usize; 256],
-    pairs: HashMap<[char; 2], usize>,
+    frequencies: Counter<char>,
+    pairs: Counter<[char; 2]>,
 }
 
 impl State {
     fn with(template: &Chars) -> Self {
-        let mut frequencies = [0usize; 256];
-        template.iter().for_each(|ch| frequencies[ch_idx(*ch)] += 1);
-        let mut pairs = HashMap::new();
-        for w in template.windows(2) {
-            *pairs.entry([w[0], w[1]]).or_insert(0) += 1;
-        }
+        let frequencies = template.iter().copied().collect();
+        let pairs = template.windows(2).map(|w| [w[0], w[1]]).collect();
         Self { pairs, frequencies }
     }
 
     fn delta(&self) -> usize {
-        let max_fr = self.frequencies.iter().max().unwrap();
-        let min_fr = self
-            .frequencies
-            .iter()
-            .filter(|val| **val > 0)
-            .min()
-            .unwrap();
+        let elements = self.frequencies.most_common();
+        let (_, max_fr) = elements.first().unwrap();
+        let (_, min_fr) = elements.last().unwrap();
         max_fr - min_fr
     }
 
     fn next(&mut self, rules: &Rules) {
-        let mut next_pairs = HashMap::new();
+        let mut next_pairs = Counter::new();
 
         for (pair, count) in self.pairs.iter() {
-            assert!(self.frequencies[ch_idx(pair[0])] > 0);
-            assert!(self.frequencies[ch_idx(pair[1])] > 0);
+            assert!(self.frequencies.get(&pair[0]) > 0);
+            assert!(self.frequencies.get(&pair[1]) > 0);
 
             let Some(ch) = rules.get(pair) else {
-                *next_pairs.entry(*pair).or_default() += count;
+                next_pairs.add(*pair, count);
                 continue;
             };
-            *next_pairs.entry([pair[0], *ch]).or_default() += count;
-            *next_pairs.entry([*ch, pair[1]]).or_default() += count;
-            self.frequencies[ch_idx(*ch)] += count;
+            next_pairs.add([pair[0], *ch], count);
+            next_pairs.add([*ch, pair[1]], count);
+            self.frequencies.add(*ch, count);
         }
         self.pairs = next_pairs;
     }
-}
-
-fn ch_idx(ch: char) -> usize {
-    ch as u8 as usize
 }

@@ -1,7 +1,6 @@
-use algo::Point2d;
+use algo::{Counter, Point2d};
 use launcher::{ExitCode, Result};
 
-use std::collections::HashMap;
 use std::str::FromStr;
 
 fn main() -> ExitCode {
@@ -41,24 +40,23 @@ fn part2(lines: &[Line]) -> Result<usize> {
 }
 
 fn calculate(lines: &[Line], crit: impl Fn(&Line) -> bool) -> usize {
-    let mut area = HashMap::<Point, usize>::new();
+    let mut area = Counter::new();
     for line in lines.iter() {
         if crit(line) {
             fill(&mut area, line);
         }
     }
-    area.values().filter(|x| **x > 1).count()
+    area.iter().filter(|(_, lines)| *lines > 1).count()
 }
 
-fn fill(area: &mut HashMap<Point, usize>, line: &Line) {
+fn fill(area: &mut Counter<Point>, line: &Line) {
     let dx = line.end.x - line.begin.x;
     let dy = line.end.y - line.begin.y;
     let steps = dx.abs().max(dy.abs());
     let delta = Point::new(dx.signum(), dy.signum());
     let mut p = line.begin;
     for _ in 0..=steps {
-        let entry = area.entry(p).or_default();
-        *entry += 1;
+        area.inc(p);
         p += delta;
     }
 }
