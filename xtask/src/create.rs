@@ -18,6 +18,9 @@ launcher.workspace = true
 
 /// Creates the day named in the arguments, or the one after the current day, and makes
 /// it current. Nothing that exists is overwritten.
+///
+/// What comes from the site is asked for first: a day whose input cannot be downloaded
+/// is not created, and nothing changes.
 pub fn new_day(project: &Project, args: &[String]) -> Result<()> {
     let puzzle = match args {
         [] => next(pointer::read(project)?)?,
@@ -28,6 +31,19 @@ pub fn new_day(project: &Project, args: &[String]) -> Result<()> {
     if source.exists() {
         return Err(format!("{} already exists", project.shown(&source)).into());
     }
+
+    let input_file = project.input(puzzle);
+    let input = if input_file.exists() {
+        None
+    } else {
+        let input = site::input(project, puzzle)
+            .map_err(|error| format!("{puzzle} is not created: {error}"))?;
+        Some(input)
+    };
+    let title = site::title(puzzle).unwrap_or_else(|error| {
+        println!("the title is not fetched ({error}), put it in by hand");
+        format!("Day {}", puzzle.day)
+    });
 
     let manifest = project.year_folder(puzzle.year).join("Cargo.toml");
     if let Some(folder) = source.parent() {
@@ -41,15 +57,11 @@ pub fn new_day(project: &Project, args: &[String]) -> Result<()> {
         println!("{} created", project.shown(&manifest));
     }
 
-    let title = site::title(puzzle).unwrap_or_else(|error| {
-        println!("the title is not fetched ({error}), put it in by hand");
-        format!("Day {}", puzzle.day)
-    });
     std::fs::write(&source, day_source(&title))?;
     println!("{} created: {title}", project.shown(&source));
-
-    if let Err(error) = site::download_input(project, puzzle) {
-        println!("the input is not downloaded: {error}");
+    match input {
+        Some(input) => site::keep_input(project, puzzle, &input)?,
+        None => println!("{} is already there", project.shown(&input_file)),
     }
     pointer::write(project, puzzle)?;
     println!("the current day is {puzzle}");
