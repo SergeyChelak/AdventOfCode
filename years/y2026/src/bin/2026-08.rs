@@ -56,27 +56,34 @@ fn part1(input: &Input) -> Result<Output> {
     Ok(password(&input.seed, input.start, input.length))
 }
 
-fn part2(_input: &Input) -> Result<Output> {
-    Err("not solved yet".into())
+fn part2(input: &Input) -> Result<Output> {
+    Ok(password(
+        &input.seed,
+        input.start + 100000000000000,
+        input.length,
+    ))
 }
 
 fn password(seed: &str, start: usize, length: usize) -> String {
-    assert!(seed.len() < 2 * start);
+    let chars = seed.chars().collect::<Vec<_>>();
+    (0..length).map(|i| get_char(&chars, i + start)).collect()
+}
 
-    let mut buffer = Vec::<char>::with_capacity(2 * start);
-    buffer.extend(seed.chars());
+fn get_char(seed: &[char], index: usize) -> char {
+    let len = seed.len();
+    let mut position = index;
 
-    let mut counter = 0usize;
-    while buffer.len() < start + length + 1 {
-        for idx in (counter..2 * counter + 1).rev() {
-            buffer.push(buffer[idx]);
-        }
-        counter += 1;
+    while position > len {
+        // N * (N + 1) >= q
+        // (N - 1) * N / 2 <= q - 1
+        // (2N - 1)^2 <= 8 * q - 7
+        let q = position - len;
+        let n = ((8 * q - 7).isqrt() + 1) / 2;
+        let k = q - n * (n - 1) / 2;
+        position = 2 * n - k;
     }
 
-    let start = start - 1;
-
-    buffer[start..start + length].iter().collect::<String>()
+    seed[position - 1]
 }
 
 #[cfg(test)]
@@ -85,8 +92,14 @@ mod tests {
 
     #[test]
     fn example1() {
-        let pass = password("abcde", 60, 8);
-        assert_eq!(pass, "dceacbed");
+        let input = make_test_input().unwrap();
+        assert_eq!(part1(&input).unwrap(), "dceacbed");
+    }
+
+    #[test]
+    fn example2() {
+        let input = make_test_input().unwrap();
+        assert_eq!(part2(&input).unwrap(), "edebcaac");
     }
 
     #[test]
