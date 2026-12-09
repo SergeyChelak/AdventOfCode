@@ -15,7 +15,22 @@ fn parse(input: &str) -> Result<Input> {
 }
 
 fn part1(input: &Input) -> Result<Output> {
-    let mut grid = input.clone();
+    let grid = deduce_missing_points(input.clone());
+    Ok(print_cost(&grid))
+}
+
+fn part2(input: &Input) -> Result<Output> {
+    let mut grid = deduce_missing_points(input.clone());
+    build_circuit(&mut grid);
+    Ok(print_cost(&grid))
+}
+
+fn build_circuit(grid: &mut Input) {
+    todo!()
+}
+
+fn deduce_missing_points(grid: Input) -> Input {
+    let mut grid = grid;
 
     let mut next = Vec::<(Point2d<i32>, char)>::new();
     loop {
@@ -32,7 +47,7 @@ fn part1(input: &Input) -> Result<Output> {
                 grid.get(point.right()),
             );
 
-            if let Some(deduced) = infere(up, down, left, right) {
+            if let Some(deduced) = inference(up, down, left, right) {
                 next.push((point, deduced));
             }
         }
@@ -46,10 +61,10 @@ fn part1(input: &Input) -> Result<Output> {
         }
     }
 
-    Ok(print_cost(&grid))
+    grid
 }
 
-fn infere(
+fn inference(
     up: Option<&char>,
     down: Option<&char>,
     left: Option<&char>,
@@ -114,10 +129,6 @@ fn base_cost(ch: char) -> usize {
         'J' => 13,
         _ => 0,
     }
-}
-
-fn part2(_input: &Input) -> Result<Output> {
-    Err("not solved yet".into())
 }
 
 #[cfg(test)]
