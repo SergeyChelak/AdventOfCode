@@ -1,6 +1,6 @@
-use std::ops::IndexMut;
+use std::collections::HashMap;
 
-use algo::{Grid, Point2d};
+use algo::{Counter, Direction, Grid, Point2d, search::reachable};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -9,6 +9,7 @@ fn main() -> ExitCode {
 
 type Input = Grid<char>;
 type Output = usize;
+type Point = Point2d<i32>;
 
 fn parse(input: &str) -> Result<Input> {
     Ok(Grid::from_rows(input.lines().map(|s| s.trim().chars()))?)
@@ -20,101 +21,121 @@ fn part1(input: &Input) -> Result<Output> {
 }
 
 fn part2(input: &Input) -> Result<Output> {
-    let mut grid = deduce_missing_points(input.clone());
-    build_circuit(&mut grid);
+    let grid = build_circuit(input.clone());
+    if grid.cells().any(|ch| *ch == '.') {
+        return Err("Not found".into());
+    }
     Ok(print_cost(&grid))
 }
 
-fn build_circuit(grid: &mut Input) {
-    todo!()
-}
-
-fn deduce_missing_points(grid: Input) -> Input {
-    let mut grid = grid;
-
-    let mut next = Vec::<(Point2d<i32>, char)>::new();
-    loop {
-        next.clear();
-        for point in grid.points() {
-            if grid.get(point).cloned() != Some('.') {
-                continue;
-            }
-
-            let (up, down, left, right) = (
-                grid.get(point.up()),
-                grid.get(point.down()),
-                grid.get(point.left()),
-                grid.get(point.right()),
-            );
-
-            if let Some(deduced) = inference(up, down, left, right) {
-                next.push((point, deduced));
-            }
-        }
-
-        if next.is_empty() {
-            break;
-        }
-
-        for (point, ch) in next.iter() {
-            *grid.index_mut(*point) = *ch;
-        }
-    }
-
+fn deduce_missing_points(mut grid: Input) -> Input {
+    while repair(&mut grid, |_, _| true) {}
     grid
 }
 
-fn inference(
-    up: Option<&char>,
-    down: Option<&char>,
-    left: Option<&char>,
-    right: Option<&char>,
-) -> Option<char> {
-    let cast = |ch: Option<&char>| -> char { *ch.unwrap_or(&'#') };
+fn build_circuit(mut grid: Input) -> Input {
+    let traces = grid.cells().filter(|ch| **ch != '#').count();
+    loop {
+        grid = deduce_missing_points(grid);
 
-    let up = cast(up);
-    let down = cast(down);
-    let left = cast(left);
-    let right = cast(right);
+        let pieces = trace_pieces(&grid);
+        let lengths = pieces.values().collect::<Counter<_>>();
+        let closes_early = |point: Point, shape: char| {
+            let Some(ends) = connections(shape) else {
+                return false;
+            };
+            match ends.map(|direction| pieces.get(&point.step(direction))) {
+                [Some(first), Some(second)] if first == second => {
+                    let outside = pieces.get(&point) != Some(first);
+                    lengths.get(&first) + usize::from(outside) != traces
+                }
+                _ => false,
+            }
+        };
 
-    if "FL-".contains(left) && "J7-".contains(right) || "J-L#".contains(up) && "F-7#".contains(down)
-    {
-        return Some('-');
+        if !repair(&mut grid, |point, shape| !closes_early(point, shape)) {
+            return grid;
+        }
     }
-
-    if "F7|".contains(up) && "JL|".contains(down) || "7J#|".contains(left) && "#|FL".contains(right)
-    {
-        return Some('|');
-    }
-
-    if "FL-".contains(left) && "JL|".contains(down) || "FL|#".contains(right) && "JL-#".contains(up)
-    {
-        return Some('7');
-    }
-
-    if "|JL".contains(down) && "7-J".contains(right) || "-JL#".contains(up) && "7|J#".contains(left)
-    {
-        return Some('F');
-    }
-
-    if "7F|".contains(up) && "-J7".contains(right) || "7F-#".contains(down) && "|J7#".contains(left)
-    {
-        return Some('L');
-    }
-
-    if "FL-".contains(left) && "|7F".contains(up) || "FL|#".contains(right) && "-7F#".contains(down)
-    {
-        return Some('J');
-    }
-
-    None
 }
 
-fn print_cost(grid: &Grid<char>) -> usize {
+fn trace_pieces(grid: &Input) -> HashMap<Point, Point> {
+    let joined = |&point: &Point| {
+        Direction::ALL.into_iter().filter_map(move |direction| {
+            let (next, shape) = grid.neighbor(point, direction)?;
+            (connects(grid[point], direction) || connects(*shape, direction.opposite()))
+                .then_some(next)
+        })
+    };
+
+    let mut pieces = HashMap::new();
+    for (start, ch) in grid.iter() {
+        if *ch == '#' || pieces.contains_key(&start) {
+            continue;
+        }
+        for (point, _) in reachable([start], joined) {
+            pieces.insert(point, start);
+        }
+    }
+    pieces
+}
+
+fn repair(grid: &mut Input, allowed: impl Fn(Point, char) -> bool) -> bool {
+    let deduced = grid
+        .iter()
+        .filter(|(_, ch)| **ch == '.')
+        .filter_map(|(point, _)| {
+            let mut shapes = possible_shapes(grid, point).filter(|shape| allowed(point, *shape));
+            let shape = shapes.next()?;
+            shapes.next().is_none().then_some((point, shape))
+        })
+        .collect::<Vec<_>>();
+
+    for (point, shape) in &deduced {
+        grid[*point] = *shape;
+    }
+    !deduced.is_empty()
+}
+
+fn possible_shapes(grid: &Input, point: Point) -> impl Iterator<Item = char> {
+    "|-F7LJ".chars().filter(move |shape| {
+        Direction::ALL.into_iter().all(|direction| {
+            neighbor_connects(grid, point, direction)
+                .is_none_or(|known| known == connects(*shape, direction))
+        })
+    })
+}
+
+fn neighbor_connects(grid: &Input, point: Point, direction: Direction) -> Option<bool> {
+    match grid.neighbor(point, direction) {
+        Some((_, '.')) => None,
+        Some((_, shape)) => Some(connects(*shape, direction.opposite())),
+        None => Some(false),
+    }
+}
+
+fn connects(shape: char, direction: Direction) -> bool {
+    connections(shape).is_some_and(|ends| ends.contains(&direction))
+}
+
+fn connections(shape: char) -> Option<[Direction; 2]> {
+    use Direction::*;
+    match shape {
+        '|' => Some([Up, Down]),
+        '-' => Some([Left, Right]),
+        'F' => Some([Down, Right]),
+        '7' => Some([Down, Left]),
+        'L' => Some([Up, Right]),
+        'J' => Some([Up, Left]),
+        _ => None,
+    }
+}
+
+fn print_cost(grid: &Input) -> usize {
     grid.iter().map(|(point, ch)| point_cost(point, *ch)).sum()
 }
 
-fn point_cost(point: Point2d<i32>, ch: char) -> usize {
+fn point_cost(point: Point, ch: char) -> usize {
     let coef = 1 + point.y as usize + point.x as usize * 1000;
     coef * base_cost(ch)
 }
@@ -143,9 +164,69 @@ mod tests {
     }
 
     #[test]
-    fn test_example() {
+    fn test_example1() {
         let grid = make_test_input().unwrap();
         assert_eq!(part1(&grid).unwrap(), 290521);
+    }
+
+    #[test]
+    fn test_example2() {
+        let grid = make_test_input().unwrap();
+        assert_eq!(part2(&grid).unwrap(), 662985);
+    }
+
+    #[test]
+    fn larger_example1() {
+        let grid = make_larger_test_input().unwrap();
+        assert_eq!(part1(&grid).unwrap(), 1853455);
+    }
+
+    #[test]
+    fn larger_example2() {
+        let grid = make_larger_test_input().unwrap();
+        assert_eq!(part2(&grid).unwrap(), 2663193);
+    }
+
+    #[test]
+    fn deduced_board() {
+        let grid = deduce_missing_points(make_test_input().unwrap());
+        let expected = parse(
+            "F-7#F7
+            L.....
+            F..JF.
+            L..7..
+            F.....
+            L-J#LJ",
+        )
+        .unwrap();
+        assert_eq!(grid.to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn repaired_board() {
+        let grid = build_circuit(make_test_input().unwrap());
+        let expected = parse(
+            "F-7#F7
+            L7|FJ|
+            FJLJFJ
+            L7F7L7
+            FJ|L7|
+            L-J#LJ",
+        )
+        .unwrap();
+        assert_eq!(grid.to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn ambiguous_board_has_no_answer() {
+        let grid = parse(
+            "....
+            ....
+            ....
+            ....",
+        )
+        .unwrap();
+        assert!(part2(&grid).is_err());
     }
 
     #[test]
@@ -176,6 +257,21 @@ mod tests {
             L..7..
             ......
             ...#..",
+        )
+    }
+
+    fn make_larger_test_input() -> Result<Input> {
+        parse(
+            "..........
+            .|.F..|...
+            ..|....-..
+            ...L.F-..J
+            L...#...-.
+            .....-...|
+            ..7#L..|..
+            |.........
+            ..||..-.-.
+            ..........",
         )
     }
 }
