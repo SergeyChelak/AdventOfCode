@@ -6,7 +6,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::Result;
-use crate::project::{Project, Puzzle};
+use crate::project::{Profile, Project, Puzzle};
 
 const PARTS: [usize; 2] = [1, 2];
 
@@ -14,9 +14,9 @@ const PARTS: [usize; 2] = [1, 2];
 const TIME_LIMIT: Duration = Duration::from_secs(300);
 
 /// Runs a day in the console and compares its answers with the accepted ones.
-pub fn run(project: &Project, puzzle: Puzzle) -> Result<bool> {
-    build(project, &[puzzle.package()], Some(puzzle))?;
-    let mut passed = start(project, puzzle, None)?.is_some_and(|code| code == 0);
+pub fn run(project: &Project, puzzle: Puzzle, profile: Profile) -> Result<bool> {
+    build(project, &[puzzle.package()], Some(puzzle), profile)?;
+    let mut passed = start(project, puzzle, profile, None)?.is_some_and(|code| code == 0);
     for part in PARTS {
         let verdict = Verdict::of(project, puzzle, part);
         match &verdict {
@@ -35,9 +35,9 @@ pub fn run(project: &Project, puzzle: Puzzle) -> Result<bool> {
 }
 
 /// Runs a day and keeps its answers as the accepted ones.
-pub fn save(project: &Project, puzzle: Puzzle) -> Result<bool> {
-    build(project, &[puzzle.package()], Some(puzzle))?;
-    let passed = start(project, puzzle, None)?.is_some_and(|code| code == 0);
+pub fn save(project: &Project, puzzle: Puzzle, profile: Profile) -> Result<bool> {
+    build(project, &[puzzle.package()], Some(puzzle), profile)?;
+    let passed = start(project, puzzle, profile, None)?.is_some_and(|code| code == 0);
     for part in PARTS {
         let file = project.accepted(puzzle, part);
         let name = project.shown(&file);
@@ -59,28 +59,38 @@ pub fn save(project: &Project, puzzle: Puzzle) -> Result<bool> {
 
 /// Runs the tests of a day: all of them, or those that have one of `names` in their
 /// names. The names go to the test program as they are.
-pub fn test(project: &Project, puzzle: Puzzle, names: &[String]) -> Result<bool> {
+pub fn test(project: &Project, puzzle: Puzzle, profile: Profile, names: &[String]) -> Result<bool> {
     require_source(project, puzzle)?;
     let status = cargo()
         .current_dir(project.root())
-        .args(["test", "-p", &puzzle.package(), "--bin", &puzzle.program()])
-        .arg("--")
-        .args(names)
+        .args(test_arguments(puzzle, profile, names))
         .status()
         .map_err(|error| format!("cannot start cargo: {error}"))?;
     Ok(status.success())
 }
 
+/// What cargo is told to run the tests of a day.
+fn test_arguments(puzzle: Puzzle, profile: Profile, names: &[String]) -> Vec<String> {
+    let (package, program) = (puzzle.package(), puzzle.program());
+    ["test", "-p", &package, "--bin", &program]
+        .into_iter()
+        .chain(profile.flag())
+        .chain(["--"])
+        .chain(names.iter().map(String::as_str))
+        .map(String::from)
+        .collect()
+}
+
 /// Runs every solved day, or those of one year, and compares the answers with the
 /// accepted ones. One line per day; what a failed day printed is in its log.
-pub fn check(project: &Project, year: Option<u16>) -> Result<bool> {
+pub fn check(project: &Project, year: Option<u16>, profile: Profile) -> Result<bool> {
     let puzzles = project.solved(year)?;
     if puzzles.is_empty() {
         return Err("no solved days found".into());
     }
     let mut packages = puzzles.iter().map(Puzzle::package).collect::<Vec<_>>();
     packages.dedup();
-    build(project, &packages, None)?;
+    build(project, &packages, None, profile)?;
 
     let mut failed = Vec::new();
     let begin = Instant::now();
@@ -89,7 +99,7 @@ pub fn check(project: &Project, year: Option<u16>) -> Result<bool> {
         let log = project.log(*puzzle);
         let state = match input_problem(project, *puzzle) {
             Some(problem) => problem,
-            None => match start(project, *puzzle, Some(&log))? {
+            None => match start(project, *puzzle, profile, Some(&log))? {
                 Some(0) => String::new(),
                 Some(code) => format!("exit code {code}, see {}", project.shown(&log)),
                 None => format!("stopped after {} s", TIME_LIMIT.as_secs()),
@@ -213,24 +223,21 @@ fn cargo() -> Command {
 }
 
 /// Builds the programs of the packages, or of one day only.
-fn build(project: &Project, packages: &[String], only: Option<Puzzle>) -> Result<()> {
+fn build(
+    project: &Project,
+    packages: &[String],
+    only: Option<Puzzle>,
+    profile: Profile,
+) -> Result<()> {
     if let Some(puzzle) = only {
         require_source(project, puzzle)?;
         if let Some(problem) = input_problem(project, puzzle) {
             return Err(problem.into());
         }
     }
-    let mut command = cargo();
-    command
+    let status = cargo()
         .current_dir(project.root())
-        .args(["build", "--release", "--quiet"]);
-    for package in packages {
-        command.args(["-p", package]);
-    }
-    if let Some(puzzle) = only {
-        command.args(["--bin", &puzzle.program()]);
-    }
-    let status = command
+        .args(build_arguments(packages, only, profile))
         .status()
         .map_err(|error| format!("cannot start cargo: {error}"))?;
     if status.success() {
@@ -240,14 +247,32 @@ fn build(project: &Project, packages: &[String], only: Option<Puzzle>) -> Result
     }
 }
 
+/// What cargo is told to build the programs of the packages, or of one day only.
+fn build_arguments(packages: &[String], only: Option<Puzzle>, profile: Profile) -> Vec<String> {
+    let program = only.map(|puzzle| puzzle.program());
+    let program = program.iter().flat_map(|program| ["--bin", program]);
+    ["build", "--quiet"]
+        .into_iter()
+        .chain(profile.flag())
+        .chain(packages.iter().flat_map(|package| ["-p", package]))
+        .chain(program)
+        .map(String::from)
+        .collect()
+}
+
 /// Starts the program of a day and waits for it. It prints to the console, or to the
 /// log file if one is given; then it is also stopped at the time limit, and what it asks
 /// for comes from the day's file of typed text instead of the keyboard.
 ///
 /// Gives the exit code; `None` if the program was stopped or killed.
-fn start(project: &Project, puzzle: Puzzle, log: Option<&Path>) -> Result<Option<i32>> {
+fn start(
+    project: &Project,
+    puzzle: Puzzle,
+    profile: Profile,
+    log: Option<&Path>,
+) -> Result<Option<i32>> {
     std::fs::create_dir_all(project.scratch())?;
-    let mut command = Command::new(project.executable(puzzle));
+    let mut command = Command::new(project.executable(puzzle, profile));
     command
         .current_dir(project.root())
         .arg(project.input(puzzle));
@@ -288,6 +313,51 @@ fn start(project: &Project, puzzle: Puzzle, log: Option<&Path>) -> Result<Option
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn day_is_built_in_release_mode_only_when_asked() {
+        let puzzle = Puzzle { year: 2021, day: 5 };
+        let packages = ["y2021".to_string()];
+        assert_eq!(
+            build_arguments(&packages, Some(puzzle), Profile::Debug),
+            ["build", "--quiet", "-p", "y2021", "--bin", "2021-05"]
+        );
+        assert_eq!(
+            build_arguments(&packages, Some(puzzle), Profile::Release),
+            [
+                "build",
+                "--quiet",
+                "--release",
+                "-p",
+                "y2021",
+                "--bin",
+                "2021-05"
+            ]
+        );
+    }
+
+    #[test]
+    fn tests_are_built_in_release_mode_only_when_asked() {
+        let puzzle = Puzzle { year: 2021, day: 5 };
+        let names = ["parse".to_string()];
+        assert_eq!(
+            test_arguments(puzzle, Profile::Debug, &names),
+            ["test", "-p", "y2021", "--bin", "2021-05", "--", "parse"]
+        );
+        assert_eq!(
+            test_arguments(puzzle, Profile::Release, &names),
+            [
+                "test",
+                "-p",
+                "y2021",
+                "--bin",
+                "2021-05",
+                "--release",
+                "--",
+                "parse"
+            ]
+        );
+    }
 
     #[test]
     fn line_end_does_not_make_answers_differ() {

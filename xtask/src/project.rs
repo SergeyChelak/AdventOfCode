@@ -53,6 +53,32 @@ impl fmt::Display for Puzzle {
     }
 }
 
+/// How cargo builds a program: for debugging, as it does when told nothing, or optimized
+/// when asked for a release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Profile {
+    Debug,
+    Release,
+}
+
+impl Profile {
+    /// What tells cargo to build this way.
+    pub fn flag(self) -> Option<&'static str> {
+        match self {
+            Self::Debug => None,
+            Self::Release => Some("--release"),
+        }
+    }
+
+    /// The folder cargo keeps the programs built this way in.
+    fn folder(self) -> &'static str {
+        match self {
+            Self::Debug => "debug",
+            Self::Release => "release",
+        }
+    }
+}
+
 pub struct Project {
     root: PathBuf,
 }
@@ -124,9 +150,9 @@ impl Project {
         self.target().join("aoc")
     }
 
-    pub fn executable(&self, puzzle: Puzzle) -> PathBuf {
+    pub fn executable(&self, puzzle: Puzzle, profile: Profile) -> PathBuf {
         let name = format!("{}{}", puzzle.program(), std::env::consts::EXE_SUFFIX);
-        self.target().join("release").join(name)
+        self.target().join(profile.folder()).join(name)
     }
 
     fn target(&self) -> PathBuf {
@@ -184,6 +210,20 @@ mod tests {
             project.source(puzzle),
             Path::new("/aoc/years/y2021/src/bin/2021-05.rs")
         );
+    }
+
+    #[test]
+    fn program_is_taken_from_where_its_profile_is_built() {
+        let puzzle = Puzzle::parse("2021", "5").unwrap();
+        let project = Project {
+            root: PathBuf::from("/aoc"),
+        };
+        let debug = project.executable(puzzle, Profile::Debug);
+        let release = project.executable(puzzle, Profile::Release);
+        assert!(debug.parent().unwrap().ends_with("debug"));
+        assert!(release.parent().unwrap().ends_with("release"));
+        assert_eq!(debug.file_stem().unwrap(), "2021-05");
+        assert_eq!(release.file_stem().unwrap(), "2021-05");
     }
 
     #[test]
