@@ -1,6 +1,10 @@
+use std::collections::HashMap;
 use std::ops::Index;
 
-use algo::{Direction, Grid, Point2d, search::bfs};
+use algo::{
+    Direction, Grid, Point2d,
+    search::{bfs, dijkstra, reachable},
+};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -32,30 +36,45 @@ fn part2(input: &[Region]) -> Result<Output> {
 }
 
 fn broadcast_step_count(region: &Region) -> usize {
+    let shelters = region.iter().filter(|(_, ch)| **ch == 'S').map(|(p, _)| p);
+    let to_shelter = reachable(shelters, |p| {
+        region
+            .neighbors(*p)
+            .filter(|(_, ch)| **ch != '#')
+            .map(|(p, _)| p)
+    })
+    .collect::<HashMap<_, _>>();
+    let remaining = |state: &[Point]| state.iter().map(|p| to_shelter[p]).max().unwrap_or(0);
+
     let start = region
         .iter()
         .filter(|(_, ch)| **ch == '@')
         .map(|(p, _)| p)
         .collect::<Vec<_>>();
 
-    bfs(
-        start,
+    let wasted = dijkstra(
+        start.clone(),
         |state| {
             let state = state.clone();
+            let before = remaining(&state);
             Direction::ALL.into_iter().map(move |direction| {
-                state
+                let moved = state
                     .iter()
                     .map(|point| {
                         let step = point.step(direction);
                         let step_ch = region.get(step).unwrap_or(&'#');
                         if *step_ch == '#' { *point } else { step }
                     })
-                    .collect::<Vec<_>>()
+                    .collect::<Vec<_>>();
+                let waste = remaining(&moved) + 1 - before;
+                (moved, waste)
             })
         },
-        |state| state.iter().all(|p| *region.index(*p) == 'S'),
+        |state| remaining(state) == 0,
     )
-    .expect("Solution not found")
+    .expect("Solution not found");
+
+    remaining(&start) + wasted
 }
 
 fn sum_all_steps(region: &Region) -> usize {
@@ -78,18 +97,4 @@ fn step_count(region: &Region, start: Point) -> usize {
         |p| *region.index(*p) == 'S',
     )
     .expect("Path not found")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn example() -> Result<()> {
-        Ok(())
-    }
-
-    // fn make_test_input() -> Result<Input> {
-    //     todo!()
-    // }
 }
