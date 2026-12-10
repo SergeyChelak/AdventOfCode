@@ -1,6 +1,6 @@
 # Advent of Code Solutions in Rust
 
-This repository contains my solutions for the Advent of Code challenges for the some years, implemented in the Rust programming language. Advent of Code is an annual online event where participants solve daily programming puzzles from December 1st to December 25th.
+This repository contains my solutions for the Advent of Code challenges for some years, implemented in the Rust programming language. Advent of Code is an annual online event where participants solve daily programming puzzles from December 1st to December 25th.
 
 Each day is a small program of its own. The solutions of a year live in one crate, `years/yYYYY`, one file per day: `years/y2021/src/bin/2021-15.rs`.
 

@@ -10,6 +10,7 @@
     rustPackages.clippy 
     gcc
     rust-analyzer
+    curl
   ];  
   RUST_BACKTRACE = 1;
 }
