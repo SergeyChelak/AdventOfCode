@@ -1,6 +1,6 @@
 use std::ops::Index;
 
-use algo::{Grid, Point2d, search::bfs};
+use algo::{Direction, Grid, Point2d, search::bfs};
 use launcher::{ExitCode, Result};
 
 fn main() -> ExitCode {
@@ -27,8 +27,35 @@ fn part1(input: &[Region]) -> Result<Output> {
     Ok(input.iter().map(sum_all_steps).product())
 }
 
-fn part2(_input: &[Region]) -> Result<Output> {
-    Err("not solved yet".into())
+fn part2(input: &[Region]) -> Result<Output> {
+    Ok(input.iter().map(broadcast_step_count).product())
+}
+
+fn broadcast_step_count(region: &Region) -> usize {
+    let start = region
+        .iter()
+        .filter(|(_, ch)| **ch == '@')
+        .map(|(p, _)| p)
+        .collect::<Vec<_>>();
+
+    bfs(
+        start,
+        |state| {
+            let state = state.clone();
+            Direction::ALL.into_iter().map(move |direction| {
+                state
+                    .iter()
+                    .map(|point| {
+                        let step = point.step(direction);
+                        let step_ch = region.get(step).unwrap_or(&'#');
+                        if *step_ch == '#' { *point } else { step }
+                    })
+                    .collect::<Vec<_>>()
+            })
+        },
+        |state| state.iter().all(|p| *region.index(*p) == 'S'),
+    )
+    .expect("Solution not found")
 }
 
 fn sum_all_steps(region: &Region) -> usize {
