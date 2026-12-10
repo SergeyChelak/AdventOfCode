@@ -157,9 +157,7 @@ impl Battlefield {
 
     fn unit_positions(&self) -> Vec<Coordinate> {
         self.maze
-            .iter()
-            .filter(|(_, elem)| matches!(elem, Elem::Unit(_, _)))
-            .map(|(pos, _)| pos)
+            .positions(|elem| matches!(elem, Elem::Unit(_, _)))
             .collect()
     }
 

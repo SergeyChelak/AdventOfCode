@@ -147,6 +147,15 @@ impl<T, C: Coordinate> Grid<T, C> {
         Some(point(index % self.width, index / self.width))
     }
 
+    /// The points of all the cells that satisfy the predicate, row by row.
+    pub fn positions(
+        &self,
+        mut predicate: impl FnMut(&T) -> bool,
+    ) -> impl Iterator<Item = Point2d<C>> {
+        let matches = self.iter().filter(move |(_, cell)| predicate(cell));
+        matches.map(|(point, _)| point)
+    }
+
     /// The cell next to a cell of the grid in a direction, a [`Direction`] or a [`Direction8`],
     /// if the grid does not end there.
     pub fn neighbor(
@@ -444,6 +453,19 @@ mod tests {
         let grid: Grid<char> = MAP.parse().unwrap();
         assert_eq!(grid.position(|cell| *cell > 'd'), Some(Point2d::new(1, 1)));
         assert_eq!(grid.position(|cell| *cell == 'z'), None);
+    }
+
+    #[test]
+    fn positions_are_the_points_of_every_match_row_by_row() {
+        let grid: Grid<char> = MAP.parse().unwrap();
+        let vowels: Vec<_> = grid.positions(|cell| "ae".contains(*cell)).collect();
+        assert_eq!(vowels, [Point2d::new(0, 0), Point2d::new(1, 1)]);
+        assert_eq!(
+            grid.positions(|cell| *cell > 'd').next(),
+            grid.position(|cell| *cell > 'd')
+        );
+        assert_eq!(grid.positions(|_| true).count(), grid.len());
+        assert_eq!(grid.positions(|cell| *cell == 'z').next(), None);
     }
 
     #[test]

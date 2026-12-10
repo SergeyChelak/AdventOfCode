@@ -40,12 +40,10 @@ type Position = Point2d<usize>;
 fn reachable_positions(diagram: &Diagram) -> Vec<Position> {
     let is_roll = |ch: &char| *ch == DIAGRAM_ROLL;
     diagram
-        .iter()
-        .filter(|(_, ch)| is_roll(ch))
-        .filter(|(p, _)| {
+        .positions(is_roll)
+        .filter(|p| {
             let adjacent_rolls = diagram.neighbors_with_diagonals(*p);
             adjacent_rolls.filter(|(_, ch)| is_roll(ch)).count() < 4
         })
-        .map(|(p, _)| p)
         .collect()
 }

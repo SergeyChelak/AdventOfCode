@@ -34,10 +34,7 @@ fn part2(map: &TopographicMap) -> Result<usize> {
 type Coordinate = Point2d<usize>;
 
 fn find_trailheads(map: &TopographicMap) -> Vec<Coordinate> {
-    map.iter()
-        .filter(|(_, val)| **val == 0)
-        .map(|(coordinate, _)| coordinate)
-        .collect()
+    map.positions(|val| *val == 0).collect()
 }
 
 fn trailhead_score(map: &TopographicMap, start: Coordinate) -> usize {

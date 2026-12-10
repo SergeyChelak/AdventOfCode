@@ -82,9 +82,8 @@ fn trace_pieces(grid: &Input) -> HashMap<Point, Point> {
 
 fn repair(grid: &mut Input, allowed: impl Fn(Point, char) -> bool) -> bool {
     let deduced = grid
-        .iter()
-        .filter(|(_, ch)| **ch == '.')
-        .filter_map(|(point, _)| {
+        .positions(|ch| *ch == '.')
+        .filter_map(|point| {
             let mut shapes = possible_shapes(grid, point).filter(|shape| allowed(point, *shape));
             let shape = shapes.next()?;
             shapes.next().is_none().then_some((point, shape))

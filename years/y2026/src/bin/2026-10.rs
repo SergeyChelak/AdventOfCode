@@ -36,7 +36,7 @@ fn part2(input: &[Region]) -> Result<Output> {
 }
 
 fn broadcast_step_count(region: &Region) -> usize {
-    let shelters = region.iter().filter(|(_, ch)| **ch == 'S').map(|(p, _)| p);
+    let shelters = region.positions(|ch| *ch == 'S');
     let to_shelter = reachable(shelters, |p| {
         region
             .neighbors(*p)
@@ -46,11 +46,7 @@ fn broadcast_step_count(region: &Region) -> usize {
     .collect::<HashMap<_, _>>();
     let remaining = |state: &[Point]| state.iter().map(|p| to_shelter[p]).max().unwrap_or(0);
 
-    let start = region
-        .iter()
-        .filter(|(_, ch)| **ch == '@')
-        .map(|(p, _)| p)
-        .collect::<Vec<_>>();
+    let start = region.positions(|ch| *ch == '@').collect::<Vec<_>>();
 
     let wasted = dijkstra(
         start.clone(),
@@ -79,9 +75,8 @@ fn broadcast_step_count(region: &Region) -> usize {
 
 fn sum_all_steps(region: &Region) -> usize {
     region
-        .iter()
-        .filter(|(_, ch)| **ch == '@')
-        .map(|(point, _)| step_count(region, point))
+        .positions(|ch| *ch == '@')
+        .map(|point| step_count(region, point))
         .sum()
 }
 

@@ -14,9 +14,8 @@ fn parse(input: &str) -> Result<WordSearch> {
 
 fn part1(letters: &WordSearch) -> Result<usize> {
     let total = letters
-        .iter()
-        .filter(|(_, letter)| **letter == 'X')
-        .map(|(start, _)| {
+        .positions(|letter| *letter == 'X')
+        .map(|start| {
             Direction8::ALL
                 .into_iter()
                 .filter(|direction| {
