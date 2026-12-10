@@ -89,6 +89,20 @@ where
     delimiter.split(text).map(value).collect()
 }
 
+/// Reads every word of the text as a value. Words stand apart by spaces, tabs or line ends, however
+/// many of them, as the columns of `Time:   61   67` do. There is at least one word: a text without
+/// words is an error.
+pub fn words<T>(text: &str) -> Result<Vec<T>>
+where
+    T: FromStr,
+    T::Err: fmt::Display,
+{
+    if text.trim().is_empty() {
+        return Err(about(text, &"there are no words"));
+    }
+    text.split_whitespace().map(value).collect()
+}
+
 /// Reads all the whole numbers written in the text, in their order, whatever stands between them.
 ///
 /// A minus is the sign of a number when a digit follows it and neither a digit nor a letter stands
@@ -356,6 +370,31 @@ mod tests {
         assert_eq!(
             message(list::<u8>("3,,5", ',')),
             "``: cannot parse integer from empty string"
+        );
+    }
+
+    #[test]
+    fn words_stand_apart_by_any_blank_space() {
+        assert_eq!(words("3 4 -5"), Ok(vec![3, 4, -5]));
+        assert_eq!(words("  61   67\t75 \n71\n"), Ok(vec![61, 67, 75, 71]));
+        assert_eq!(
+            words::<String>("aaa  bbb"),
+            Ok(vec!["aaa".to_string(), "bbb".to_string()])
+        );
+        // a list with a space between its values does not read such columns
+        assert!(list::<u8>("61   67", ' ').is_err());
+    }
+
+    #[test]
+    fn words_name_the_one_they_cannot_read() {
+        assert_eq!(
+            message(words::<u8>("3 four 5")),
+            "`four`: invalid digit found in string"
+        );
+        assert_eq!(message(words::<u8>(" \n")), "``: there are no words");
+        assert_eq!(
+            message(lines_with("1 2\n3  x", words::<u8>)),
+            "line 2 `3  x`: `x`: invalid digit found in string"
         );
     }
 

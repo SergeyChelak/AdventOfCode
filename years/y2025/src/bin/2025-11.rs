@@ -21,11 +21,7 @@ fn parse(input: &str) -> Result<Connections> {
 
 fn parse_line(line: &str) -> Result<(String, Vec<String>)> {
     let (key, value) = parsing::pair(line, ':')?;
-    let values = value
-        .split_whitespace()
-        .map(|s| s.to_string())
-        .collect::<Vec<_>>();
-    Ok((key.to_string(), values))
+    Ok((key.to_string(), parsing::words(value)?))
 }
 
 fn part1(connections: &Connections) -> Result<usize> {

@@ -7,13 +7,7 @@ fn main() -> ExitCode {
 type Int = usize;
 
 fn parse(input: &str) -> Result<Vec<Int>> {
-    input
-        .split_whitespace()
-        .map(|x| {
-            x.parse::<Int>()
-                .map_err(|_| format!("non int value `{x}` in the input").into())
-        })
-        .collect()
+    Ok(parsing::words(input)?)
 }
 
 fn part1(numbers: &[Int]) -> Result<Int> {

@@ -46,13 +46,7 @@ fn parse_values(line: &str, label: &str) -> Result<Vec<Int>> {
     let values = line
         .strip_prefix(label)
         .ok_or_else(|| format!("`{label}` is expected at the start of `{line}`"))?;
-    values
-        .split_whitespace()
-        .map(|x| {
-            x.parse::<Int>()
-                .map_err(|_| format!("unknown number `{x}`").into())
-        })
-        .collect()
+    Ok(parsing::words(values)?)
 }
 
 fn merged_record(records: &[Record]) -> Result<Record> {
@@ -101,6 +95,14 @@ mod tests {
             Record { time: 30, distance: 200 },
         ];
         assert_eq!(288, part1(&records)?);
+        Ok(())
+    }
+
+    #[test]
+    fn columns_stand_apart_by_several_spaces() -> Result<()> {
+        let records = parse("Time:      7  15   30\nDistance:  9  40  200\n")?;
+        assert_eq!(part1(&records)?, 288);
+        assert_eq!(part2(&records)?, 71503);
         Ok(())
     }
 }

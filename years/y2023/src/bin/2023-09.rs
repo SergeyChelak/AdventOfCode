@@ -7,22 +7,7 @@ fn main() -> ExitCode {
 type Int = i64;
 
 fn parse(input: &str) -> Result<Vec<Vec<Int>>> {
-    input
-        .lines()
-        .map(|s| {
-            let history = s
-                .split_whitespace()
-                .map(|val| {
-                    val.parse::<Int>()
-                        .map_err(|_| format!("int value is expected instead of `{val}`"))
-                })
-                .collect::<std::result::Result<Vec<_>, _>>()?;
-            if history.is_empty() {
-                return Err("a line without values".into());
-            }
-            Ok(history)
-        })
-        .collect()
+    Ok(parsing::lines_with(input, parsing::words)?)
 }
 
 fn part1(histories: &[Vec<Int>]) -> Result<Int> {

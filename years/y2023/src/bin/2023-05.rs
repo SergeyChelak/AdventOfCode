@@ -65,14 +65,6 @@ struct Almanac {
 
 fn parse(input: &str) -> Result<Almanac> {
     let lines = input.lines().collect::<Vec<_>>();
-    let parse_nums = |s: &str| -> Result<Vec<Int>> {
-        s.split_whitespace()
-            .map(|x| {
-                x.parse::<Int>()
-                    .map_err(|_| format!("number is expected instead of `{x}`").into())
-            })
-            .collect()
-    };
 
     let seeds = {
         let (_, nums) = lines
@@ -80,7 +72,7 @@ fn parse(input: &str) -> Result<Almanac> {
             .and_then(|line| line.split_once(": "))
             .ok_or("seeds should be at 1st line")?;
 
-        parse_nums(nums)?
+        parsing::words(nums)?
     };
 
     let mut map: Vec<Vec<MapItem>> = Vec::new();
@@ -96,7 +88,7 @@ fn parse(input: &str) -> Result<Almanac> {
             mapping = Vec::new();
             continue;
         }
-        let nums = parse_nums(s)?;
+        let nums = parsing::words::<Int>(s)?;
         if nums.len() != 3 {
             return Err(format!("invalid map parameters count in `{s}`").into());
         }

@@ -7,12 +7,7 @@ fn main() -> ExitCode {
 type Int = i32;
 
 fn parse(input: &str) -> Result<Vec<Vec<Int>>> {
-    let mut reports = Vec::new();
-    for line in input.lines() {
-        let report = parse_report(line)?;
-        reports.push(report);
-    }
-    Ok(reports)
+    Ok(parsing::lines_with(input, parsing::words)?)
 }
 
 fn part1(reports: &[Vec<Int>]) -> Result<usize> {
@@ -25,15 +20,6 @@ fn part2(reports: &[Vec<Int>]) -> Result<usize> {
 
 fn safe_count(reports: &[Vec<Int>], predicate: impl Fn(&[Int]) -> bool) -> usize {
     reports.iter().filter(|rep| predicate(rep)).count()
-}
-
-fn parse_report(line: &str) -> Result<Vec<Int>> {
-    line.split_whitespace()
-        .map(|s| {
-            s.parse::<Int>()
-                .map_err(|_| format!("non integer value `{s}`").into())
-        })
-        .collect()
 }
 
 fn is_tolerate_safe(report: &[Int]) -> bool {
@@ -67,7 +53,7 @@ mod tests {
     #[test]
     fn is_safe_examples() -> Result<()> {
         let check = |s: &str| -> Result<bool> {
-            let rep = parse_report(s)?;
+            let rep = parsing::words::<Int>(s)?;
             Ok(is_safe(&rep))
         };
         assert!(check("7 6 4 2 1")?);
@@ -82,7 +68,7 @@ mod tests {
     #[test]
     fn is_tolerate_safe_examples() -> Result<()> {
         let check = |s: &str| -> Result<bool> {
-            let rep = parse_report(s)?;
+            let rep = parsing::words::<Int>(s)?;
             Ok(is_tolerate_safe(&rep))
         };
         assert!(check("7 6 4 2 1")?);

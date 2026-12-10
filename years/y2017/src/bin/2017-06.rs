@@ -7,17 +7,7 @@ fn main() -> ExitCode {
 }
 
 fn parse(input: &str) -> Result<Vec<usize>> {
-    let banks = input
-        .split_whitespace()
-        .map(|s| {
-            s.parse::<usize>()
-                .map_err(|_| format!("int value is expected instead of `{s}`").into())
-        })
-        .collect::<Result<Vec<usize>>>()?;
-    if banks.is_empty() {
-        return Err("no memory banks".into());
-    }
-    Ok(banks)
+    Ok(parsing::words(input)?)
 }
 
 fn part1(banks: &[usize]) -> Result<usize> {
@@ -63,5 +53,16 @@ mod tests {
         assert_eq!(part1(&banks)?, 5);
         assert_eq!(part2(&banks)?, 4);
         Ok(())
+    }
+
+    #[test]
+    fn banks_stand_apart_by_tabs() -> Result<()> {
+        assert_eq!(parse("0\t2\t7\t0\n")?, vec![0, 2, 7, 0]);
+        Ok(())
+    }
+
+    #[test]
+    fn input_without_banks_is_an_error() {
+        assert!(parse("\n").is_err());
     }
 }

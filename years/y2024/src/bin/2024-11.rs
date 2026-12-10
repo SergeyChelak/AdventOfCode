@@ -9,12 +9,7 @@ fn main() -> ExitCode {
 type Int = u64;
 
 fn parse(s: &str) -> Result<Vec<Int>> {
-    s.split_whitespace()
-        .map(|s| {
-            s.parse::<Int>()
-                .map_err(|_| format!("non numerical value `{s}` found").into())
-        })
-        .collect()
+    Ok(parsing::words(s)?)
 }
 
 fn part1(numbers: &[Int]) -> Result<usize> {
