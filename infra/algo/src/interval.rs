@@ -2,7 +2,7 @@ use std::fmt;
 use std::ops::Sub;
 use std::str::FromStr;
 
-use num_traits::{One, Zero};
+use num_traits::{CheckedAdd, One, Zero};
 
 /// A closed interval: both `start` and `end` belong to it.
 ///
@@ -49,11 +49,24 @@ impl<T: Ord> Interval<T> {
         let common = Self::new(self.start.max(other.start), self.end.min(other.end));
         (!common.is_empty()).then_some(common)
     }
+}
 
-    /// One interval that covers both, if they have a value in common.
+impl<T> Interval<T>
+where
+    T: Copy + Ord + CheckedAdd + One,
+{
+    /// One interval that holds the whole numbers of both and no others. There is one when
+    /// the two have a number in common or stand side by side, as 1-5 and 6-8 do.
     pub fn union(self, other: Self) -> Option<Self> {
-        self.intersects(&other)
+        (self.intersects(&other) || self.follows(&other) || other.follows(&self))
             .then(|| Self::new(self.start.min(other.start), self.end.max(other.end)))
+    }
+
+    /// Whether the interval begins with the whole number right after the last one of `other`.
+    fn follows(&self, other: &Self) -> bool {
+        !self.is_empty()
+            && !other.is_empty()
+            && other.end.checked_add(&T::one()) == Some(self.start)
     }
 }
 
@@ -122,13 +135,52 @@ mod tests {
     }
 
     #[test]
-    fn union_needs_a_common_value() {
+    fn union_joins_intervals_with_a_common_number() {
         let interval = Interval::new(2, 6);
+        assert_eq!(
+            interval.union(Interval::new(4, 9)),
+            Some(Interval::new(2, 9))
+        );
         assert_eq!(
             interval.union(Interval::new(6, 9)),
             Some(Interval::new(2, 9))
         );
-        assert_eq!(interval.union(Interval::new(0, 1)), None);
+        assert_eq!(
+            interval.union(Interval::new(3, 4)),
+            Some(Interval::new(2, 6))
+        );
+    }
+
+    #[test]
+    fn union_joins_intervals_that_stand_side_by_side() {
+        let interval = Interval::new(2, 6);
+        assert_eq!(
+            interval.union(Interval::new(7, 9)),
+            Some(Interval::new(2, 9))
+        );
+        assert_eq!(
+            interval.union(Interval::new(0, 1)),
+            Some(Interval::new(0, 6))
+        );
+    }
+
+    #[test]
+    fn union_needs_no_number_missing_between_intervals() {
+        let interval = Interval::new(2, 6);
+        assert_eq!(interval.union(Interval::new(8, 9)), None);
+        assert_eq!(interval.union(Interval::new(-3, 0)), None);
+    }
+
+    #[test]
+    fn union_works_at_the_ends_of_a_type() {
+        let top = Interval::new(250u8, 255);
+        assert_eq!(
+            top.union(Interval::new(0, 249)),
+            Some(Interval::new(0, 255))
+        );
+        assert_eq!(top.union(Interval::new(0, 248)), None);
+        let bottom = Interval::new(-128i8, -100);
+        assert_eq!(bottom.union(Interval::new(100, 127)), None);
     }
 
     #[test]
@@ -136,6 +188,7 @@ mod tests {
         let empty = Interval::new(5, 3);
         assert!(!empty.intersects(&Interval::new(0, 9)));
         assert_eq!(empty.union(Interval::new(0, 9)), None);
+        assert_eq!(Interval::new(10, 3).union(Interval::new(0, 9)), None);
         assert_eq!(empty.len(), 0);
     }
 
