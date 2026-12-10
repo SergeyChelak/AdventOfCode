@@ -69,7 +69,7 @@ cargo aoc t -f parse               # tests of the current day with `parse` in th
 cargo aoc t 2017 5 -f parse case   # with `parse` or `case`
 ```
 
-The tool builds the days with cargo, and without optimization, as cargo does by itself. `--release` or `-r`, given to any command and at any place, is passed on to cargo, which then builds in release mode:
+The tool builds the days with cargo, and without optimization, as cargo does by itself; only the libraries the days depend on are always built optimized. `--release` or `-r`, given to any command and at any place, is passed on to cargo, which then builds in release mode:
 
 ```
 cargo aoc -r                    # run the current day
@@ -77,6 +77,8 @@ cargo aoc r 2017 5 --release
 cargo aoc t -r -f parse
 cargo aoc check -r              # all the days take much longer without it
 ```
+
+A number that does not fit its type stops a day in release mode too, as it does without optimization: a wrong answer is not printed.
 
 ## How a day looks
 
