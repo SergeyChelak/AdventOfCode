@@ -78,7 +78,7 @@ fn get_char(seed: &[char], index: usize) -> char {
         // (N - 1) * N / 2 <= q - 1
         // (2N - 1)^2 <= 8 * q - 7
         let q = position - len;
-        let n = ((8 * q - 7).isqrt() + 1) / 2;
+        let n = (8 * q - 7).isqrt().div_ceil(2);
         let k = q - n * (n - 1) / 2;
         position = 2 * n - k;
     }
