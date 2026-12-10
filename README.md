@@ -35,6 +35,12 @@ cargo aoc new 2017 5
 
 The input is asked for first. If the site does not give it (the session id is outdated, the puzzle is not open yet), the tool says why and creates nothing. Nothing that exists is overwritten: a day that already has its program is not created again, an input that is already there is not downloaded again.
 
+Go back to a day that is already there, making it the current one:
+
+```
+cargo aoc use 2017 5
+```
+
 Other commands, all for the current day unless a year and a day are given:
 
 ```

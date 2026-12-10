@@ -95,10 +95,13 @@ impl Project {
         let root = xtask.parent().unwrap_or(xtask).to_path_buf();
         let running = std::env::current_exe().ok();
         let target = running.as_deref().and_then(target_of);
-        Self {
-            target: target.unwrap_or_else(|| root.join("target")),
-            root,
-        }
+        let target = target.unwrap_or_else(|| root.join("target"));
+        Self::new(root, target)
+    }
+
+    /// A project in the given folder, built by cargo into the given one.
+    pub fn new(root: PathBuf, target: PathBuf) -> Self {
+        Self { root, target }
     }
 
     pub fn root(&self) -> &Path {

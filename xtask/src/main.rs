@@ -38,6 +38,7 @@ const USAGE: &str = "usage: cargo aoc [COMMAND] [-r]
   input   [YEAR DAY]   download the input of a day
   new     [YEAR DAY]   create a day from the template, download its input, make it current;
                        without YEAR DAY it is the day after the current one
+  use     YEAR DAY     make a day that has its program the current one
   check   [YEAR]       run all solved days, or those of a year, and compare the answers
 
 Without YEAR DAY a command works with the current day, kept in xtask/aoc.toml.
@@ -88,6 +89,7 @@ fn execute(args: &[String]) -> Result<bool> {
         "save" => runner::save(&project, chosen(&project, args)?, profile),
         "input" => site::download_input(&project, chosen(&project, args)?).map(|()| true),
         "new" => create::new_day(&project, args).map(|()| true),
+        "use" => make_current(&project, args).map(|()| true),
         "check" => runner::check(&project, chosen_year(args)?, profile),
         "help" | "--help" | "-h" => {
             println!("{}", usage());
@@ -95,6 +97,19 @@ fn execute(args: &[String]) -> Result<bool> {
         }
         _ => Err(format!("unknown command `{command}`\n\n{}", usage()).into()),
     }
+}
+
+/// Makes the day named in the arguments the current one. It must have its program: a day
+/// that is not there yet is created, with `new`.
+fn make_current(project: &Project, args: &[String]) -> Result<()> {
+    let [year, day] = args else {
+        return Err(format!("expected YEAR DAY\n\n{}", usage()).into());
+    };
+    let puzzle = Puzzle::parse(year, day)?;
+    runner::require_source(project, puzzle)?;
+    settings::set_current(project, puzzle)?;
+    println!("the current day is {puzzle}");
+    Ok(())
 }
 
 /// The day named in the arguments, or the current one.
@@ -149,6 +164,61 @@ mod tests {
 
     fn args(words: &[&str]) -> Vec<String> {
         words.iter().map(ToString::to_string).collect()
+    }
+
+    /// A project in a folder of its own with one solved day, 2019 day 7, and 2026 day 10
+    /// as the current one.
+    fn project_with_a_day(name: &str) -> Project {
+        let folder = std::env::temp_dir().join(format!("xtask-{}-{name}", std::process::id()));
+        let project = Project::new(folder.clone(), folder.join("target"));
+        let day = Puzzle::parse("2019", "7").unwrap();
+        std::fs::create_dir_all(project.source(day).parent().unwrap()).unwrap();
+        std::fs::write(project.source(day), "fn main() {}\n").unwrap();
+        std::fs::create_dir_all(project.settings().parent().unwrap()).unwrap();
+        std::fs::write(
+            project.settings(),
+            "[puzzle]\nyear = 2026\nday = 10\n\n[run]\ncopy_answer = true\n",
+        )
+        .unwrap();
+        project
+    }
+
+    #[test]
+    fn solved_day_becomes_the_current_one() {
+        let project = project_with_a_day("use");
+        let made = make_current(&project, &args(&["2019", "7"]));
+        let current = settings::current(&project);
+        let kept = std::fs::read_to_string(project.settings());
+        std::fs::remove_dir_all(project.root()).unwrap();
+        made.unwrap();
+        assert_eq!(current.unwrap(), Puzzle::parse("2019", "7").unwrap());
+        assert_eq!(
+            kept.unwrap(),
+            "[puzzle]\nyear = 2019\nday = 7\n\n[run]\ncopy_answer = true\n"
+        );
+    }
+
+    #[test]
+    fn day_without_its_program_does_not_become_the_current_one() {
+        let project = project_with_a_day("use-unsolved");
+        let made = make_current(&project, &args(&["2019", "8"]));
+        let current = settings::current(&project);
+        std::fs::remove_dir_all(project.root()).unwrap();
+        let problem = made.unwrap_err().to_string();
+        assert!(problem.contains("cargo aoc new 2019 8"), "{problem}");
+        assert_eq!(current.unwrap(), Puzzle::parse("2026", "10").unwrap());
+    }
+
+    #[test]
+    fn day_to_make_current_must_be_named() {
+        let project = project_with_a_day("use-unnamed");
+        let unnamed = make_current(&project, &args(&[]));
+        let half_named = make_current(&project, &args(&["2019"]));
+        let current = settings::current(&project);
+        std::fs::remove_dir_all(project.root()).unwrap();
+        assert!(unnamed.unwrap_err().to_string().contains("YEAR DAY"));
+        assert!(half_named.unwrap_err().to_string().contains("YEAR DAY"));
+        assert_eq!(current.unwrap(), Puzzle::parse("2026", "10").unwrap());
     }
 
     #[test]

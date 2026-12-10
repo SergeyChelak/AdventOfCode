@@ -247,7 +247,8 @@ fn store(file: &Path, answer: &str) -> Result<()> {
         .map_err(|error| format!("cannot write {}: {error}", file.display()).into())
 }
 
-fn require_source(project: &Project, puzzle: Puzzle) -> Result<()> {
+/// A day can be worked with only when its program is there.
+pub fn require_source(project: &Project, puzzle: Puzzle) -> Result<()> {
     let source = project.source(puzzle);
     if source.exists() {
         return Ok(());
