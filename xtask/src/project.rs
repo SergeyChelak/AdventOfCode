@@ -81,14 +81,23 @@ impl Profile {
 
 pub struct Project {
     root: PathBuf,
+    /// Where cargo keeps what it builds.
+    target: PathBuf,
 }
 
 impl Project {
     /// The tool is built from `<root>/xtask`, so it knows the root without looking for it.
+    ///
+    /// It is a part of the project, so cargo builds it into the same folder as the programs
+    /// of the days, wherever that folder is: the place of the running tool tells it.
     pub fn locate() -> Self {
         let xtask = Path::new(env!("CARGO_MANIFEST_DIR"));
+        let root = xtask.parent().unwrap_or(xtask).to_path_buf();
+        let running = std::env::current_exe().ok();
+        let target = running.as_deref().and_then(target_of);
         Self {
-            root: xtask.parent().unwrap_or(xtask).to_path_buf(),
+            target: target.unwrap_or_else(|| root.join("target")),
+            root,
         }
     }
 
@@ -147,19 +156,12 @@ impl Project {
     }
 
     pub fn scratch(&self) -> PathBuf {
-        self.target().join("aoc")
+        self.target.join("aoc")
     }
 
     pub fn executable(&self, puzzle: Puzzle, profile: Profile) -> PathBuf {
         let name = format!("{}{}", puzzle.program(), std::env::consts::EXE_SUFFIX);
-        self.target().join(profile.folder()).join(name)
-    }
-
-    fn target(&self) -> PathBuf {
-        match std::env::var_os("CARGO_TARGET_DIR") {
-            Some(folder) => self.root.join(folder),
-            None => self.root.join("target"),
-        }
+        self.target.join(profile.folder()).join(name)
     }
 
     /// Every day that has a program, optionally of one year only, in order.
@@ -176,6 +178,13 @@ impl Project {
         puzzles.sort();
         Ok(puzzles)
     }
+}
+
+/// The folder cargo builds into, told by a program it has built: the program lies there in
+/// the folder of its profile, as `<target>/debug/xtask` does.
+fn target_of(program: &Path) -> Option<PathBuf> {
+    let profile = program.parent()?;
+    Some(profile.parent()?.to_path_buf())
 }
 
 fn read_folder(folder: &Path) -> Result<Vec<PathBuf>> {
@@ -196,6 +205,7 @@ mod tests {
         assert_eq!(Puzzle::from_program("2021-05"), Some(puzzle));
         let project = Project {
             root: PathBuf::from("/aoc"),
+            target: PathBuf::from("/aoc/target"),
         };
         assert_eq!(project.input(puzzle), Path::new("/aoc/input/aoc2021_05"));
         assert_eq!(
@@ -217,13 +227,48 @@ mod tests {
         let puzzle = Puzzle::parse("2021", "5").unwrap();
         let project = Project {
             root: PathBuf::from("/aoc"),
+            target: PathBuf::from("/builds/shared"),
         };
         let debug = project.executable(puzzle, Profile::Debug);
         let release = project.executable(puzzle, Profile::Release);
-        assert!(debug.parent().unwrap().ends_with("debug"));
-        assert!(release.parent().unwrap().ends_with("release"));
+        assert_eq!(debug.parent().unwrap(), Path::new("/builds/shared/debug"));
+        assert_eq!(
+            release.parent().unwrap(),
+            Path::new("/builds/shared/release")
+        );
         assert_eq!(debug.file_stem().unwrap(), "2021-05");
         assert_eq!(release.file_stem().unwrap(), "2021-05");
+    }
+
+    #[test]
+    fn answers_of_a_run_are_left_where_cargo_builds() {
+        let puzzle = Puzzle::parse("2021", "5").unwrap();
+        let project = Project {
+            root: PathBuf::from("/aoc"),
+            target: PathBuf::from("/builds/shared"),
+        };
+        assert_eq!(
+            project.produced(puzzle, 2),
+            Path::new("/builds/shared/aoc/aoc2021_05_2")
+        );
+        assert_eq!(
+            project.log(puzzle),
+            Path::new("/builds/shared/aoc/aoc2021_05.log")
+        );
+    }
+
+    #[test]
+    fn build_folder_is_told_by_the_place_of_the_tool() {
+        let told = |program: &str| target_of(Path::new(program));
+        assert_eq!(
+            told("/aoc/target/debug/xtask"),
+            Some(PathBuf::from("/aoc/target"))
+        );
+        assert_eq!(
+            told("/builds/shared/release/xtask"),
+            Some(PathBuf::from("/builds/shared"))
+        );
+        assert_eq!(told("xtask"), None);
     }
 
     #[test]
