@@ -1,7 +1,9 @@
 use std::fmt;
 use std::iter::Sum;
-use std::ops::{Add, Div, Mul, Neg, Sub};
+use std::ops::{Add, AddAssign, Div, Mul, Neg, Sub, SubAssign};
 use std::str::FromStr;
+
+use num_traits::Zero;
 
 /// A point of a space with `N` dimensions, or the shift from one such point to another.
 ///
@@ -24,6 +26,27 @@ impl<T, const N: usize> TryFrom<Vec<T>> for HyperPoint<T, N> {
     }
 }
 
+impl<T: Zero, const N: usize> HyperPoint<T, N> {
+    pub fn zero() -> Self {
+        Self(std::array::from_fn(|_| T::zero()))
+    }
+}
+
+/// The coordinates of a space with three dimensions have their usual names.
+impl<T: Copy> HyperPoint<T, 3> {
+    pub fn x(self) -> T {
+        self.0[0]
+    }
+
+    pub fn y(self) -> T {
+        self.0[1]
+    }
+
+    pub fn z(self) -> T {
+        self.0[2]
+    }
+}
+
 impl<T: Copy + Add<Output = T>, const N: usize> Add for HyperPoint<T, N> {
     type Output = Self;
 
@@ -37,6 +60,22 @@ impl<T: Copy + Sub<Output = T>, const N: usize> Sub for HyperPoint<T, N> {
 
     fn sub(self, other: Self) -> Self {
         Self(std::array::from_fn(|axis| self.0[axis] - other.0[axis]))
+    }
+}
+
+impl<T: AddAssign, const N: usize> AddAssign for HyperPoint<T, N> {
+    fn add_assign(&mut self, other: Self) {
+        for (coordinate, shift) in self.0.iter_mut().zip(other.0) {
+            *coordinate += shift;
+        }
+    }
+}
+
+impl<T: SubAssign, const N: usize> SubAssign for HyperPoint<T, N> {
+    fn sub_assign(&mut self, other: Self) {
+        for (coordinate, shift) in self.0.iter_mut().zip(other.0) {
+            *coordinate -= shift;
+        }
     }
 }
 
@@ -82,6 +121,17 @@ macro_rules! number_times_point {
 }
 
 number_times_point!(i8 i16 i32 i64 i128 isize u8 u16 u32 u64 u128 usize f32 f64);
+
+impl<T, const N: usize> HyperPoint<T, N>
+where
+    T: Copy + PartialOrd + Sub<Output = T> + Sum,
+{
+    /// The length of the shortest way to another point that goes along the axes only.
+    pub fn manhattan_distance(self, other: Self) -> T {
+        let span = |a: T, b: T| if a < b { b - a } else { a - b };
+        (0..N).map(|axis| span(self.0[axis], other.0[axis])).sum()
+    }
+}
 
 impl<T: Copy + Mul<Output = T> + Sum, const N: usize> HyperPoint<T, N> {
     /// The dot product of two shifts: the sum of the products of their coordinates, axis by axis.
@@ -182,6 +232,47 @@ mod tests {
         let point = HyperPoint([3, -4, 0]);
         assert_eq!(-point, HyperPoint([-3, 4, 0]));
         assert_eq!(point + -point, HyperPoint([0, 0, 0]));
+    }
+
+    #[test]
+    fn point_is_shifted_in_place() {
+        let mut point = HyperPoint([1, -2, 3]);
+        point += HyperPoint([10, 20, 30]);
+        assert_eq!(point, HyperPoint([11, 18, 33]));
+        point -= HyperPoint([1, 8, 3]);
+        assert_eq!(point, HyperPoint([10, 10, 30]));
+    }
+
+    #[test]
+    fn zero_has_zero_for_every_coordinate() {
+        assert_eq!(HyperPoint::<i32, 3>::zero(), HyperPoint([0, 0, 0]));
+        assert_eq!(HyperPoint::<f64, 2>::zero(), HyperPoint([0.0, 0.0]));
+        let point = HyperPoint([3, -4, 5, 0]);
+        assert_eq!(point + HyperPoint::zero(), point);
+    }
+
+    #[test]
+    fn manhattan_distance_does_not_depend_on_the_order() {
+        let a = HyperPoint::<usize, 3>([1, 7, 0]);
+        let b = HyperPoint::<usize, 3>([4, 2, 5]);
+        assert_eq!(a.manhattan_distance(b), 13);
+        assert_eq!(b.manhattan_distance(a), 13);
+        assert_eq!(
+            HyperPoint([-3, 2, 0, 1]).manhattan_distance(HyperPoint([1, -1, 0, -1])),
+            9
+        );
+    }
+
+    #[test]
+    fn manhattan_distance_from_zero_adds_up_the_sizes_of_coordinates() {
+        let point = HyperPoint([3, -4, 5]);
+        assert_eq!(point.manhattan_distance(HyperPoint::zero()), 12);
+    }
+
+    #[test]
+    fn coordinates_of_a_space_with_three_dimensions_have_names() {
+        let point = HyperPoint([3, -4, 5]);
+        assert_eq!((point.x(), point.y(), point.z()), (3, -4, 5));
     }
 
     #[test]

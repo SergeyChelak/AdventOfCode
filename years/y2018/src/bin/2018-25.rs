@@ -1,16 +1,15 @@
-use algo::search;
+use algo::{HyperPoint, search};
 use launcher::{ExitCode, NoAnswer, Result};
 
 fn main() -> ExitCode {
     launcher::run("Day 25: Four-Dimensional Adventure", parse, part1, part2)
 }
 
-const DIM: usize = 4;
 type Int = i32;
-type Coordinate = [Int; DIM];
+type Coordinate = HyperPoint<Int, 4>;
 
 fn parse(input: &str) -> Result<Vec<Coordinate>> {
-    Ok(parsing::lines_with(input, parse_coordinate)?)
+    Ok(parsing::lines(input)?)
 }
 
 fn part1(points: &[Coordinate]) -> Result<usize> {
@@ -39,25 +38,14 @@ fn constellations(points: &[Coordinate]) -> usize {
 
 fn constellation(points: &[Coordinate], pos: usize) -> Vec<usize> {
     let close = |pos: &usize| {
-        let from = &points[*pos];
+        let from = points[*pos];
         let others = points.iter().enumerate();
         others
-            .filter(move |(_, to)| distance(from, to) <= 3)
+            .filter(move |(_, to)| from.manhattan_distance(**to) <= 3)
             .map(|(i, _)| i)
     };
     let members = search::reachable([pos], close);
     members.map(|(pos, _)| pos).collect()
-}
-
-fn distance(a: &Coordinate, b: &Coordinate) -> Int {
-    a.iter().zip(b.iter()).map(|(a, b)| (a - b).abs()).sum()
-}
-
-fn parse_coordinate(s: &str) -> Result<Coordinate> {
-    let coords = parsing::list::<Int>(s, ',')?;
-    coords
-        .try_into()
-        .map_err(|_| format!("a point has {DIM} coordinates").into())
 }
 
 #[cfg(test)]

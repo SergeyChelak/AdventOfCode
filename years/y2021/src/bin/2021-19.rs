@@ -70,36 +70,12 @@ impl Scanner {
 }
 
 trait PointExt {
-    fn x(&self) -> Int;
-    fn y(&self) -> Int;
-    fn z(&self) -> Int;
-    fn manhattan(&self, other: &Self) -> usize;
     fn rotated_x(&self) -> Self;
     fn rotated_y(&self) -> Self;
     fn rotated_z(&self) -> Self;
 }
 
 impl PointExt for Point {
-    fn x(&self) -> Int {
-        (self.0)[0]
-    }
-
-    fn y(&self) -> Int {
-        (self.0)[1]
-    }
-
-    fn z(&self) -> Int {
-        (self.0)[2]
-    }
-
-    fn manhattan(&self, other: &Self) -> usize {
-        self.0
-            .iter()
-            .zip(other.0.iter())
-            .map(|(a, b)| a.abs_diff(*b))
-            .sum()
-    }
-
     fn rotated_x(&self) -> Self {
         HyperPoint([self.x(), -self.z(), self.y()])
     }
@@ -164,7 +140,7 @@ fn resolve_scanner_poles(input: &[PointSet]) -> Vec<Scanner> {
         .cloned()
         .map(|beacons| Scanner {
             beacons,
-            pole: HyperPoint([0; 3]),
+            pole: Point::zero(),
         })
         .collect::<VecDeque<_>>();
 
@@ -210,12 +186,12 @@ fn part1(reports: &[PointSet]) -> Result<usize> {
     Ok(beacons)
 }
 
-fn part2(reports: &[PointSet]) -> Result<usize> {
+fn part2(reports: &[PointSet]) -> Result<Int> {
     let scanners = resolve_scanner_poles(reports);
     let mut max_dist = 0;
     for (i, first) in scanners.iter().enumerate() {
         for second in scanners.iter().skip(i + 1) {
-            let dist = first.pole.manhattan(&second.pole);
+            let dist = first.pole.manhattan_distance(second.pole);
             max_dist = max_dist.max(dist);
         }
     }

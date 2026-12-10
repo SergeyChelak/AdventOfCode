@@ -1,3 +1,4 @@
+use algo::HyperPoint;
 use launcher::{ExitCode, Result};
 use num_integer::lcm;
 
@@ -5,61 +6,28 @@ fn main() -> ExitCode {
     launcher::run("Day 12: The N-Body Problem", parse, part1, part2)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Point3D<T> {
-    x: T,
-    y: T,
-    z: T,
-}
-
-impl<T> Point3D<T> {
-    fn new(x: T, y: T, z: T) -> Self {
-        Self { x, y, z }
-    }
-}
-
 type Int = i64;
-type Point = Point3D<Int>;
+type Point = HyperPoint<Int, 3>;
 
-impl Point {
-    fn zero() -> Self {
-        Self::new(0, 0, 0)
-    }
-
-    fn add(&mut self, other: &Self) {
-        self.x += other.x;
-        self.y += other.y;
-        self.z += other.z;
-    }
-
-    fn negative(&self) -> Self {
-        Self {
-            x: -self.x,
-            y: -self.y,
-            z: -self.z,
+fn gravity_vector(moon: Point, other: Point) -> Point {
+    let gravity = |a: Int, b: Int| -> Int {
+        if a > b {
+            return -1;
         }
-    }
-
-    fn gravity_vector(&self, other: &Self) -> Self {
-        let gravity = |a: Int, b: Int| -> Int {
-            if a > b {
-                return -1;
-            }
-            if a < b {
-                return 1;
-            }
-            0
-        };
-        Self {
-            x: gravity(self.x, other.x),
-            y: gravity(self.y, other.y),
-            z: gravity(self.z, other.z),
+        if a < b {
+            return 1;
         }
-    }
+        0
+    };
+    HyperPoint([
+        gravity(moon.x(), other.x()),
+        gravity(moon.y(), other.y()),
+        gravity(moon.z(), other.z()),
+    ])
+}
 
-    fn energy(&self) -> Int {
-        [self.x, self.y, self.z].iter().map(|x| x.abs()).sum()
-    }
+fn energy(point: Point) -> Int {
+    point.manhattan_distance(Point::zero())
 }
 
 struct Simulation {
@@ -88,19 +56,19 @@ impl Simulation {
         });
         for (i, i_pos) in self.position.iter().enumerate().take(count - 1) {
             for (j, j_pos) in self.position.iter().enumerate().skip(1 + i) {
-                let g = i_pos.gravity_vector(j_pos);
-                self.gravity[i].add(&g);
-                self.gravity[j].add(&g.negative());
+                let g = gravity_vector(*i_pos, *j_pos);
+                self.gravity[i] += g;
+                self.gravity[j] -= g;
             }
         }
         self.velocity
             .iter_mut()
             .zip(self.gravity.iter())
-            .for_each(|(v, a)| v.add(a));
+            .for_each(|(v, a)| *v += *a);
         self.position
             .iter_mut()
             .zip(self.velocity.iter())
-            .for_each(|(p, v)| p.add(v));
+            .for_each(|(p, v)| *p += *v);
     }
 
     fn simulate(&mut self, steps: usize) {
@@ -113,22 +81,17 @@ impl Simulation {
         self.position
             .iter()
             .zip(self.velocity.iter())
-            .map(|(a, b)| a.energy() * b.energy())
+            .map(|(a, b)| energy(*a) * energy(*b))
             .sum::<Int>()
     }
 }
 
-impl TryFrom<&str> for Point {
-    type Error = launcher::Error;
-
-    fn try_from(value: &str) -> Result<Self> {
-        let [x, y, z] = parsing::exact_numbers(value)?;
-        Ok(Self { x, y, z })
-    }
+fn parse_moon(value: &str) -> Result<Point> {
+    Ok(HyperPoint(parsing::exact_numbers(value)?))
 }
 
 fn parse(input: &str) -> Result<Vec<Point>> {
-    let moons = parsing::lines_with(input, Point::try_from)?;
+    let moons = parsing::lines_with(input, parse_moon)?;
     if moons.is_empty() {
         return Err("no moons".into());
     }
@@ -161,13 +124,13 @@ fn part2(moons: &[Point]) -> Result<usize> {
             .zip(simulation.velocity.iter())
             .enumerate()
         {
-            if p.x == moons[i].x && v.x == 0 {
+            if p.x() == moons[i].x() && v.x() == 0 {
                 x_count += 1;
             }
-            if p.y == moons[i].y && v.y == 0 {
+            if p.y() == moons[i].y() && v.y() == 0 {
                 y_count += 1;
             }
-            if p.z == moons[i].z && v.z == 0 {
+            if p.z() == moons[i].z() && v.z() == 0 {
                 z_count += 1;
             }
         }
@@ -194,10 +157,8 @@ mod tests {
     #[test]
     fn parse_example() {
         let inp = "<x=-15, y=-14, z=12>";
-        let point = Point::try_from(inp).expect("Failed to parse");
-        assert_eq!(point.x, -15);
-        assert_eq!(point.y, -14);
-        assert_eq!(point.z, 12);
+        let point = parse_moon(inp).expect("Failed to parse");
+        assert_eq!(point, HyperPoint([-15, -14, 12]));
     }
 
     #[test]

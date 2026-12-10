@@ -1,3 +1,4 @@
+use algo::HyperPoint;
 use launcher::{ExitCode, Result};
 
 use std::str::FromStr;
@@ -12,44 +13,21 @@ fn main() -> ExitCode {
 }
 
 type Int = isize;
-#[derive(Debug, Clone, Copy)]
-struct Point3d<T> {
-    x: T,
-    y: T,
-    z: T,
-}
+type Coordinate3d = HyperPoint<Int, 3>;
 
-impl<T> Point3d<T> {
-    fn new(x: T, y: T, z: T) -> Self {
-        Self { x, y, z }
-    }
-}
-
-type Coordinate3d = Point3d<Int>;
-
-impl Coordinate3d {
-    fn zero() -> Self {
-        Self { x: 0, y: 0, z: 0 }
-    }
-
-    fn distance(&self, other: &Self) -> Int {
-        (self.x - other.x).abs() + (self.y - other.y).abs() + (self.z - other.z).abs()
-    }
-
-    fn length(&self) -> Int {
-        self.distance(&Self::zero())
-    }
+fn length(point: Coordinate3d) -> Int {
+    point.manhattan_distance(Coordinate3d::zero())
 }
 
 #[derive(Debug, Clone, Copy)]
 struct Nanobot {
-    point: Point3d<Int>,
+    point: Coordinate3d,
     radius: Int,
 }
 
 impl Nanobot {
     fn dist(&self, other: &Nanobot) -> Int {
-        self.point.distance(&other.point)
+        self.point.manhattan_distance(other.point)
     }
 
     fn is_reachable(&self, other: &Nanobot) -> bool {
@@ -63,7 +41,7 @@ impl FromStr for Nanobot {
     fn from_str(value: &str) -> Result<Self> {
         let [x, y, z, radius]: [Int; 4] = parsing::exact_numbers(value)?;
         Ok(Nanobot {
-            point: Point3d::new(x, y, z),
+            point: HyperPoint([x, y, z]),
             radius,
         })
     }
@@ -92,9 +70,9 @@ fn part2(bots: &[Nanobot]) -> Result<isize> {
 }
 
 fn find_distance(bots: &[Nanobot]) -> Option<isize> {
-    let (mut x_min, mut x_max) = range(bots, |b| b.point.x)?;
-    let (mut y_min, mut y_max) = range(bots, |b| b.point.y)?;
-    let (mut z_min, mut z_max) = range(bots, |b| b.point.z)?;
+    let (mut x_min, mut x_max) = range(bots, |b| b.point.x())?;
+    let (mut y_min, mut y_max) = range(bots, |b| b.point.y())?;
+    let (mut z_min, mut z_max) = range(bots, |b| b.point.z())?;
 
     let largest_range = x_max
         .abs_diff(x_min)
@@ -115,28 +93,28 @@ fn find_distance(bots: &[Nanobot]) -> Option<isize> {
         for x in (x_min..=x_max).step_by(step) {
             for y in (y_min..=y_max).step_by(step) {
                 for z in (z_min..=z_max).step_by(step) {
-                    let coordinate = Coordinate3d::new(x, y, z);
+                    let coordinate = HyperPoint([x, y, z]);
                     let count = bots
                         .iter()
-                        .filter(|bot| bot.point.distance(&coordinate) <= bot.radius)
+                        .filter(|bot| bot.point.manhattan_distance(coordinate) <= bot.radius)
                         .count();
                     if count > max_count {
                         best = coordinate;
                         max_count = count;
                     }
-                    if count == max_count && coordinate.length() < best.length() {
+                    if count == max_count && length(coordinate) < length(best) {
                         best = coordinate;
                     }
                 }
             }
         }
-        (x_min, x_max) = shift_range(best.x, step);
-        (y_min, y_max) = shift_range(best.y, step);
-        (z_min, z_max) = shift_range(best.z, step);
+        (x_min, x_max) = shift_range(best.x(), step);
+        (y_min, y_max) = shift_range(best.y(), step);
+        (z_min, z_max) = shift_range(best.z(), step);
         step >>= 1;
         result = best;
     }
-    Some(result.length())
+    Some(length(result))
 }
 
 fn range(bots: &[Nanobot], predicate: impl Fn(&Nanobot) -> Int) -> Option<(Int, Int)> {
@@ -186,9 +164,7 @@ mod tests {
     fn parser_nanobot() -> Result<()> {
         let inp = "pos=<123,234,345>, r=456";
         let nanobot = inp.parse::<Nanobot>()?;
-        assert_eq!(nanobot.point.x, 123);
-        assert_eq!(nanobot.point.y, 234);
-        assert_eq!(nanobot.point.z, 345);
+        assert_eq!(nanobot.point, HyperPoint([123, 234, 345]));
         assert_eq!(nanobot.radius, 456);
         Ok(())
     }
@@ -197,9 +173,7 @@ mod tests {
     fn parser_nanobot_negative_coordinates() -> Result<()> {
         let inp = "pos=<-123,234,-345>, r=456";
         let nanobot = inp.parse::<Nanobot>()?;
-        assert_eq!(nanobot.point.x, -123);
-        assert_eq!(nanobot.point.y, 234);
-        assert_eq!(nanobot.point.z, -345);
+        assert_eq!(nanobot.point, HyperPoint([-123, 234, -345]));
         assert_eq!(nanobot.radius, 456);
         Ok(())
     }

@@ -1,4 +1,4 @@
-use algo::Counter;
+use algo::{Counter, HyperPoint};
 use launcher::{ExitCode, Result};
 
 use std::str::FromStr;
@@ -8,29 +8,10 @@ fn main() -> ExitCode {
 }
 
 type Value = i32;
+type Value3d = HyperPoint<Value, 3>;
 
-#[derive(Clone, Copy, Hash, Eq, PartialEq)]
-struct Value3d {
-    x: Value,
-    y: Value,
-    z: Value,
-}
-
-impl FromStr for Value3d {
-    type Err = launcher::Error;
-
-    fn from_str(s: &str) -> Result<Self> {
-        let [x, y, z] = parsing::exact_numbers(s)?;
-        Ok(Value3d { x, y, z })
-    }
-}
-
-impl Value3d {
-    fn plus(&mut self, other: &Self) {
-        self.x += other.x;
-        self.y += other.y;
-        self.z += other.z;
-    }
+fn parse_vector(s: &str) -> Result<Value3d> {
+    Ok(HyperPoint(parsing::exact_numbers(s)?))
 }
 
 #[derive(Clone, Copy)]
@@ -44,7 +25,10 @@ impl FromStr for Particle {
     type Err = launcher::Error;
 
     fn from_str(s: &str) -> Result<Self> {
-        let vectors = parsing::list(s, ", ")?;
+        let vectors = s
+            .split(", ")
+            .map(parse_vector)
+            .collect::<Result<Vec<_>>>()?;
         let &[position, speed, acceleration] = vectors.as_slice() else {
             return Err("a particle is described by its position, speed and acceleration".into());
         };
@@ -58,13 +42,12 @@ impl FromStr for Particle {
 
 impl Particle {
     fn distance(&self) -> Value {
-        let p = &self.position;
-        p.x.abs() + p.y.abs() + p.z.abs()
+        self.position.manhattan_distance(Value3d::zero())
     }
 
     fn teak(&mut self) {
-        self.speed.plus(&self.acceleration);
-        self.position.plus(&self.speed);
+        self.speed += self.acceleration;
+        self.position += self.speed;
     }
 }
 
