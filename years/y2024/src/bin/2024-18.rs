@@ -1,4 +1,4 @@
-use algo::{Grid, Point2d, search};
+use algo::{Grid, Point2d, binary_search, search};
 use launcher::{ExitCode, Result};
 
 use std::collections::HashSet;
@@ -52,19 +52,13 @@ fn part1(space: &MemorySpace) -> Result<usize> {
 }
 
 fn part2(space: &MemorySpace) -> Result<String> {
-    let mut left = space.limit;
-    let mut right = space.coordinates.len() - 1;
-    while left < right {
-        let mid = (left + right) >> 1;
-        let map = space.make_map(mid)?;
-        if steps_to_target(&map, space.target).is_none() {
-            right = mid;
-        } else {
-            left = mid + 1;
-        }
-    }
-
-    let p = space.coordinates[left - 1];
+    let is_cut_off = |count: usize| -> Result<bool> {
+        let map = space.make_map(count)?;
+        Ok(steps_to_target(&map, space.target).is_none())
+    };
+    let counts = space.limit..=space.coordinates.len();
+    let count = binary_search(counts, is_cut_off)?.ok_or("the exit is never cut off")?;
+    let p = space.coordinates[count - 1];
     Ok(format!("{},{}", p.x, p.y))
 }
 
@@ -104,6 +98,20 @@ mod tests {
     fn case_2() -> Result<()> {
         let space = example()?;
         assert_eq!(part2(&space)?, "6,1");
+        Ok(())
+    }
+
+    #[test]
+    fn last_byte_may_be_the_one_that_cuts_the_exit_off() -> Result<()> {
+        let space = parse_memory_space("1,0\n0,1", Position::new(1, 1), 1)?;
+        assert_eq!(part2(&space)?, "0,1");
+        Ok(())
+    }
+
+    #[test]
+    fn exit_that_is_never_cut_off_is_an_error() -> Result<()> {
+        let space = parse_memory_space("1,0", Position::new(1, 1), 1)?;
+        assert!(part2(&space).is_err());
         Ok(())
     }
 

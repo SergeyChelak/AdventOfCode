@@ -1,5 +1,8 @@
 //! Types and algorithms the days share.
 
+pub mod binary_search;
+pub use binary_search::*;
+
 pub mod point;
 pub use point::*;
 

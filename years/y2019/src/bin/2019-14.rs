@@ -1,3 +1,4 @@
+use algo::binary_search;
 use launcher::{ExitCode, Result};
 
 use std::collections::HashMap;
@@ -121,37 +122,10 @@ fn part1(equations: &EquationMap) -> Result<Amount> {
 
 fn part2(equations: &EquationMap) -> Result<Amount> {
     let total: Amount = 1000000000000;
-    let mut right = {
-        let mut val = 1;
-        loop {
-            let elem = Element::fuel(val);
-            let amount = ore_amount(equations, &elem)?;
-            if amount > total {
-                break;
-            }
-            val <<= 1;
-        }
-        val
-    };
-    let mut left = right >> 1;
-    let mut mid = 0;
-    while left < right {
-        mid = (left + right) >> 1;
-        let element = Element::fuel(mid);
-        let val = ore_amount(equations, &element)?;
-        if val == total {
-            return Ok(mid);
-        }
-        if val > total {
-            right = mid - 1;
-            continue;
-        }
-        if val < total {
-            left = mid + 1;
-            continue;
-        }
-    }
-    Ok(mid)
+    let is_too_much =
+        |fuel: Amount| -> Result<bool> { Ok(ore_amount(equations, &Element::fuel(fuel))? > total) };
+    let too_much = binary_search(1.., is_too_much)?.ok_or("no amount of fuel is too much")?;
+    Ok(too_much - 1)
 }
 
 fn ore_amount(equations: &EquationMap, from: &Element) -> Result<Amount> {
@@ -246,6 +220,18 @@ mod tests {
         ];
         let equations = parse(&input.join("\n"))?;
         assert_eq!(part1(&equations)?, 13312);
+        assert_eq!(part2(&equations)?, 82892753);
+        Ok(())
+    }
+
+    #[test]
+    fn fuel_made_of_ore_alone() -> Result<()> {
+        let equations = parse("3 ORE => 1 FUEL")?;
+        assert_eq!(part2(&equations)?, 333333333333);
+        let equations = parse("7 ORE => 1 FUEL")?;
+        assert_eq!(part2(&equations)?, 142857142857);
+        let equations = parse("10 ORE => 1 FUEL")?;
+        assert_eq!(part2(&equations)?, 100000000000);
         Ok(())
     }
 }
