@@ -8,10 +8,12 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+#[cfg(target_os = "macos")]
+mod clipboard;
 mod create;
-mod pointer;
 mod project;
 mod runner;
+mod settings;
 mod site;
 
 use std::process::ExitCode;
@@ -31,7 +33,8 @@ const USAGE: &str = "usage: cargo aoc [COMMAND] [-r]
   run, r  [YEAR DAY]   run a day and compare its answers with the accepted ones (the default)
   test, t [YEAR DAY] [-f NAME...]
                        run the tests of a day, or only those with a NAME in their names
-  save    [YEAR DAY]   run a day and keep its answers as the accepted ones
+  save    [YEAR DAY]   keep the answers of the last run of a day as the accepted ones;
+                       the day is run only if it has no answers yet
   input   [YEAR DAY]   download the input of a day
   new     [YEAR DAY]   create a day from the template, download its input, make it current;
                        without YEAR DAY it is the day after the current one
@@ -40,6 +43,21 @@ const USAGE: &str = "usage: cargo aoc [COMMAND] [-r]
 Without YEAR DAY a command works with the current day, kept in xtask/aoc.toml.
 -r or --release, wherever it stands, is passed on to cargo, which then builds in release
 mode. Without it cargo builds for debugging, as it does by itself.";
+
+/// What the help says about leaving an answer in the clipboard. Only macOS has it; on
+/// other systems the help does not mention it.
+#[cfg(target_os = "macos")]
+const USAGE_OF_COPYING: &str = "
+
+With `copy_answer = true` in the `[run]` section of xtask/aoc.toml, a run leaves the answer
+of the last part that gave one in the clipboard, unless it is accepted already.";
+
+#[cfg(not(target_os = "macos"))]
+const USAGE_OF_COPYING: &str = "";
+
+fn usage() -> String {
+    format!("{USAGE}{USAGE_OF_COPYING}")
+}
 
 fn main() -> ExitCode {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
@@ -72,19 +90,19 @@ fn execute(args: &[String]) -> Result<bool> {
         "new" => create::new_day(&project, args).map(|()| true),
         "check" => runner::check(&project, chosen_year(args)?, profile),
         "help" | "--help" | "-h" => {
-            println!("{USAGE}");
+            println!("{}", usage());
             Ok(true)
         }
-        _ => Err(format!("unknown command `{command}`\n\n{USAGE}").into()),
+        _ => Err(format!("unknown command `{command}`\n\n{}", usage()).into()),
     }
 }
 
 /// The day named in the arguments, or the current one.
 fn chosen(project: &Project, args: &[String]) -> Result<Puzzle> {
     match args {
-        [] => pointer::read(project),
+        [] => settings::current(project),
         [year, day] => Puzzle::parse(year, day),
-        _ => Err(format!("expected YEAR DAY or nothing\n\n{USAGE}").into()),
+        _ => Err(format!("expected YEAR DAY or nothing\n\n{}", usage()).into()),
     }
 }
 
@@ -94,7 +112,9 @@ fn day_and_tests(args: &[String]) -> Result<(&[String], &[String])> {
     let day = parts.next().unwrap_or_default();
     match parts.next() {
         None => Ok((day, &[])),
-        Some([]) => Err(format!("names of tests are expected after {FILTER}\n\n{USAGE}").into()),
+        Some([]) => {
+            Err(format!("names of tests are expected after {FILTER}\n\n{}", usage()).into())
+        }
         Some(names) => Ok((day, names)),
     }
 }
@@ -103,7 +123,7 @@ fn chosen_year(args: &[String]) -> Result<Option<u16>> {
     match args {
         [] => Ok(None),
         [year] => Ok(Some(Puzzle::parse(year, "1")?.year)),
-        _ => Err(format!("expected YEAR or nothing\n\n{USAGE}").into()),
+        _ => Err(format!("expected YEAR or nothing\n\n{}", usage()).into()),
     }
 }
 

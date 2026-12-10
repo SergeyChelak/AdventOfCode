@@ -101,7 +101,7 @@ impl Project {
         path.strip_prefix(&self.root).unwrap_or(path).display()
     }
 
-    pub fn pointer(&self) -> PathBuf {
+    pub fn settings(&self) -> PathBuf {
         self.root.join("xtask/aoc.toml")
     }
 

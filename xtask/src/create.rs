@@ -1,7 +1,7 @@
-//! Creating a day: its program from the template, its input, the pointer.
+//! Creating a day: its program from the template, its input, the current day.
 
 use crate::project::{Project, Puzzle};
-use crate::{Result, pointer, site};
+use crate::{Result, settings, site};
 
 const DAY_TEMPLATE: &str = include_str!("../template/day.rs");
 const TITLE_MARK: &str = "${TITLE}";
@@ -23,7 +23,7 @@ launcher.workspace = true
 /// is not created, and nothing changes.
 pub fn new_day(project: &Project, args: &[String]) -> Result<()> {
     let puzzle = match args {
-        [] => next(pointer::read(project)?)?,
+        [] => next(settings::current(project)?)?,
         [year, day] => Puzzle::parse(year, day)?,
         _ => return Err("expected YEAR DAY or nothing".into()),
     };
@@ -63,7 +63,7 @@ pub fn new_day(project: &Project, args: &[String]) -> Result<()> {
         Some(input) => site::keep_input(project, puzzle, &input)?,
         None => println!("{} is already there", project.shown(&input_file)),
     }
-    pointer::write(project, puzzle)?;
+    settings::set_current(project, puzzle)?;
     println!("the current day is {puzzle}");
     Ok(())
 }

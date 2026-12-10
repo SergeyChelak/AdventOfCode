@@ -7,19 +7,26 @@ use std::time::{Duration, Instant};
 
 use crate::Result;
 use crate::project::{Profile, Project, Puzzle};
+#[cfg(target_os = "macos")]
+use crate::{clipboard, settings};
 
 const PARTS: [usize; 2] = [1, 2];
 
 /// How long a day may run when all days are checked.
 const TIME_LIMIT: Duration = Duration::from_secs(300);
 
-/// Runs a day in the console and compares its answers with the accepted ones.
+/// Runs a day in the console and compares its answers with the accepted ones. On macOS,
+/// if the settings ask for it, the answer that waits to be sent to the site is left in the
+/// clipboard.
 pub fn run(project: &Project, puzzle: Puzzle, profile: Profile) -> Result<bool> {
+    // asked before the run: a setting that cannot be read must not cost the time of the run
+    #[cfg(target_os = "macos")]
+    let copies_answer = settings::copies_answer(project)?;
     build(project, &[puzzle.package()], Some(puzzle), profile)?;
     let mut passed = start(project, puzzle, profile, None)?.is_some_and(|code| code == 0);
-    for part in PARTS {
-        let verdict = Verdict::of(project, puzzle, part);
-        match &verdict {
+    let verdicts = PARTS.map(|part| Verdict::of(project, puzzle, part));
+    for (part, verdict) in PARTS.into_iter().zip(&verdicts) {
+        match verdict {
             Verdict::Match => println!("part {part} matches the accepted answer"),
             Verdict::Differs { accepted, .. } => {
                 println!(
@@ -31,27 +38,47 @@ pub fn run(project: &Project, puzzle: Puzzle, profile: Profile) -> Result<bool> 
         }
         passed &= !verdict.is_failure();
     }
+    #[cfg(target_os = "macos")]
+    {
+        if copies_answer && let Some((part, answer)) = to_send(&verdicts) {
+            match clipboard::copy(answer) {
+                Ok(()) => println!("the answer of part {part} is in the clipboard"),
+                Err(error) => {
+                    println!("the answer of part {part} is not in the clipboard: {error}");
+                }
+            }
+        }
+    }
     Ok(passed)
 }
 
-/// Runs a day and keeps its answers as the accepted ones.
+/// Keeps the answers of a day as the accepted ones. They are those of its last run; the
+/// day is run only if that run left none.
 pub fn save(project: &Project, puzzle: Puzzle, profile: Profile) -> Result<bool> {
-    build(project, &[puzzle.package()], Some(puzzle), profile)?;
-    let passed = start(project, puzzle, profile, None)?.is_some_and(|code| code == 0);
-    for part in PARTS {
+    let mut verdicts = PARTS.map(|part| Verdict::of(project, puzzle, part));
+    let mut passed = true;
+    if is_run_needed(&verdicts) {
+        build(project, &[puzzle.package()], Some(puzzle), profile)?;
+        passed = start(project, puzzle, profile, None)?.is_some_and(|code| code == 0);
+        verdicts = PARTS.map(|part| Verdict::of(project, puzzle, part));
+    } else {
+        println!("{puzzle} is not run again: the answers of its last run are taken");
+    }
+    for (part, verdict) in PARTS.into_iter().zip(verdicts) {
         let file = project.accepted(puzzle, part);
         let name = project.shown(&file);
-        match Verdict::of(project, puzzle, part) {
+        match verdict {
             Verdict::Match => println!("part {part}: {name} already holds this answer"),
             Verdict::New(answer) => {
                 store(&file, &answer)?;
-                println!("part {part}: kept in {name}");
+                println!("part {part}: kept in {name}{}", block(&answer));
             }
             Verdict::Differs { produced, accepted } => {
                 store(&file, &produced)?;
-                println!("part {part}: {name} replaced, it was{}", block(&accepted));
+                println!("part {part}: {name} replaced{}", block(&produced));
+                println!("it was{}", block(&accepted));
             }
-            Verdict::Missing | Verdict::Nothing => {}
+            Verdict::Missing | Verdict::Nothing => println!("part {part}: no answer"),
         }
     }
     Ok(passed)
@@ -130,6 +157,25 @@ pub fn check(project: &Project, year: Option<u16>, profile: Profile) -> Result<b
     Ok(failed.is_empty())
 }
 
+/// The answer that waits to be sent to the site, with the number of its part: that of the
+/// last part that gave one, unless it is accepted already. It has no line end after it.
+#[cfg(target_os = "macos")]
+fn to_send(verdicts: &[Verdict; 2]) -> Option<(usize, &str)> {
+    let mut answered = PARTS.into_iter().zip(verdicts).rev();
+    let (part, verdict) = answered.find(|(_, verdict)| verdict.has_answer())?;
+    match verdict {
+        Verdict::Differs { produced, .. } | Verdict::New(produced) => {
+            Some((part, produced.trim_end()))
+        }
+        Verdict::Match | Verdict::Missing | Verdict::Nothing => None,
+    }
+}
+
+/// Whether a day has to be run to have its answers: its last run left none.
+fn is_run_needed(verdicts: &[Verdict; 2]) -> bool {
+    !verdicts.iter().any(Verdict::has_answer)
+}
+
 /// How the answer a run produced relates to the accepted one.
 enum Verdict {
     Match,
@@ -155,6 +201,11 @@ impl Verdict {
             (Some(produced), None) => Self::New(produced),
             (None, None) => Self::Nothing,
         }
+    }
+
+    /// Whether the run produced an answer.
+    fn has_answer(&self) -> bool {
+        !matches!(self, Self::Missing | Self::Nothing)
     }
 
     fn is_failure(&self) -> bool {
@@ -357,6 +408,54 @@ mod tests {
                 "parse"
             ]
         );
+    }
+
+    fn new(answer: &str) -> Verdict {
+        Verdict::New(answer.to_string())
+    }
+
+    fn differs(produced: &str, accepted: &str) -> Verdict {
+        Verdict::Differs {
+            produced: produced.to_string(),
+            accepted: accepted.to_string(),
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn answer_of_the_last_part_that_gave_one_is_sent() {
+        assert_eq!(to_send(&[new("40\n"), Verdict::Nothing]), Some((1, "40")));
+        assert_eq!(to_send(&[new("40\n"), new("315\n")]), Some((2, "315")));
+        assert_eq!(to_send(&[Verdict::Match, new("315\n")]), Some((2, "315")));
+        assert_eq!(
+            to_send(&[Verdict::Match, differs("316\n", "315\n")]),
+            Some((2, "316"))
+        );
+        assert_eq!(
+            to_send(&[new(" #..#\n .##.\n"), Verdict::Missing]),
+            Some((1, " #..#\n .##."))
+        );
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn accepted_answer_is_not_sent_again() {
+        assert_eq!(to_send(&[Verdict::Match, Verdict::Match]), None);
+        assert_eq!(to_send(&[Verdict::Match, Verdict::Nothing]), None);
+        assert_eq!(to_send(&[new("40\n"), Verdict::Match]), None);
+        assert_eq!(to_send(&[Verdict::Nothing, Verdict::Missing]), None);
+    }
+
+    #[test]
+    fn day_is_run_for_its_answers_only_when_the_last_run_left_none() {
+        assert!(!is_run_needed(&[new("40\n"), Verdict::Nothing]));
+        assert!(!is_run_needed(&[Verdict::Match, Verdict::Missing]));
+        assert!(!is_run_needed(&[
+            Verdict::Nothing,
+            differs("316\n", "315\n")
+        ]));
+        assert!(is_run_needed(&[Verdict::Nothing, Verdict::Nothing]));
+        assert!(is_run_needed(&[Verdict::Missing, Verdict::Missing]));
     }
 
     #[test]

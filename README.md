@@ -39,10 +39,21 @@ Other commands, all for the current day unless a year and a day are given:
 
 ```
 cargo aoc test     # run the tests of the day
-cargo aoc save     # run the day and keep its answers as the accepted ones
+cargo aoc save     # keep the answers of the last run of the day as the accepted ones
 cargo aoc input    # download the input of the day
 cargo aoc check    # run all solved days (or those of one year: cargo aoc check 2017) and compare the answers
 ```
+
+`save` does not run the day again: it takes the answers its last run left. Only a day that has no answers yet is run first.
+
+On macOS a run can leave the answer in the clipboard, ready to be pasted on the site. It is the answer of the last part that gave one; an answer that is accepted already is not copied. Ask for it in `xtask/aoc.toml`:
+
+```toml
+[run]
+copy_answer = true
+```
+
+On other systems the tool is built without this: the setting may stay in the file, it does nothing there.
 
 `run` and `test` have short forms, as in cargo itself:
 
@@ -91,7 +102,7 @@ A day gets the text of its input and returns its answers; it reads no files and 
 - `infra/launcher` - runs a day: reads the input file it is given, measures and prints the answers.
 - `infra/algo` - types and algorithms shared by the days: points and directions, `Grid`, intervals, `Counter`, `UnweightedGraph`, `search` (bfs, dijkstra), `linear` (systems of linear equations).
 - `infra/parsing` - helpers for reading the input; their errors say which line and which piece could not be read. A day may still read its input by hand.
-- `xtask` - the `cargo aoc` tool. `xtask/aoc.toml` holds the current day.
+- `xtask` - the `cargo aoc` tool. `xtask/aoc.toml` holds the current day and the settings of the tool; the tool changes the current day there and leaves the rest of the file as it is.
 - `input/` - puzzle inputs, `input/aoc2021_15`. They are not in the repository: the author of Advent of Code asks not to share them.
 - `output/` - accepted answers, one file per part: `output/aoc2021_15_1`, `output/aoc2021_15_2`.
 - `etc/` - local files that are not in the repository: `etc/session`, and `etc/typed/aoc2019_25` with the text a day asks from the keyboard, so that it can be checked without a person.

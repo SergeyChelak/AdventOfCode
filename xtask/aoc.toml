@@ -1,3 +1,6 @@
 [puzzle]
 year = 2026
 day = 10
+
+[run]
+copy_answer = true
